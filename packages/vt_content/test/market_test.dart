@@ -112,6 +112,36 @@ void main() {
     });
   });
 
+  group('localBuyPrices (Kays Feedback: Resourcen handeln am Dorf-Markt)', () {
+    test('jeder Ankaufpreis liegt über dem zugehörigen Verkaufspreis', () {
+      for (final resource in localBuyPrices.keys) {
+        expect(
+          localBuyPrices[resource],
+          greaterThan(sellPrices[resource]!),
+          reason: '$resource: Kaufen-und-Zurückverkaufen darf kein Gewinn sein',
+        );
+      }
+    });
+
+    test('jeder Preis ist positiv', () {
+      for (final price in localBuyPrices.values) {
+        expect(price, greaterThan(0));
+      }
+    });
+  });
+
+  group('localBuyBundle (Kays Feedback: Resourcen handeln am Dorf-Markt)', () {
+    test('listet dieselben Ressourcen wie localBuyPrices', () {
+      expect(localBuyBundle.keys.toSet(), localBuyPrices.keys.toSet());
+    });
+
+    test('jede Bündelmenge ist positiv', () {
+      for (final amount in localBuyBundle.values) {
+        expect(amount, greaterThan(0));
+      }
+    });
+  });
+
   group('BuildingType.market', () {
     test('hat eine Definition mit Baukosten', () {
       final market = buildingDefinitionFor(BuildingType.market);
