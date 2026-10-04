@@ -119,6 +119,7 @@ class GameUiState {
         builtBuildingTypes: game.builtBuildingTypes,
         totalCrafted: game.totalCrafted,
         cargoEverLoaded: game.cargoEverLoaded,
+        workedAtWorkshopEver: game.workedAtWorkshopEver,
       ),
       zLevelLabel: VoidTraderGame.zLevelLabel(game.currentZLevel.value),
       credits: game.inventory.count(Resource.credits),

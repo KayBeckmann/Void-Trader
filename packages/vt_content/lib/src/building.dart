@@ -45,6 +45,13 @@ enum BuildingType {
   /// Innenleben — nur eine Weltposition, siehe VoidTraderGame.pumps in
   /// `apps/void_trader`.
   pump,
+
+  /// Lohnarbeit für Credits, ohne Rohstoffeinsatz (Kays Feedback: "eine
+  /// Werkstatt, in der man für Credits arbeiten kann") — ergänzt
+  /// [workbench]/[market] um einen dritten Weg an Credits zu kommen, der
+  /// weder Rohstoffe verbraucht (wie Craften) noch vorhandene Fracht
+  /// voraussetzt (wie Verkaufen). Siehe VoidTraderGame.workAt.
+  workshop,
 }
 
 /// Balancing-Daten für einen [BuildingType]: Name + Baukosten in
@@ -112,6 +119,11 @@ const Map<BuildingType, BuildingDefinition> buildingDefinitions = {
     type: BuildingType.pump,
     name: 'Pumpe',
     buildCost: {Resource.stone: 3, Resource.component: 2},
+  ),
+  BuildingType.workshop: BuildingDefinition(
+    type: BuildingType.workshop,
+    name: 'Werkstatt',
+    buildCost: {Resource.stone: 3, Resource.wood: 3, Resource.component: 1},
   ),
 };
 

@@ -10,9 +10,10 @@ void main() {
         builtBuildingTypes: {},
         totalCrafted: 0,
         cargoEverLoaded: false,
+        workedAtWorkshopEver: false,
       );
 
-      expect(objectives, hasLength(5));
+      expect(objectives, hasLength(6));
       expect(objectives.every((o) => !o.isComplete), isTrue);
     });
 
@@ -22,6 +23,7 @@ void main() {
         builtBuildingTypes: {BuildingType.workbench, BuildingType.landingPad},
         totalCrafted: 1,
         cargoEverLoaded: true,
+        workedAtWorkshopEver: true,
       );
 
       expect(objectives.every((o) => o.isComplete), isTrue);
@@ -33,6 +35,7 @@ void main() {
         builtBuildingTypes: {},
         totalCrafted: 0,
         cargoEverLoaded: false,
+        workedAtWorkshopEver: false,
       );
 
       expect(objectives.first.isComplete, isFalse);

@@ -10,6 +10,28 @@ const Map<Resource, int> sellPrices = {
   Resource.component: 8,
 };
 
+/// Ankaufpreise am lokalen Dorf-Marktkiosk (Kays Feedback: "Resourcen
+/// handeln" — der Markt soll nicht nur verkaufen, sondern ein echter
+/// Handelsplatz sein). Bewusst höher als [sellPrices], damit Kaufen-und-
+/// sofort-Zurückverkaufen kein risikoloser Gewinn ist — dasselbe Prinzip
+/// wie [stationBuyPrices] vs. [stationSellPrices]. Nur Stein/Holz, keine
+/// geförderten/gefertigten Güter (Erz, Bauteile) — der Markt verkauft
+/// Grundbaumaterial, keine Produktion, die der Spieler sich selbst
+/// erarbeiten soll.
+const Map<Resource, int> localBuyPrices = {
+  Resource.stone: 3,
+  Resource.wood: 3,
+};
+
+/// Feste Einkaufsmenge für "Vorräte kaufen" am Dorf-Marktkiosk — hilft
+/// über die ersten Baukosten hinweg, bevor man selbst abgebaut hat.
+/// Bewusst kleiner als [stationBuyBundle] (kein Ersatz fürs eigene
+/// Sammeln/Fördern, nur ein Starthelfer).
+const Map<Resource, int> localBuyBundle = {
+  Resource.stone: 4,
+  Resource.wood: 4,
+};
+
 /// Verkaufspreise an einer Handelsstation im All (Roadmap Phase 9 V4:
 /// "Eigene Stationspreise") — bewusst höher als [sellPrices], damit
 /// Fracht ins All zu bringen eine lohnende Entscheidung ist, nicht nur
@@ -41,6 +63,19 @@ const Map<Resource, int> stationBuyPrices = {
   Resource.component: 20,
   Resource.fuel: 2,
 };
+
+/// Lohn für eine Schicht in der Werkstatt (Kays Feedback: "eine Werkstatt,
+/// in der man für Credits arbeiten kann", Roadmap Phase 6: "planetare
+/// Wirtschaft"). Bewusst deutlich unter dem, was sich mit Erz/Bauteil-
+/// verkauf verdienen lässt (siehe [sellPrices]) — Lohnarbeit ist der
+/// verlässliche Grundeinkommen-Weg ohne Rohstoffe, nicht die lohnendste
+/// Einnahmequelle, sonst bräuchte man Produktion/Handel gar nicht.
+const int workshopWagePerShift = 6;
+
+/// Abklingzeit zwischen zwei Werkstatt-Schichten in Sekunden Spielzeit
+/// (siehe [workshopWagePerShift]) — verhindert, dass ein einzelner
+/// Tastendruck/Klick zu einer trivialen Credits-Dauerschleife wird.
+const double workshopCooldownSeconds = 15;
 
 /// Feste Einkaufsmenge je Ressource für "Vorräte kaufen" (Roadmap Phase 9
 /// V8, seit V9 inkl. Treibstoff) — bewusst ein einziges Bündel statt einer

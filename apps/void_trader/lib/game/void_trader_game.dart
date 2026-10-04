@@ -31,6 +31,35 @@ const _npcSpawns = [
   (type: NpcType.farmer, x: -3, y: -3),
   (type: NpcType.miner, x: 3, y: -3),
   (type: NpcType.mechanic, x: 0, y: 3),
+  // Händler, nahe dem Dorf-Marktkiosk (siehe _startingVillageBuildings) —
+  // Kays Feedback: "ein kleines NPC Dorf zum interagieren, Resourcen
+  // handeln".
+  (type: NpcType.trader, x: -2, y: -3),
+];
+
+/// Startdorf (Kays Feedback: "am Start Punkt ein kleines NPC Dorf zum
+/// interagieren, Resourcen handeln, Start pad für ein erstes Raumschiff,
+/// eine Werkstatt in der man für Credits arbeiten kann") — steht von
+/// Anfang an in der sicheren Startzone, statt dass der Spieler bei null
+/// anfangen muss. Jeder Eintrag hat mehrere Kandidatenpositionen relativ
+/// zum Weltursprung, falls die bevorzugte Stelle bei einem anderen Seed
+/// blockiert ist (Wasser, Fels, Wald, ...) — siehe
+/// [VoidTraderGame._placeStartingVillage].
+const _startingVillageBuildings = [
+  (type: BuildingType.hut, candidates: [(x: -2, y: 2), (x: -2, y: 1), (x: -3, y: 2)]),
+  (type: BuildingType.hut, candidates: [(x: 2, y: 2), (x: 2, y: 1), (x: 3, y: 2)]),
+  (
+    type: BuildingType.market,
+    candidates: [(x: -2, y: -2), (x: -1, y: -2), (x: -2, y: -1)],
+  ),
+  (
+    type: BuildingType.workshop,
+    candidates: [(x: 2, y: -2), (x: 1, y: -2), (x: 2, y: -1)],
+  ),
+  (
+    type: BuildingType.landingPad,
+    candidates: [(x: 0, y: 5), (x: 0, y: 4), (x: 0, y: 6)],
+  ),
 ];
 
 /// Root Flame game.
@@ -206,6 +235,11 @@ class VoidTraderGame extends FlameGame
   final Set<BuildingType> builtBuildingTypes = {};
   int totalCrafted = 0;
   bool cargoEverLoaded = false;
+  bool workedAtWorkshopEver = false;
+
+  /// Verbleibende Abklingzeit bis zur nächsten Werkstatt-Schicht (siehe
+  /// [workAt]), in Sekunden Spielzeit. Zählt in [update] herunter.
+  double _workCooldownRemaining = 0;
 
   /// Aktiver Toolbelt-Modus (Roadmap UI-04). Bestimmt, was ein Klick auf
   /// die Karte tut — siehe [performActionAt].
@@ -300,6 +334,8 @@ class VoidTraderGame extends FlameGame
       strokeWidth: 2,
     );
 
+    _placeStartingVillage();
+
     npcComponents = [
       for (final spawn in _npcSpawns) _spawnNpc(spawn.type, spawn.x, spawn.y),
     ];
@@ -340,6 +376,12 @@ class VoidTraderGame extends FlameGame
     weather.update(dt);
     for (final npc in npcs) {
       npc.tick(dt, isDaytime: dayNightCycle.isDay);
+    }
+    if (_workCooldownRemaining > 0) {
+      _workCooldownRemaining = (_workCooldownRemaining - dt).clamp(
+        0,
+        workshopCooldownSeconds,
+      );
     }
 
     _hudTickAccumulator += dt;
@@ -445,6 +487,10 @@ class VoidTraderGame extends FlameGame
         sealAt(worldPosition);
       case ToolMode.unloadCargo:
         unloadCargoAt(worldPosition);
+      case ToolMode.work:
+        workAt(worldPosition);
+      case ToolMode.buy:
+        buyLocalSuppliesAt(worldPosition);
     }
   }
 
@@ -495,6 +541,19 @@ class VoidTraderGame extends FlameGame
               blockedReason: canSell ? null : 'Nichts zu verkaufen',
             ),
           );
+          final buyCost = localBuyBundle.entries.fold<int>(
+            0,
+            (sum, entry) => sum + entry.value * (localBuyPrices[entry.key] ?? 0),
+          );
+          final canBuy = inventory.has(Resource.credits, buyCost);
+          actions.add(
+            InspectorActionInfo(
+              label: 'Vorräte kaufen ($buyCost Credits)',
+              keyHint: 'B',
+              available: canBuy,
+              blockedReason: canBuy ? null : 'Nicht genug Credits',
+            ),
+          );
         case BuildingType.landingPad:
           final canLoad = Resource.values.any(
             (r) => _isTransportableCargo(r) && inventory.count(r) > 0,
@@ -536,17 +595,44 @@ class VoidTraderGame extends FlameGame
           details.add(
             hasTarget ? 'Pumpt aktiv Wasser ab.' : 'Kein Wasser in Reichweite.',
           );
+        case BuildingType.workshop:
+          final onCooldown = _workCooldownRemaining > 0;
+          actions.add(
+            InspectorActionInfo(
+              label: 'Arbeiten: $workshopWagePerShift Credits',
+              keyHint: 'T',
+              available: !onCooldown,
+              blockedReason: onCooldown
+                  ? 'Noch ${_workCooldownRemaining.ceil()}s bis zur nächsten Schicht'
+                  : null,
+            ),
+          );
       }
     } else {
-      title = tileTypeLabel(tile.type);
-      if (tile.type.isMinable) {
-        actions.add(
-          const InspectorActionInfo(
-            label: 'Abbauen',
-            keyHint: 'Leertaste',
-            available: true,
-          ),
+      final npc = npcAt(worldX, worldY);
+      if (npc != null) {
+        // Dorfbewohner inspizieren (Kays Feedback: "ein kleines NPC Dorf
+        // zum interagieren") — bewusst nur lesbarer Zustand, kein
+        // Dialog-/Beziehungssystem (das ist laut Roadmap Phase 5 ein
+        // späterer Schritt).
+        title = npcTypeLabel(npc.type);
+        details.add('Aktivität: ${npcActivityLabel(npc.activity)}');
+        details.add(
+          'Hunger ${(npc.needs.hunger * 100).round()}% · '
+          'Durst ${(npc.needs.thirst * 100).round()}% · '
+          'Moral ${(npc.needs.morale * 100).round()}%',
         );
+      } else {
+        title = tileTypeLabel(tile.type);
+        if (tile.type.isMinable) {
+          actions.add(
+            const InspectorActionInfo(
+              label: 'Abbauen',
+              keyHint: 'Leertaste',
+              available: true,
+            ),
+          );
+        }
       }
     }
 
@@ -602,6 +688,50 @@ class VoidTraderGame extends FlameGame
     }
   }
 
+  /// Liefert den [Npc], der (noch bewegungslos, siehe [NpcComponent]) auf
+  /// dem Welt-Tile (worldX, worldY) steht, falls einer dort ist.
+  Npc? npcAt(int worldX, int worldY) {
+    for (final component in npcComponents) {
+      final tile = _worldTileFor(component.position);
+      if (tile.x == worldX && tile.y == worldY) return component.npc;
+    }
+    return null;
+  }
+
+  /// Deutsches Label für einen [NpcType], fürs Inspector-Panel.
+  static String npcTypeLabel(NpcType type) {
+    switch (type) {
+      case NpcType.colonist:
+        return 'Kolonist';
+      case NpcType.farmer:
+        return 'Farmer';
+      case NpcType.miner:
+        return 'Miner';
+      case NpcType.mechanic:
+        return 'Mechaniker';
+      case NpcType.trader:
+        return 'Händler';
+      case NpcType.pilot:
+        return 'Pilot';
+    }
+  }
+
+  /// Deutsches Label für eine [NpcActivity], fürs Inspector-Panel.
+  static String npcActivityLabel(NpcActivity activity) {
+    switch (activity) {
+      case NpcActivity.idle:
+        return 'Leerlauf';
+      case NpcActivity.working:
+        return 'Arbeitet';
+      case NpcActivity.eating:
+        return 'Isst';
+      case NpcActivity.drinking:
+        return 'Trinkt';
+      case NpcActivity.sleeping:
+        return 'Schläft';
+    }
+  }
+
   /// Pixel-Position des Nachbar-Tiles, dem der Spieler gerade zugewandt ist
   /// (Roadmap-Bugfix: Abbauen per Leertaste). Abbaubare Tiles (Fels/Erz)
   /// blockieren per Definition die Bewegung ([TileMovement.blocksMovement]),
@@ -622,7 +752,12 @@ class VoidTraderGame extends FlameGame
     final building = simulationWorld.buildingAt(tile.x, tile.y, z);
 
     if (building == BuildingType.workbench) return '[C] Craften';
-    if (building == BuildingType.market) return '[V] Verkaufen';
+    if (building == BuildingType.workshop) {
+      return _workCooldownRemaining > 0
+          ? 'Noch ${_workCooldownRemaining.ceil()}s bis zur nächsten Schicht'
+          : '[T] Arbeiten';
+    }
+    if (building == BuildingType.market) return '[V] Verkaufen · [B] Vorräte kaufen';
     if (building == BuildingType.landingPad) {
       // Beide Frachtrichtungen sind hier möglich (Roadmap Phase 9 V8) —
       // zeigt bevorzugt "laden", solange am Boden noch etwas wartet, sonst
@@ -665,6 +800,30 @@ class VoidTraderGame extends FlameGame
     }
 
     return hints.isEmpty ? null : hints.join(' · ');
+  }
+
+  /// Platziert [_startingVillageBuildings] in der Welt (siehe dort).
+  /// Bewusst NICHT über [buildAt]: keine Rohstoffkosten, keine Markierung
+  /// in [builtBuildingTypes] — die Dorfgebäude gehören der Siedlung, nicht
+  /// dem Spieler. Insbesondere bleibt die Systemkarten-Voraussetzung
+  /// (Roadmap Phase 9 V7: "erfordert gebautes Landepad") unverändert
+  /// bestehen, obwohl das Dorf schon ein Landepad hat — wer ins All will,
+  /// baut weiterhin das eigene. Scheitern alle Kandidaten einer Zeile
+  /// (z.B. bei einem ungewöhnlichen Seed), wird dieser Dorfteil
+  /// stillschweigend übersprungen statt die Startzonen-Fairness zu
+  /// gefährden.
+  void _placeStartingVillage() {
+    for (final entry in _startingVillageBuildings) {
+      for (final candidate in entry.candidates) {
+        final placed = simulationWorld.placeBuildingAt(
+          candidate.x,
+          candidate.y,
+          vt_world.ZLevel.surface,
+          entry.type,
+        );
+        if (placed) break;
+      }
+    }
   }
 
   /// Erzeugt einen [Npc] + zugehörige [NpcComponent] an einer Welt-Tile-
@@ -992,6 +1151,10 @@ class VoidTraderGame extends FlameGame
       descendCaveShaft();
     } else if (key == LogicalKeyboardKey.keyG) {
       ascendCaveShaft();
+    } else if (key == LogicalKeyboardKey.keyT) {
+      workAt(position);
+    } else if (key == LogicalKeyboardKey.keyB) {
+      buyLocalSuppliesAt(position);
     } else if (key == LogicalKeyboardKey.f1) {
       map.enabled = !map.enabled;
     }
@@ -1351,6 +1514,37 @@ class VoidTraderGame extends FlameGame
     return true;
   }
 
+  /// Verdient [workshopWagePerShift] Credits durch eine Schicht in der
+  /// Werkstatt (Kays Feedback: "eine Werkstatt, in der man für Credits
+  /// arbeiten kann") — Lohnarbeit ohne Rohstoffeinsatz, anders als
+  /// [craftAt]/[sellAllAt]. [_workCooldownRemaining] verhindert, dass ein
+  /// einzelner Tastendruck zu einer trivialen Credits-Dauerschleife wird.
+  /// Gibt die verdienten Credits zurück (0 ohne Werkstatt an der Position
+  /// oder solange die Abklingzeit noch läuft).
+  int workAt(Vector2 worldPosition) {
+    final tile = _worldTileFor(worldPosition);
+    final building = simulationWorld.buildingAt(
+      tile.x,
+      tile.y,
+      currentZLevel.value,
+    );
+    if (building != BuildingType.workshop) {
+      feedbackMessage.value = 'Hier steht keine Werkstatt.';
+      return 0;
+    }
+    if (_workCooldownRemaining > 0) {
+      feedbackMessage.value =
+          'Noch ${_workCooldownRemaining.ceil()}s bis zur nächsten Schicht.';
+      return 0;
+    }
+
+    inventory.add(Resource.credits, workshopWagePerShift);
+    _workCooldownRemaining = workshopCooldownSeconds;
+    workedAtWorkshopEver = true;
+    feedbackMessage.value = '$workshopWagePerShift Credits verdient.';
+    return workshopWagePerShift;
+  }
+
   /// Verkauft alle handelbaren Ressourcen im Inventar auf einmal, sofern
   /// unter [worldPosition] ein Marktkiosk steht — "Produktionsüberschuss
   /// kann verkauft werden" aus Phase 6. Gibt die insgesamt erzielten
@@ -1379,6 +1573,49 @@ class VoidTraderGame extends FlameGame
         ? 'Verkauft für $totalEarned Credits.'
         : 'Nichts zu verkaufen.';
     return totalEarned;
+  }
+
+  /// Kauft das feste [localBuyBundle] an Grundbaumaterial, sofern unter
+  /// [worldPosition] ein Marktkiosk steht und genug Credits vorhanden sind
+  /// (Kays Feedback: "Resourcen handeln" — der Markt soll nicht nur
+  /// verkaufen). Das Gegenstück zu [sellAllAt]: erstmals fließen
+  /// Ressourcen am Dorf-Markt auch in die andere Richtung, direkt ins
+  /// Spieler-[inventory] (anders als [buyStationSupplies], das in den
+  /// Schiffsfrachtraum liefert — hier gibt es kein Schiff, das die Waren
+  /// erst zurückbringen müsste). Gibt die ausgegebenen Credits zurück (0
+  /// bei fehlgeschlagenem Kauf).
+  int buyLocalSuppliesAt(Vector2 worldPosition) {
+    final tile = _worldTileFor(worldPosition);
+    final building = simulationWorld.buildingAt(
+      tile.x,
+      tile.y,
+      currentZLevel.value,
+    );
+    if (building != BuildingType.market) {
+      feedbackMessage.value = 'Hier steht kein Marktkiosk.';
+      return 0;
+    }
+
+    var totalCost = 0;
+    for (final entry in localBuyBundle.entries) {
+      final price = localBuyPrices[entry.key];
+      if (price == null) continue;
+      totalCost += entry.value * price;
+    }
+
+    if (!inventory.has(Resource.credits, totalCost)) {
+      feedbackMessage.value =
+          'Nicht genug Credits für Vorräte ($totalCost benötigt).';
+      return 0;
+    }
+
+    inventory.remove(Resource.credits, totalCost);
+    for (final entry in localBuyBundle.entries) {
+      inventory.add(entry.key, entry.value);
+    }
+
+    feedbackMessage.value = 'Vorräte für $totalCost Credits gekauft.';
+    return totalCost;
   }
 
   /// Ob [resource] als "Fracht" zwischen Planet und Schiff über Landepad

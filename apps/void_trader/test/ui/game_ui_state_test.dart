@@ -18,7 +18,7 @@ void main() {
       expect(state.inventory[Resource.stone], 5);
       expect(state.activeTool, ToolMode.dig);
       expect(state.feedbackMessage, 'Testmeldung');
-      expect(state.objectives, hasLength(5));
+      expect(state.objectives, hasLength(6));
       expect(state.inspector.title, isNotEmpty);
     });
 
