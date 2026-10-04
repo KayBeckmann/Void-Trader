@@ -11,9 +11,10 @@ void main() {
         totalCrafted: 0,
         cargoEverLoaded: false,
         workedAtWorkshopEver: false,
+        foodEverHarvested: false,
       );
 
-      expect(objectives, hasLength(6));
+      expect(objectives, hasLength(7));
       expect(objectives.every((o) => !o.isComplete), isTrue);
     });
 
@@ -24,6 +25,7 @@ void main() {
         totalCrafted: 1,
         cargoEverLoaded: true,
         workedAtWorkshopEver: true,
+        foodEverHarvested: true,
       );
 
       expect(objectives.every((o) => o.isComplete), isTrue);
@@ -36,6 +38,7 @@ void main() {
         totalCrafted: 0,
         cargoEverLoaded: false,
         workedAtWorkshopEver: false,
+        foodEverHarvested: false,
       );
 
       expect(objectives.first.isComplete, isFalse);

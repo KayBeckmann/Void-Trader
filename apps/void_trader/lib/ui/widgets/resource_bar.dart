@@ -89,6 +89,8 @@ class _ResourceChip extends StatelessWidget {
         return Icons.paid_outlined;
       case Resource.fuel:
         return Icons.local_gas_station_outlined;
+      case Resource.food:
+        return Icons.restaurant_outlined;
     }
   }
 
@@ -106,6 +108,8 @@ class _ResourceChip extends StatelessWidget {
         return VtColors.accentGreen;
       case Resource.fuel:
         return VtColors.accentRed;
+      case Resource.food:
+        return VtColors.accentAmber;
     }
   }
 }

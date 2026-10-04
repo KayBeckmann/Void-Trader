@@ -125,6 +125,7 @@ class GameUiState {
         totalCrafted: game.totalCrafted,
         cargoEverLoaded: game.cargoEverLoaded,
         workedAtWorkshopEver: game.workedAtWorkshopEver,
+        foodEverHarvested: game.foodEverHarvested,
       ),
       zLevelLabel: VoidTraderGame.zLevelLabel(game.currentZLevel.value),
       credits: game.inventory.count(Resource.credits),
