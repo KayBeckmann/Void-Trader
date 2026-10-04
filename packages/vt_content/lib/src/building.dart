@@ -10,6 +10,28 @@ enum BuildingType {
   landingPad,
   storage,
 
+  /// Wohn-/Schutzgebäude aus Holz (Roadmap: "Holz als Baumaterial für
+  /// Hütten ...", Kays Feedback 2026-09-27). Funktional wie [wall]/
+  /// [storage] bisher ohne eigenes Innenleben — reiner Baustein/
+  /// Meilenstein für die Kolonie, keine Bewohner-/Komfortsimulation in V1.
+  hut,
+
+  /// Leichte Wald-Umzäunung (Roadmap: "... Zäune ...", Kays Feedback
+  /// 2026-09-27) — günstiger als [wall] (Stein/Mauer), dafür aus Holz statt
+  /// Stein. Gleiche Funktion (Bewegungshindernis/Grundstücksgrenze), andere
+  /// Ressourcenbasis.
+  fence,
+
+  /// Klettermechanik von den Hügeln zu den Bergen (Roadmap: "... Leitern,
+  /// um auf Berge zu klettern", Kays Feedback 2026-09-27) — nur auf der
+  /// Hügel-Ebene baubar, siehe VoidTraderGame.buildAt. Anders als jedes
+  /// andere Gebäude bewusst NICHT bewegungsblockierend (siehe
+  /// [BuildingMovement]): man muss auf ihr stehen können, damit
+  /// VoidTraderGame den automatischen Ebenenwechsel Hügel↔Berge auslösen
+  /// kann (analog zur begehbaren Rampen-Tile für Oberfläche↔Hügel in
+  /// vt_world).
+  ladder,
+
   /// Erste automatische Arbeitsdrohne (Roadmap Phase 8: "Drohnenlogik und
   /// Automatisierung"). Anders als die übrigen Gebäude hängt an einer
   /// platzierten Minendrohne ein eigenes Innenleben (Energie,
@@ -49,7 +71,22 @@ const Map<BuildingType, BuildingDefinition> buildingDefinitions = {
   BuildingType.workbench: BuildingDefinition(
     type: BuildingType.workbench,
     name: 'Werkbank',
-    buildCost: {Resource.stone: 2, Resource.ore: 1},
+    buildCost: {Resource.stone: 2, Resource.ore: 1, Resource.wood: 2},
+  ),
+  BuildingType.hut: BuildingDefinition(
+    type: BuildingType.hut,
+    name: 'Hütte',
+    buildCost: {Resource.wood: 6, Resource.stone: 2},
+  ),
+  BuildingType.fence: BuildingDefinition(
+    type: BuildingType.fence,
+    name: 'Zaun',
+    buildCost: {Resource.wood: 2},
+  ),
+  BuildingType.ladder: BuildingDefinition(
+    type: BuildingType.ladder,
+    name: 'Leiter',
+    buildCost: {Resource.wood: 4},
   ),
   BuildingType.market: BuildingDefinition(
     type: BuildingType.market,
@@ -92,7 +129,10 @@ BuildingDefinition buildingDefinitionFor(BuildingType type) {
 /// steht neben seiner Werkbank, nicht in ihr. Als Erweiterung statt
 /// festem `true` in [World.placeBuildingAt] modelliert, damit ein
 /// zukünftiger begehbarer Gebäudetyp (z.B. ein Bodenpanel) die Regel
-/// gezielt überschreiben kann, ohne die Aufrufer anzufassen.
+/// gezielt überschreiben kann, ohne die Aufrufer anzufassen — [ladder] ist
+/// seit der Höhen-Klettermechanik (Kays Feedback 2026-09-27) genau dieser
+/// Fall: man muss auf ihr stehen können, damit der automatische
+/// Ebenenwechsel Hügel↔Berge sie überhaupt erreicht.
 extension BuildingMovement on BuildingType {
-  bool get blocksMovement => true;
+  bool get blocksMovement => this != BuildingType.ladder;
 }

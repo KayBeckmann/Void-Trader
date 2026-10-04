@@ -76,6 +76,13 @@ class VoidTraderGame extends FlameGame
   /// Designregel Phase 3) statt jeden Tick das ganze Fenster neu zu bauen.
   static const double _fluidTickInterval = 0.5;
 
+  /// Sekunden zwischen zwei Waldwachstums-Schritten (Roadmap: "Wald sollte
+  /// sich regenerieren und ausbreiten können", Kays Feedback 2026-09-27).
+  /// Deutlich seltener als der Fluid-Tick — Waldwachstum ist ein
+  /// Hintergrundprozess über Minuten/Stunden, keine Simulation, die auf
+  /// Sekunden reagieren muss.
+  static const double _forestGrowthTickInterval = 5.0;
+
   /// Sekunden zwischen zwei HUD-Aktualisierungen. Das Flutter-Overlay muss
   /// nicht jeden Frame neu bauen, nur oft genug für ein reaktionsfreudiges
   /// Interface.
@@ -145,6 +152,13 @@ class VoidTraderGame extends FlameGame
 
   double _fluidTickAccumulator = 0;
   double _hudTickAccumulator = 0;
+  double _forestGrowthTickAccumulator = 0;
+
+  /// Zählt jeden [_tickForestGrowth]-Aufruf hoch — Eingabe für
+  /// [vt_world.World.stepForestGrowth]s [tick]-Parameter, damit
+  /// aufeinanderfolgende Aufrufe unterschiedliche, aber deterministische
+  /// Zufallsmuster ziehen (siehe dortige Doc).
+  int _forestGrowthTick = 0;
 
   /// Spieler-Tile im letzten Frame (Roadmap MOV-03) — vergleicht sich jeden
   /// Frame gegen die aktuelle Position, um eine Rampe nur EINMAL beim
@@ -262,6 +276,7 @@ class VoidTraderGame extends FlameGame
       explorationTracker: explorationTracker,
       centerProvider: () => player.position,
       viewRadiusTiles: _viewRadius,
+      zProvider: () => currentZLevel.value,
       tileSize: tileSize,
     );
 
@@ -319,7 +334,7 @@ class VoidTraderGame extends FlameGame
   void update(double dt) {
     super.update(dt);
 
-    _checkSlopeTransition();
+    _checkTileTransitions();
 
     dayNightCycle.update(dt);
     weather.update(dt);
@@ -351,6 +366,12 @@ class VoidTraderGame extends FlameGame
       _tickPumps();
     }
 
+    _forestGrowthTickAccumulator += dt;
+    if (_forestGrowthTickAccumulator >= _forestGrowthTickInterval) {
+      _forestGrowthTickAccumulator -= _forestGrowthTickInterval;
+      _tickForestGrowth();
+    }
+
     _fluidTickAccumulator += dt;
     if (_fluidTickAccumulator < _fluidTickInterval) return;
     _fluidTickAccumulator -= _fluidTickInterval;
@@ -361,6 +382,24 @@ class VoidTraderGame extends FlameGame
       originY: playerTile.y - _viewRadius,
       width: _viewRadius * 2 + 1,
       height: _viewRadius * 2 + 1,
+    );
+  }
+
+  /// Ein Schritt Waldregeneration/-ausbreitung im sichtbaren Fenster um den
+  /// Spieler (Roadmap: "Wald sollte sich regenerieren und ausbreiten
+  /// können") — periodisch statt jeden Frame, siehe
+  /// [_forestGrowthTickInterval]. Nur auf der aktuellen z-Ebene: Wald gibt
+  /// es nur auf der Oberfläche, ein Wachstumsschritt in einer Höhle wäre
+  /// wirkungslos (kein Gras dort), aber unnötige Arbeit.
+  void _tickForestGrowth() {
+    if (currentZLevel.value != vt_world.ZLevel.surface) return;
+    final playerTile = _worldTileFor(player.position);
+    simulationWorld.stepForestGrowth(
+      originX: playerTile.x - _viewRadius,
+      originY: playerTile.y - _viewRadius,
+      width: _viewRadius * 2 + 1,
+      height: _viewRadius * 2 + 1,
+      tick: _forestGrowthTick++,
     );
   }
 
@@ -481,6 +520,9 @@ class VoidTraderGame extends FlameGame
           );
         case BuildingType.wall:
         case BuildingType.storage:
+        case BuildingType.hut:
+        case BuildingType.fence:
+        case BuildingType.ladder:
           break;
         case BuildingType.miningDrone:
           final drone = drones[(x: worldX, y: worldY, z: z)];
@@ -560,6 +602,16 @@ class VoidTraderGame extends FlameGame
     }
   }
 
+  /// Pixel-Position des Nachbar-Tiles, dem der Spieler gerade zugewandt ist
+  /// (Roadmap-Bugfix: Abbauen per Leertaste). Abbaubare Tiles (Fels/Erz)
+  /// blockieren per Definition die Bewegung ([TileMovement.blocksMovement]),
+  /// der Spieler kann also nie selbst darauf stehen — Abbauen per Leertaste
+  /// muss deshalb auf das Tile in Blickrichtung zielen statt auf
+  /// [player.position] selbst, sonst schlägt es immer fehl, egal wie nah
+  /// man an einer Erzader steht. Klick/Tap ist davon nicht betroffen, der
+  /// zielt schon immer auf die angeklickte Position (siehe [onTapDown]).
+  Vector2 _facedTilePosition() => player.position + player.facingDirection * tileSize;
+
   /// Menschenlesbarer Hinweis, was der Spieler an seiner aktuellen Position
   /// gerade tun kann (fürs HUD) — "der Spieler muss mit der Umwelt
   /// interagieren können" heißt auch: er muss sehen, *womit* gerade.
@@ -587,11 +639,32 @@ class VoidTraderGame extends FlameGame
       return '[L] Fracht laden';
     }
 
+    // Ab hier können mehrere Hinweise gleichzeitig zutreffen (z.B. Abbauen
+    // UND Höhlenschacht, wenn der Spieler auf einem Höhleneingang steht und
+    // dabei eine Erzader anschaut) — deshalb sammeln statt beim ersten
+    // Treffer zurückzukehren, sonst würde ein Hinweis den anderen
+    // verstecken.
     final playerTile = simulationWorld.tileAt(tile.x, tile.y, z);
-    if (playerTile.type.isMinable) return '[Leertaste] Abbauen';
-    if (playerTile.waterLevel > 0) return '[R] Abdichten';
+    final hints = <String>[];
 
-    return null;
+    // Abbaubare Tiles prüfen wir am Nachbar-Tile in Blickrichtung, nicht am
+    // eigenen Standort (siehe [_facedTilePosition]) — der Spieler kann auf
+    // einer Erzader/Felswand nie selbst stehen.
+    final facedTile = _worldTileFor(_facedTilePosition());
+    if (simulationWorld.tileAt(facedTile.x, facedTile.y, z).type.isMinable) {
+      hints.add('[Leertaste] Abbauen');
+    }
+    if (playerTile.waterLevel > 0) hints.add('[R] Abdichten');
+
+    if (playerTile.type == vt_world.TileType.caveEntrance) {
+      final shaftIndex = _caveShaftLevels.indexOf(z);
+      if (shaftIndex != -1 && shaftIndex < _caveShaftLevels.length - 1) {
+        hints.add('[F] Hinabsteigen');
+      }
+      if (shaftIndex > 0) hints.add('[G] Hinaufsteigen');
+    }
+
+    return hints.isEmpty ? null : hints.join(' · ');
   }
 
   /// Erzeugt einen [Npc] + zugehörige [NpcComponent] an einer Welt-Tile-
@@ -657,17 +730,26 @@ class VoidTraderGame extends FlameGame
     return null;
   }
 
-  /// Wechselt die z-Ebene, sobald der Spieler ein neues Tile betritt, das
-  /// eine Rampe ist (Roadmap MOV-03). Löst nur beim TILE-WECHSEL aus (nicht
-  /// jeden Frame) — sonst würde ein auf der Rampe stehender Spieler jeden
-  /// Frame zwischen Oberfläche und Hügeln hin- und herspringen.
-  void _checkSlopeTransition() {
+  /// Prüft beim TILE-WECHSEL (nicht jeden Frame, sonst würde ein auf der
+  /// Stelle stehender Spieler jeden Frame hin- und herspringen) beide
+  /// automatischen z-Ebenen-Übergänge: Rampen (Oberfläche↔Hügel, Roadmap
+  /// MOV-03) und Leitern (Hügel↔Berge, Roadmap: Klettermechanik). Eine
+  /// gemeinsame Methode statt zwei unabhängiger, weil beide denselben
+  /// "neues Tile betreten"-Zustand ([_lastPlayerTile]) brauchen — getrennte
+  /// Tracker würden sich gegenseitig den Wechsel wegschnappen, je nachdem
+  /// welche zuerst aufgerufen wird.
+  void _checkTileTransitions() {
     final tile = _worldTileFor(player.position);
     final last = _lastPlayerTile;
     final enteredNewTile = last == null || last.x != tile.x || last.y != tile.y;
     _lastPlayerTile = tile;
     if (!enteredNewTile) return;
 
+    _checkSlopeTransition(tile);
+    _checkLadderTransition(tile);
+  }
+
+  void _checkSlopeTransition(({int x, int y}) tile) {
     final type = simulationWorld
         .tileAt(tile.x, tile.y, currentZLevel.value)
         .type;
@@ -680,6 +762,97 @@ class VoidTraderGame extends FlameGame
     feedbackMessage.value = wasOnSurface
         ? 'Rampe erklommen — jetzt auf den Hügeln.'
         : 'Rampe hinabgestiegen — zurück auf der Oberfläche.';
+  }
+
+  /// Wechselt zwischen [vt_world.ZLevel.hills] und [vt_world.ZLevel.
+  /// mountains], sobald der Spieler ein Tile mit einer platzierten
+  /// [BuildingType.ladder] betritt (Roadmap: "Leitern, um auf Berge zu
+  /// klettern"). Die Leiter existiert als Gebäude nur auf der Hügel-Ebene
+  /// (siehe [buildAt]), deshalb wird hier unabhängig von der aktuellen
+  /// z-Ebene immer explizit dort nachgeschaut — anders als bei der Rampe
+  /// (ein Tile-*Typ*, der auf beiden Ebenen existiert) gibt es keinen
+  /// entsprechenden Gebäude-Eintrag auf der Berge-Ebene, den man
+  /// stattdessen prüfen könnte.
+  void _checkLadderTransition(({int x, int y}) tile) {
+    if (currentZLevel.value != vt_world.ZLevel.hills &&
+        currentZLevel.value != vt_world.ZLevel.mountains) {
+      return;
+    }
+    final hasLadder =
+        simulationWorld.buildingAt(tile.x, tile.y, vt_world.ZLevel.hills) ==
+        BuildingType.ladder;
+    if (!hasLadder) return;
+
+    final wasOnHills = currentZLevel.value == vt_world.ZLevel.hills;
+    currentZLevel.value = wasOnHills ? vt_world.ZLevel.mountains : vt_world.ZLevel.hills;
+    feedbackMessage.value = wasOnHills
+        ? 'Leiter erklommen — jetzt in den Bergen.'
+        : 'Leiter hinabgestiegen — zurück auf den Hügeln.';
+  }
+
+  /// Ebenen, die vt_world an einem Oberflächen-Höhleneingang als
+  /// durchgehenden Schacht anlegt (siehe World._isCaveEntranceAt), oben
+  /// nach unten sortiert. Bewusst als eigene Liste statt [vt_world.
+  /// ZLevel.all]: Berge/Hügel laufen weiterhin über die separate
+  /// Rampen-Mechanik ([_checkSlopeTransition]), nicht über Höhleneingänge.
+  static const List<int> _caveShaftLevels = [
+    vt_world.ZLevel.surface,
+    vt_world.ZLevel.cellar,
+    vt_world.ZLevel.caves,
+    vt_world.ZLevel.deepCaves,
+  ];
+
+  /// Steigt einen Höhleneingang eine Ebene tiefer hinab (Taste F) — vom
+  /// Höhleneingang auf der Oberfläche bis hinunter zu [vt_world.
+  /// ZLevel.deepCaves]. Anders als die automatische Rampen-Mechanik
+  /// ([_checkSlopeTransition]) bewusst eine explizite Aktion mit eigener
+  /// Taste: bei mehr als zwei verketteten Ebenen ist "hoch" vs. "runter"
+  /// keine reine Umkehrung mehr, die sich beim bloßen Betreten des Tiles
+  /// automatisch ergibt.
+  bool descendCaveShaft() => _moveAlongCaveShaft(down: true);
+
+  /// Kehrt [descendCaveShaft] um (Taste G) — steigt eine Ebene höher.
+  bool ascendCaveShaft() => _moveAlongCaveShaft(down: false);
+
+  bool _moveAlongCaveShaft({required bool down}) {
+    final currentIndex = _caveShaftLevels.indexOf(currentZLevel.value);
+    if (currentIndex == -1) {
+      feedbackMessage.value = 'Hier gibt es keinen Höhlenschacht.';
+      return false;
+    }
+
+    final tile = _worldTileFor(player.position);
+    final hereType = simulationWorld
+        .tileAt(tile.x, tile.y, currentZLevel.value)
+        .type;
+    if (hereType != vt_world.TileType.caveEntrance) {
+      feedbackMessage.value = 'Hier ist kein Höhleneingang.';
+      return false;
+    }
+
+    final targetIndex = down ? currentIndex + 1 : currentIndex - 1;
+    if (targetIndex < 0 || targetIndex >= _caveShaftLevels.length) {
+      feedbackMessage.value = down
+          ? 'Hier geht es nicht tiefer.'
+          : 'Du bist bereits an der Oberfläche.';
+      return false;
+    }
+
+    final targetZ = _caveShaftLevels[targetIndex];
+    final targetType = simulationWorld.tileAt(tile.x, tile.y, targetZ).type;
+    if (targetType != vt_world.TileType.caveEntrance) {
+      // Sollte durch die World-Generation (siehe World._isCaveEntranceAt)
+      // nie vorkommen — Sicherheitsnetz statt stillem Fehlverhalten, falls
+      // doch mal ein Schacht nicht durchgängig ist.
+      feedbackMessage.value = 'Der Schacht ist hier unterbrochen.';
+      return false;
+    }
+
+    currentZLevel.value = targetZ;
+    feedbackMessage.value = down
+        ? 'Du steigst hinab — jetzt in ${VoidTraderGame.zLevelLabel(targetZ)}.'
+        : 'Du steigst hinauf — jetzt in ${VoidTraderGame.zLevelLabel(targetZ)}.';
+    return true;
   }
 
   /// Berechnet das aktuelle Sichtfeld neu und aktualisiert
@@ -699,7 +872,7 @@ class VoidTraderGame extends FlameGame
       facingY: player.facingDirection.y,
       viewRadius: _viewRadius,
     );
-    explorationTracker.update(visible);
+    explorationTracker.update(visible, z: currentZLevel.value);
   }
 
   /// Simuliert einen Schritt für jede platzierte Minendrohne (Roadmap
@@ -789,7 +962,10 @@ class VoidTraderGame extends FlameGame
   /// funktionierende Bauwege zu pflegen.
   void _handleAction(LogicalKeyboardKey key, Vector2 position) {
     if (key == LogicalKeyboardKey.space || key == LogicalKeyboardKey.keyE) {
-      digAt(position);
+      // Bewusst NICHT `position` (== Spielerstandort): abbaubare Tiles
+      // blockieren die Bewegung, der Spieler kann dort also nie selbst
+      // stehen. Siehe [_facedTilePosition].
+      digAt(_facedTilePosition());
     } else if (key == LogicalKeyboardKey.digit1) {
       _selectBuildTool(BuildingType.wall);
     } else if (key == LogicalKeyboardKey.digit2) {
@@ -812,6 +988,10 @@ class VoidTraderGame extends FlameGame
       sealAt(position);
     } else if (key == LogicalKeyboardKey.keyM) {
       _toggleSystemMap();
+    } else if (key == LogicalKeyboardKey.keyF) {
+      descendCaveShaft();
+    } else if (key == LogicalKeyboardKey.keyG) {
+      ascendCaveShaft();
     } else if (key == LogicalKeyboardKey.f1) {
       map.enabled = !map.enabled;
     }
@@ -1082,6 +1262,15 @@ class VoidTraderGame extends FlameGame
       return false;
     }
 
+    // Leitern verbinden gezielt Hügel und Berge (Roadmap: Klettermechanik)
+    // — auf jeder anderen Ebene gebaut, hätten sie keine Berge-Ebene
+    // darüber, in die [_carveMountainClearingAt] eine Lichtung schlagen
+    // könnte.
+    if (type == BuildingType.ladder && currentZLevel.value != vt_world.ZLevel.hills) {
+      feedbackMessage.value = 'Leitern lassen sich nur auf Hügeln bauen.';
+      return false;
+    }
+
     final placed = simulationWorld.placeBuildingAt(
       tile.x,
       tile.y,
@@ -1103,8 +1292,34 @@ class VoidTraderGame extends FlameGame
     if (type == BuildingType.pump) {
       pumps.add((x: tile.x, y: tile.y, z: currentZLevel.value));
     }
+    if (type == BuildingType.ladder) {
+      _carveMountainClearingAt(tile.x, tile.y);
+    }
 
     return true;
+  }
+
+  /// Bricht rund um (worldX, worldY) auf der Berge-Ebene eine kleine
+  /// begehbare Lichtung aus dem sonst durchgehend massiven Fels (siehe
+  /// vt_world `_generateUniformLayer`) — sonst würde eine frisch gebaute
+  /// Leiter oben auf einem isolierten Ein-Tile-Fleck enden, umzingelt von
+  /// unpassierbarem Stein. Plus-förmig (Zielfeld + die vier Nachbarn) statt
+  /// nur das eine Tile, damit oben ein winziger Spielraum zum Umschauen
+  /// bleibt. Bewusst nur eine kleine Lichtung, keine echte Berg-Terrain-
+  /// Generierung — die bleibt wie in der ursprünglichen Roadmap-Notiz
+  /// "Generation V1" für später.
+  void _carveMountainClearingAt(int worldX, int worldY) {
+    const z = vt_world.ZLevel.mountains;
+    const clearedTile = vt_world.Tile(vt_world.TileType.path);
+    simulationWorld.setTileAt(worldX, worldY, z, clearedTile);
+    for (final neighbor in [
+      (x: worldX + 1, y: worldY),
+      (x: worldX - 1, y: worldY),
+      (x: worldX, y: worldY + 1),
+      (x: worldX, y: worldY - 1),
+    ]) {
+      simulationWorld.setTileAt(neighbor.x, neighbor.y, z, clearedTile);
+    }
   }
 
   /// Craftet [basicComponentRecipe], falls unter [worldPosition] eine
@@ -1259,6 +1474,8 @@ class VoidTraderGame extends FlameGame
         return Resource.stone;
       case vt_world.TileType.ore:
         return Resource.ore;
+      case vt_world.TileType.forest:
+        return Resource.wood;
       default:
         return null;
     }
@@ -1271,6 +1488,8 @@ class VoidTraderGame extends FlameGame
         return 'Stein';
       case Resource.ore:
         return 'Erz';
+      case Resource.wood:
+        return 'Holz';
       case Resource.component:
         return 'Bauteil';
       case Resource.credits:

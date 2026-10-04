@@ -442,6 +442,30 @@ void main() {
   });
 
   group('VoidTraderGame.digAt', () {
+    test(
+      'Leertaste baut das Tile in Blickrichtung ab, nicht den eigenen Standort '
+      '(Regressionstest für Kays Screenshot 2026-09-27)',
+      () async {
+        final game = VoidTraderGame(seed: 1);
+        await game.onLoad();
+        // Standardspawn (0,0), Standard-Blickrichtung nach unten (0,1).
+        game.simulationWorld.setTileAt(
+          0,
+          1,
+          vt_world.ZLevel.surface,
+          const vt_world.Tile(vt_world.TileType.ore),
+        );
+
+        game.player.onAction?.call(LogicalKeyboardKey.space, game.player.position);
+
+        expect(game.inventory.count(Resource.ore), 1);
+        expect(
+          game.simulationWorld.tileAt(0, 1, vt_world.ZLevel.surface).type,
+          vt_world.TileType.path,
+        );
+      },
+    );
+
     test('baut ein Stein-Tile ab und legt Stein ins Inventar', () async {
       final game = VoidTraderGame(seed: 1);
       await game.onLoad();
@@ -483,6 +507,30 @@ void main() {
 
       expect(game.inventory.count(Resource.ore), 1);
       expect(game.inventory.count(Resource.stone), 0);
+    });
+
+    test('fällt Wald und legt Holz statt Stein ins Inventar (Roadmap: Holz/Wald)', () async {
+      final game = VoidTraderGame(seed: 1);
+      await game.onLoad();
+
+      final tileX = (game.player.position.x / VoidTraderGame.tileSize).floor();
+      final tileY = (game.player.position.y / VoidTraderGame.tileSize).floor();
+      game.simulationWorld.setTileAt(
+        tileX,
+        tileY,
+        vt_world.ZLevel.surface,
+        const vt_world.Tile(vt_world.TileType.forest),
+      );
+
+      final success = game.digAt(game.player.position);
+
+      expect(success, isTrue);
+      expect(game.inventory.count(Resource.wood), 1);
+      expect(game.inventory.count(Resource.stone), 0);
+      expect(
+        game.simulationWorld.tileAt(tileX, tileY, vt_world.ZLevel.surface).type,
+        vt_world.TileType.grass,
+      );
     });
 
     test('liefert false für nicht abbaubare Tiles und zählt nichts', () async {
@@ -578,6 +626,153 @@ void main() {
       game.update(0.1);
 
       expect(game.simulationWorld.tileAt(1, 0, z).waterLevel, 0);
+    });
+  });
+
+  group('VoidTraderGame Waldwachstum-Tick (Roadmap: Wald regeneriert/breitet sich aus)', () {
+    test('update() lässt über die Zeit Wald neben einer Wald-Quelle nachwachsen', () async {
+      final game = VoidTraderGame(seed: 1);
+      await game.onLoad();
+
+      const z = vt_world.ZLevel.surface;
+      // Wald-Quelle direkt neben dem Spieler-Standort (0,0 ist Startzone —
+      // dort wächst nie Wald, siehe World.stepForestGrowth), Wiese
+      // dazwischen als einziger Wachstumskandidat.
+      game.simulationWorld.setTileAt(10, 10, z, const vt_world.Tile(vt_world.TileType.grass));
+      game.simulationWorld.setTileAt(9, 10, z, const vt_world.Tile(vt_world.TileType.forest));
+      game.player.position = Vector2(10 * VoidTraderGame.tileSize, 10 * VoidTraderGame.tileSize);
+
+      var grew = false;
+      // Genug Zeit für viele Wachstums-Ticks (Intervall 5s) simulieren.
+      for (var i = 0; i < 400; i++) {
+        game.update(5.0);
+        if (game.simulationWorld.tileAt(10, 10, z).type == vt_world.TileType.forest) {
+          grew = true;
+          break;
+        }
+      }
+
+      expect(grew, isTrue, reason: 'Wiese neben Wald-Quelle sollte über genug Ticks nachwachsen');
+    });
+
+    test('update() unterhalb des Tick-Intervalls lässt Wald noch nicht wachsen', () async {
+      final game = VoidTraderGame(seed: 1);
+      await game.onLoad();
+
+      const z = vt_world.ZLevel.surface;
+      game.simulationWorld.setTileAt(10, 10, z, const vt_world.Tile(vt_world.TileType.grass));
+      game.simulationWorld.setTileAt(9, 10, z, const vt_world.Tile(vt_world.TileType.forest));
+      game.player.position = Vector2(10 * VoidTraderGame.tileSize, 10 * VoidTraderGame.tileSize);
+
+      game.update(0.1);
+
+      expect(game.simulationWorld.tileAt(10, 10, z).type, vt_world.TileType.grass);
+    });
+  });
+
+  group('VoidTraderGame z-Ebenen-Übergänge (Rampe/Leiter)', () {
+    test('Rampe wechselt automatisch zwischen Oberfläche und Hügeln beim Betreten', () async {
+      final game = VoidTraderGame(seed: 1);
+      await game.onLoad();
+      game.simulationWorld.setTileAt(
+        20,
+        20,
+        vt_world.ZLevel.surface,
+        const vt_world.Tile(vt_world.TileType.slope),
+      );
+      game.player.position = Vector2(20 * VoidTraderGame.tileSize, 20 * VoidTraderGame.tileSize);
+
+      game.update(0.016);
+
+      expect(game.currentZLevel.value, vt_world.ZLevel.hills);
+      expect(game.feedbackMessage.value, contains('Hügeln'));
+    });
+
+    test('Leiter lässt sich nur auf Hügeln bauen (Roadmap: Klettermechanik)', () async {
+      final game = VoidTraderGame(seed: 1);
+      await game.onLoad();
+      game.inventory.add(Resource.wood, 4);
+
+      final success = game.buildAt(game.player.position, BuildingType.ladder);
+
+      expect(success, isFalse);
+      expect(game.feedbackMessage.value, contains('nur auf Hügeln'));
+      expect(game.inventory.count(Resource.wood), 4);
+    });
+
+    test(
+      'Leiter auf Hügeln bricht eine Lichtung in den Bergen und erlaubt den Aufstieg',
+      () async {
+        final game = VoidTraderGame(seed: 1);
+        await game.onLoad();
+        game.inventory.add(Resource.wood, 4);
+        game.currentZLevel.value = vt_world.ZLevel.hills;
+        game.simulationWorld.setTileAt(
+          30,
+          30,
+          vt_world.ZLevel.hills,
+          const vt_world.Tile(vt_world.TileType.dirt),
+        );
+        game.player.position = Vector2(30 * VoidTraderGame.tileSize, 30 * VoidTraderGame.tileSize);
+
+        final success = game.buildAt(game.player.position, BuildingType.ladder);
+
+        expect(success, isTrue);
+        expect(
+          game.simulationWorld.buildingAt(30, 30, vt_world.ZLevel.hills),
+          BuildingType.ladder,
+        );
+        // Lichtung in den Bergen: Zielfeld + vier Nachbarn begehbar statt Stein.
+        for (final coord in [(30, 30), (31, 30), (29, 30), (30, 31), (30, 29)]) {
+          expect(
+            game.simulationWorld.tileAt(coord.$1, coord.$2, vt_world.ZLevel.mountains).isWalkable,
+            isTrue,
+            reason: '(${coord.$1},${coord.$2}) sollte in den Bergen begehbar sein',
+          );
+        }
+
+        // Spieler steht bereits "in" der frisch gebauten Leiter (siehe
+        // buildAt-Doc). Verlassen und erneutes Betreten löst den
+        // automatischen Aufstieg aus (Übergänge feuern nur beim
+        // Tile-Wechsel, siehe _checkTileTransitions).
+        game.player.position = Vector2(31 * VoidTraderGame.tileSize, 30 * VoidTraderGame.tileSize);
+        game.update(0.016);
+        game.player.position = Vector2(30 * VoidTraderGame.tileSize, 30 * VoidTraderGame.tileSize);
+        game.update(0.016);
+
+        expect(game.currentZLevel.value, vt_world.ZLevel.mountains);
+        expect(game.feedbackMessage.value, contains('Bergen'));
+      },
+    );
+
+    test('Leiter führt von den Bergen wieder zurück zu den Hügeln', () async {
+      final game = VoidTraderGame(seed: 1);
+      await game.onLoad();
+      game.inventory.add(Resource.wood, 4);
+      game.currentZLevel.value = vt_world.ZLevel.hills;
+      game.simulationWorld.setTileAt(
+        30,
+        30,
+        vt_world.ZLevel.hills,
+        const vt_world.Tile(vt_world.TileType.dirt),
+      );
+      game.player.position = Vector2(30 * VoidTraderGame.tileSize, 30 * VoidTraderGame.tileSize);
+      game.buildAt(game.player.position, BuildingType.ladder);
+      // Einmal hoch (wie im Test zuvor).
+      game.player.position = Vector2(31 * VoidTraderGame.tileSize, 30 * VoidTraderGame.tileSize);
+      game.update(0.016);
+      game.player.position = Vector2(30 * VoidTraderGame.tileSize, 30 * VoidTraderGame.tileSize);
+      game.update(0.016);
+      expect(game.currentZLevel.value, vt_world.ZLevel.mountains);
+
+      // Wieder weg und zurück auf dasselbe Tile, jetzt von den Bergen aus.
+      game.player.position = Vector2(31 * VoidTraderGame.tileSize, 30 * VoidTraderGame.tileSize);
+      game.update(0.016);
+      game.player.position = Vector2(30 * VoidTraderGame.tileSize, 30 * VoidTraderGame.tileSize);
+      game.update(0.016);
+
+      expect(game.currentZLevel.value, vt_world.ZLevel.hills);
+      expect(game.feedbackMessage.value, contains('Hügeln'));
     });
   });
 
@@ -854,6 +1049,7 @@ void main() {
       await game.onLoad();
       game.inventory.add(Resource.stone, 10);
       game.inventory.add(Resource.ore, 10);
+      game.inventory.add(Resource.wood, 10);
 
       final withoutWorkbench = game.craftAt(game.player.position);
       expect(withoutWorkbench, isFalse);
@@ -869,8 +1065,8 @@ void main() {
       final game = VoidTraderGame(seed: 1);
       await game.onLoad();
       // Reicht exakt für den Bau der Werkbank, danach ist nichts mehr übrig.
-      game.inventory.add(Resource.stone, 2);
-      game.inventory.add(Resource.ore, 1);
+      final workbenchCost = buildingDefinitionFor(BuildingType.workbench).buildCost;
+      workbenchCost.forEach((resource, amount) => game.inventory.add(resource, amount));
       game.buildAt(game.player.position, BuildingType.workbench);
 
       final success = game.craftAt(game.player.position);
@@ -1047,12 +1243,18 @@ void main() {
       expect(game.currentInteractionHint(), isNull);
     });
 
-    test('zeigt Abbau-Hinweis auf abbaubarem Tile', () async {
+    test('zeigt Abbau-Hinweis für das Tile in Blickrichtung, nicht den eigenen Standort', () async {
+      // Regressionstest für einen echten Bug (Kays Screenshot 2026-09-27):
+      // abbaubare Tiles blockieren die Bewegung, der Spieler kann dort nie
+      // selbst stehen — der Hinweis (und Leertaste, siehe digAt-Tests
+      // unten) muss also das Nachbar-Tile in Blickrichtung prüfen.
       final game = VoidTraderGame(seed: 1);
       await game.onLoad();
+      // Standardspawn (0,0), Standard-Blickrichtung nach unten (0,1) —
+      // siehe PlayerComponent.facingDirection.
       game.simulationWorld.setTileAt(
         0,
-        0,
+        1,
         vt_world.ZLevel.surface,
         const vt_world.Tile(vt_world.TileType.stone),
       );
@@ -1060,11 +1262,27 @@ void main() {
       expect(game.currentInteractionHint(), contains('Abbauen'));
     });
 
+    test('zeigt keinen Abbau-Hinweis, wenn nur der eigene Standort abbaubar wäre', () async {
+      final game = VoidTraderGame(seed: 1);
+      await game.onLoad();
+      // Kann in echtem Gameplay nie vorkommen (Kollision verhindert es),
+      // dient hier nur als Beleg, dass wirklich das Blickrichtungs-Tile
+      // geprüft wird, nicht der eigene Standort.
+      game.simulationWorld.setTileAt(
+        0,
+        0,
+        vt_world.ZLevel.surface,
+        const vt_world.Tile(vt_world.TileType.stone),
+      );
+
+      expect(game.currentInteractionHint(), isNot(contains('Abbauen')));
+    });
+
     test('zeigt Craft-Hinweis an einer Werkbank', () async {
       final game = VoidTraderGame(seed: 1);
       await game.onLoad();
-      game.inventory.add(Resource.stone, 2);
-      game.inventory.add(Resource.ore, 1);
+      final workbenchCost = buildingDefinitionFor(BuildingType.workbench).buildCost;
+      workbenchCost.forEach((resource, amount) => game.inventory.add(resource, amount));
       game.buildAt(game.player.position, BuildingType.workbench);
 
       expect(game.currentInteractionHint(), contains('Craften'));
@@ -1104,6 +1322,115 @@ void main() {
       game.ship.cargo.add(Resource.stone, 2);
 
       expect(game.currentInteractionHint(), contains('Fracht laden'));
+    });
+  });
+
+  group('VoidTraderGame.descendCaveShaft/ascendCaveShaft (Höhlen-Mechanik)', () {
+    /// Erzeugt ein Spiel mit einem kontrollierten Höhlenschacht bei (10,10)
+    /// über alle vier Ebenen — unabhängig von der noise-basierten
+    /// natürlichen Platzierung, damit der Test nicht von einer bestimmten
+    /// Fundstelle im Seed abhängt.
+    Future<VoidTraderGame> gameWithShaftAt(int x, int y) async {
+      final game = VoidTraderGame(seed: 1);
+      await game.onLoad();
+      for (final z in [
+        vt_world.ZLevel.surface,
+        vt_world.ZLevel.cellar,
+        vt_world.ZLevel.caves,
+        vt_world.ZLevel.deepCaves,
+      ]) {
+        game.simulationWorld.setTileAt(
+          x,
+          y,
+          z,
+          const vt_world.Tile(vt_world.TileType.caveEntrance),
+        );
+      }
+      game.player.position = Vector2(x * VoidTraderGame.tileSize, y * VoidTraderGame.tileSize);
+      return game;
+    }
+
+    test('steigt Ebene für Ebene bis deepCaves hinab', () async {
+      final game = await gameWithShaftAt(10, 10);
+
+      expect(game.descendCaveShaft(), isTrue);
+      expect(game.currentZLevel.value, vt_world.ZLevel.cellar);
+      expect(game.feedbackMessage.value, contains('Keller'));
+
+      expect(game.descendCaveShaft(), isTrue);
+      expect(game.currentZLevel.value, vt_world.ZLevel.caves);
+
+      expect(game.descendCaveShaft(), isTrue);
+      expect(game.currentZLevel.value, vt_world.ZLevel.deepCaves);
+    });
+
+    test('scheitert am unteren Ende des Schachts', () async {
+      final game = await gameWithShaftAt(10, 10);
+      game.currentZLevel.value = vt_world.ZLevel.deepCaves;
+
+      expect(game.descendCaveShaft(), isFalse);
+      expect(game.currentZLevel.value, vt_world.ZLevel.deepCaves);
+      expect(game.feedbackMessage.value, contains('nicht tiefer'));
+    });
+
+    test('steigt Ebene für Ebene zurück zur Oberfläche hinauf', () async {
+      final game = await gameWithShaftAt(10, 10);
+      game.currentZLevel.value = vt_world.ZLevel.deepCaves;
+
+      expect(game.ascendCaveShaft(), isTrue);
+      expect(game.currentZLevel.value, vt_world.ZLevel.caves);
+
+      expect(game.ascendCaveShaft(), isTrue);
+      expect(game.currentZLevel.value, vt_world.ZLevel.cellar);
+
+      expect(game.ascendCaveShaft(), isTrue);
+      expect(game.currentZLevel.value, vt_world.ZLevel.surface);
+      expect(game.feedbackMessage.value, contains('Oberfläche'));
+    });
+
+    test('scheitert an der Oberfläche beim Aufsteigen', () async {
+      final game = await gameWithShaftAt(10, 10);
+
+      expect(game.ascendCaveShaft(), isFalse);
+      expect(game.currentZLevel.value, vt_world.ZLevel.surface);
+      expect(game.feedbackMessage.value, contains('bereits an der Oberfläche'));
+    });
+
+    test('scheitert ohne Höhleneingang unter dem Spieler', () async {
+      final game = VoidTraderGame(seed: 1);
+      await game.onLoad();
+      game.player.position = Vector2.zero(); // Startzone: begehbare Wiese, kein Höhleneingang
+
+      expect(game.descendCaveShaft(), isFalse);
+      expect(game.feedbackMessage.value, contains('kein Höhleneingang'));
+    });
+
+    test('F/G-Tasten lösen dieselben Aktionen aus wie die Methoden', () async {
+      final game = await gameWithShaftAt(10, 10);
+
+      game.player.onAction?.call(LogicalKeyboardKey.keyF, game.player.position);
+      expect(game.currentZLevel.value, vt_world.ZLevel.cellar);
+
+      game.player.onAction?.call(LogicalKeyboardKey.keyG, game.player.position);
+      expect(game.currentZLevel.value, vt_world.ZLevel.surface);
+    });
+
+    test('currentInteractionHint zeigt Hinab-/Hinauf-Hinweise passend zur Ebene', () async {
+      final game = await gameWithShaftAt(10, 10);
+
+      // Oberfläche: nur hinab möglich.
+      expect(game.currentInteractionHint(), contains('Hinabsteigen'));
+      expect(game.currentInteractionHint(), isNot(contains('Hinaufsteigen')));
+
+      // Zwischenebene: beide Richtungen möglich.
+      game.currentZLevel.value = vt_world.ZLevel.caves;
+      expect(game.currentInteractionHint(), contains('Hinabsteigen'));
+      expect(game.currentInteractionHint(), contains('Hinaufsteigen'));
+
+      // Tiefste Ebene: nur hinauf möglich.
+      game.currentZLevel.value = vt_world.ZLevel.deepCaves;
+      expect(game.currentInteractionHint(), contains('Hinaufsteigen'));
+      expect(game.currentInteractionHint(), isNot(contains('Hinabsteigen')));
     });
   });
 
