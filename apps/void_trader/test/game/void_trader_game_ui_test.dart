@@ -129,6 +129,20 @@ void main() {
 
       expect(info.actions.any((a) => a.label.contains('Marktkiosk')), isTrue);
     });
+
+    test(
+      'zeigt Typ und Aktivität eines Dorfbewohners statt des Tile-Namens (Kays Feedback: NPC-Dorf zum interagieren)',
+      () async {
+        final game = VoidTraderGame(seed: 1);
+        await game.onLoad();
+
+        // Farmer-Spawn aus _npcSpawns, siehe VoidTraderGame-Doc.
+        final info = game.inspectTile(-3, -3);
+
+        expect(info.title, 'Farmer');
+        expect(info.details.any((d) => d.startsWith('Aktivität:')), isTrue);
+      },
+    );
   });
 
   group('VoidTraderGame.inspectedTile', () {

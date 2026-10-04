@@ -19,6 +19,7 @@ List<ObjectiveStatus> buildObjectives({
   required Set<BuildingType> builtBuildingTypes,
   required int totalCrafted,
   required bool cargoEverLoaded,
+  required bool workedAtWorkshopEver,
 }) {
   return [
     ObjectiveStatus(description: 'Sammle 3 Stein', isComplete: stoneCount >= 3),
@@ -32,5 +33,9 @@ List<ObjectiveStatus> buildObjectives({
       isComplete: builtBuildingTypes.contains(BuildingType.landingPad),
     ),
     ObjectiveStatus(description: 'Lade Fracht ins Schiff', isComplete: cargoEverLoaded),
+    ObjectiveStatus(
+      description: 'Arbeite in der Werkstatt für Credits',
+      isComplete: workedAtWorkshopEver,
+    ),
   ];
 }

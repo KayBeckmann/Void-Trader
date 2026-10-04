@@ -1104,6 +1104,56 @@ void main() {
     });
   });
 
+  group('VoidTraderGame.buyLocalSuppliesAt (Kays Feedback: Resourcen handeln)', () {
+    test('kauft das Vorräte-Bündel an einem Marktkiosk und zieht Credits ab', () async {
+      final game = VoidTraderGame(seed: 1);
+      await game.onLoad();
+      final marketCost = buildingDefinitionFor(BuildingType.market).buildCost;
+      marketCost.forEach((resource, amount) => game.inventory.add(resource, amount));
+      game.buildAt(game.player.position, BuildingType.market);
+      final totalCost = localBuyBundle.entries.fold<int>(
+        0,
+        (sum, entry) => sum + entry.value * localBuyPrices[entry.key]!,
+      );
+      game.inventory.add(Resource.credits, totalCost + 10);
+
+      final spent = game.buyLocalSuppliesAt(game.player.position);
+
+      expect(spent, totalCost);
+      expect(game.inventory.count(Resource.credits), 10);
+      for (final entry in localBuyBundle.entries) {
+        expect(game.inventory.count(entry.key), entry.value);
+      }
+    });
+
+    test('liefert 0 ohne Marktkiosk an der Position', () async {
+      final game = VoidTraderGame(seed: 1);
+      await game.onLoad();
+      game.inventory.add(Resource.credits, 1000);
+
+      final spent = game.buyLocalSuppliesAt(game.player.position);
+
+      expect(spent, 0);
+      expect(game.inventory.count(Resource.credits), 1000);
+    });
+
+    test('scheitert ohne genug Credits und lässt Inventar unverändert', () async {
+      final game = VoidTraderGame(seed: 1);
+      await game.onLoad();
+      final marketCost = buildingDefinitionFor(BuildingType.market).buildCost;
+      marketCost.forEach((resource, amount) => game.inventory.add(resource, amount));
+      game.buildAt(game.player.position, BuildingType.market);
+
+      final spent = game.buyLocalSuppliesAt(game.player.position);
+
+      expect(spent, 0);
+      expect(game.feedbackMessage.value, contains('Nicht genug Credits'));
+      for (final resource in localBuyBundle.keys) {
+        expect(game.inventory.count(resource), 0);
+      }
+    });
+  });
+
   group('VoidTraderGame.loadCargoAt', () {
     test('lädt Rohstoffe/Bauteile ins Schiff, Credits bleiben beim Spieler', () async {
       final game = VoidTraderGame(seed: 1);
@@ -1461,6 +1511,96 @@ void main() {
       game.digAt(game.player.position);
 
       expect(game.feedbackMessage.value, contains('Stein'));
+    });
+  });
+
+  group('VoidTraderGame.workAt', () {
+    test('verdient Credits an einer Werkstatt, ohne Rohstoffe zu verbrauchen', () async {
+      final game = VoidTraderGame(seed: 1);
+      await game.onLoad();
+      final cost = buildingDefinitionFor(BuildingType.workshop).buildCost;
+      cost.forEach((resource, amount) => game.inventory.add(resource, amount));
+      game.buildAt(game.player.position, BuildingType.workshop);
+
+      final earned = game.workAt(game.player.position);
+
+      expect(earned, workshopWagePerShift);
+      expect(game.inventory.count(Resource.credits), workshopWagePerShift);
+      expect(game.workedAtWorkshopEver, isTrue);
+      // Baukosten bleiben unberührt — Arbeiten verbraucht keine Rohstoffe.
+      cost.forEach((resource, amount) {
+        expect(game.inventory.count(resource), 0);
+      });
+    });
+
+    test('liefert 0 ohne Werkstatt an der Position', () async {
+      final game = VoidTraderGame(seed: 1);
+      await game.onLoad();
+
+      final earned = game.workAt(game.player.position);
+
+      expect(earned, 0);
+      expect(game.inventory.count(Resource.credits), 0);
+      expect(game.workedAtWorkshopEver, isFalse);
+    });
+
+    test('zweite Schicht direkt danach scheitert an der Abklingzeit', () async {
+      final game = VoidTraderGame(seed: 1);
+      await game.onLoad();
+      final cost = buildingDefinitionFor(BuildingType.workshop).buildCost;
+      cost.forEach((resource, amount) => game.inventory.add(resource, amount));
+      game.buildAt(game.player.position, BuildingType.workshop);
+      game.workAt(game.player.position);
+
+      final secondEarned = game.workAt(game.player.position);
+
+      expect(secondEarned, 0);
+      expect(game.inventory.count(Resource.credits), workshopWagePerShift);
+      expect(game.feedbackMessage.value, contains('Schicht'));
+    });
+
+    test('nach Ablauf der Abklingzeit ist eine neue Schicht möglich', () async {
+      final game = VoidTraderGame(seed: 1);
+      await game.onLoad();
+      final cost = buildingDefinitionFor(BuildingType.workshop).buildCost;
+      cost.forEach((resource, amount) => game.inventory.add(resource, amount));
+      game.buildAt(game.player.position, BuildingType.workshop);
+      game.workAt(game.player.position);
+
+      game.update(workshopCooldownSeconds + 0.1);
+      final secondEarned = game.workAt(game.player.position);
+
+      expect(secondEarned, workshopWagePerShift);
+      expect(game.inventory.count(Resource.credits), workshopWagePerShift * 2);
+    });
+  });
+
+  group('VoidTraderGame Startdorf (Kays Feedback: Dorf am Startpunkt)', () {
+    test('onLoad platziert Hütten, Markt, Werkstatt und Landepad in der Startzone', () async {
+      final game = VoidTraderGame(seed: 1);
+      await game.onLoad();
+
+      final z = vt_world.ZLevel.surface;
+      final placed = <BuildingType>{
+        for (var x = -6; x <= 6; x++)
+          for (var y = -6; y <= 7; y++)
+            if (game.simulationWorld.buildingAt(x, y, z) != null)
+              game.simulationWorld.buildingAt(x, y, z)!,
+      };
+
+      expect(placed, containsAll([
+        BuildingType.hut,
+        BuildingType.market,
+        BuildingType.workshop,
+        BuildingType.landingPad,
+      ]));
+    });
+
+    test('Startdorf-Gebäude zählen nicht als vom Spieler gebaut (Systemkarten-Gate V7 bleibt bestehen)', () async {
+      final game = VoidTraderGame(seed: 1);
+      await game.onLoad();
+
+      expect(game.builtBuildingTypes, isEmpty);
     });
   });
 }

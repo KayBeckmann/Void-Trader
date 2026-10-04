@@ -143,6 +143,8 @@ class DebugMapComponent extends PositionComponent {
         return const Color(0xFF00E5FF);
       case BuildingType.pump:
         return const Color(0xFF1565C0);
+      case BuildingType.workshop:
+        return const Color(0xFFFF6F00);
     }
   }
 }

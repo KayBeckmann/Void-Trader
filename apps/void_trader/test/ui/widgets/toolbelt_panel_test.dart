@@ -46,9 +46,8 @@ void main() {
       ),
     );
 
-    // Sechs Icon-Widgets für sechs Modi (Icons sind je Modus verschieden,
-    // hier nur die Anzahl geprüft — Eindeutigkeit ist Implementierungs-
-    // detail).
+    // Ein Icon-Widget je Modus (Icons sind je Modus verschieden, hier nur
+    // die Anzahl geprüft — Eindeutigkeit ist Implementierungsdetail).
     expect(find.byType(Icon), findsNWidgets(ToolMode.values.length));
     expect(find.text(ToolMode.build.keyHint), findsOneWidget);
   });

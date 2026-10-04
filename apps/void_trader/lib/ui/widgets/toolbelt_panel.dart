@@ -107,6 +107,10 @@ class _ToolButton extends StatelessWidget {
         return Icons.water_drop_outlined;
       case ToolMode.unloadCargo:
         return Icons.inventory_2_outlined;
+      case ToolMode.work:
+        return Icons.engineering_outlined;
+      case ToolMode.buy:
+        return Icons.shopping_cart_outlined;
     }
   }
 }
