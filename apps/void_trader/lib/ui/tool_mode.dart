@@ -4,7 +4,7 @@
 /// `inspect` wählt nur ein Tile aus und aktualisiert den Inspector, ohne
 /// eine Aktion auszulösen — alle anderen Modi lösen beim Klick auf ein
 /// Tile die jeweilige Aktion an genau dieser Position aus.
-enum ToolMode { inspect, dig, build, craft, sell, cargo, seal, unloadCargo, work, buy }
+enum ToolMode { inspect, dig, build, craft, sell, cargo, seal, unloadCargo, work, buy, farm }
 
 /// Deutsches Label + Tastenkürzel je Modus, fürs Toolbelt-UI.
 extension ToolModeLabels on ToolMode {
@@ -30,6 +30,8 @@ extension ToolModeLabels on ToolMode {
         return 'Arbeiten';
       case ToolMode.buy:
         return 'Vorräte kaufen';
+      case ToolMode.farm:
+        return 'Acker bestellen';
     }
   }
 
@@ -55,6 +57,8 @@ extension ToolModeLabels on ToolMode {
         return 'T';
       case ToolMode.buy:
         return 'B';
+      case ToolMode.farm:
+        return 'N';
     }
   }
 }

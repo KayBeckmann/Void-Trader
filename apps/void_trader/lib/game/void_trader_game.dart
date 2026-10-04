@@ -179,6 +179,17 @@ class VoidTraderGame extends FlameGame
   /// ohne Spielerklick.
   static const double _pumpDrainPerTick = 0.15;
 
+  /// Angebaute Pflanzen, indiziert über ihre Welt-Tile-Koordinate + z-Ebene
+  /// (Roadmap Phase 1: "Feld vorbereiten") — dasselbe Muster wie [drones]/
+  /// [pumps]: Acker-Tiles selbst bleiben in vt_world unverändert, der
+  /// Anbau-Zustand lebt separat in der Spielschicht.
+  final Map<({int x, int y, int z}), Crop> crops = {};
+
+  /// Sekunden zwischen zwei Wachstums-Simulationsschritten — budgetiert
+  /// statt jeden Frame, analog zu [_droneTickInterval]/[_pumpTickInterval].
+  static const double _cropTickInterval = 1.0;
+  double _cropTickAccumulator = 0;
+
   double _fluidTickAccumulator = 0;
   double _hudTickAccumulator = 0;
   double _forestGrowthTickAccumulator = 0;
@@ -236,6 +247,7 @@ class VoidTraderGame extends FlameGame
   int totalCrafted = 0;
   bool cargoEverLoaded = false;
   bool workedAtWorkshopEver = false;
+  bool foodEverHarvested = false;
 
   /// Verbleibende Abklingzeit bis zur nächsten Werkstatt-Schicht (siehe
   /// [workAt]), in Sekunden Spielzeit. Zählt in [update] herunter.
@@ -408,6 +420,14 @@ class VoidTraderGame extends FlameGame
       _tickPumps();
     }
 
+    _cropTickAccumulator += dt;
+    if (_cropTickAccumulator >= _cropTickInterval) {
+      _cropTickAccumulator -= _cropTickInterval;
+      for (final crop in crops.values) {
+        crop.tick(_cropTickInterval);
+      }
+    }
+
     _forestGrowthTickAccumulator += dt;
     if (_forestGrowthTickAccumulator >= _forestGrowthTickInterval) {
       _forestGrowthTickAccumulator -= _forestGrowthTickInterval;
@@ -491,6 +511,8 @@ class VoidTraderGame extends FlameGame
         workAt(worldPosition);
       case ToolMode.buy:
         buyLocalSuppliesAt(worldPosition);
+      case ToolMode.farm:
+        tendFarmlandAt(worldPosition);
     }
   }
 
@@ -632,6 +654,25 @@ class VoidTraderGame extends FlameGame
               available: true,
             ),
           );
+        }
+        if (tile.type == vt_world.TileType.farmland) {
+          final crop = crops[(x: worldX, y: worldY, z: z)];
+          if (crop == null) {
+            actions.add(
+              const InspectorActionInfo(
+                label: 'Pflanzen',
+                keyHint: 'N',
+                available: true,
+              ),
+            );
+          } else if (crop.isReady) {
+            actions.add(
+              const InspectorActionInfo(label: 'Ernten', keyHint: 'N', available: true),
+            );
+          } else {
+            final remaining = ((1 - crop.growthProgress) * Crop.growthDurationSeconds).ceil();
+            details.add('Wächst noch — etwa ${remaining}s bis zur Ernte.');
+          }
         }
       }
     }
@@ -790,6 +831,15 @@ class VoidTraderGame extends FlameGame
       hints.add('[Leertaste] Abbauen');
     }
     if (playerTile.waterLevel > 0) hints.add('[R] Abdichten');
+
+    if (playerTile.type == vt_world.TileType.farmland) {
+      final crop = crops[(x: tile.x, y: tile.y, z: z)];
+      if (crop == null) {
+        hints.add('[N] Pflanzen');
+      } else if (crop.isReady) {
+        hints.add('[N] Ernten');
+      }
+    }
 
     if (playerTile.type == vt_world.TileType.caveEntrance) {
       final shaftIndex = _caveShaftLevels.indexOf(z);
@@ -1155,6 +1205,8 @@ class VoidTraderGame extends FlameGame
       workAt(position);
     } else if (key == LogicalKeyboardKey.keyB) {
       buyLocalSuppliesAt(position);
+    } else if (key == LogicalKeyboardKey.keyN) {
+      tendFarmlandAt(position);
     } else if (key == LogicalKeyboardKey.f1) {
       map.enabled = !map.enabled;
     }
@@ -1630,6 +1682,42 @@ class VoidTraderGame extends FlameGame
     return totalCost;
   }
 
+  /// Pflanzt oder erntet auf einem Acker-Tile (Roadmap Phase 1: "Feld
+  /// vorbereiten", Leitentscheidung: Harvest-Moon-Identität) — eine
+  /// einzelne Taste deckt beide Schritte ab, je nach Zustand: ohne
+  /// Pflanze wird gepflanzt, mit erntereifer Pflanze geerntet (liefert
+  /// [Resource.food]), mit noch wachsender Pflanze gibt es nur Feedback
+  /// zur verbleibenden Wachstumszeit. Bewusst kostenlos zu pflanzen (kein
+  /// Saatgut-System in V1, siehe [Crop]-Doc). Gibt die geerntete Menge
+  /// zurück (0 ohne Ernte in diesem Aufruf).
+  int tendFarmlandAt(Vector2 worldPosition) {
+    final tile = _worldTileFor(worldPosition);
+    final z = currentZLevel.value;
+    if (simulationWorld.tileAt(tile.x, tile.y, z).type != vt_world.TileType.farmland) {
+      feedbackMessage.value = 'Hier ist kein Acker.';
+      return 0;
+    }
+
+    final key = (x: tile.x, y: tile.y, z: z);
+    final crop = crops[key];
+    if (crop == null) {
+      crops[key] = Crop();
+      feedbackMessage.value = 'Angepflanzt.';
+      return 0;
+    }
+    if (!crop.isReady) {
+      final remaining = ((1 - crop.growthProgress) * Crop.growthDurationSeconds).ceil();
+      feedbackMessage.value = 'Wächst noch — etwa ${remaining}s bis zur Ernte.';
+      return 0;
+    }
+
+    crops.remove(key);
+    inventory.add(Resource.food, 1);
+    foodEverHarvested = true;
+    feedbackMessage.value = '1 Nahrung geerntet.';
+    return 1;
+  }
+
   /// Ob [resource] als "Fracht" zwischen Planet und Schiff über Landepad
   /// ([loadCargoAt]/[unloadCargoAt]) transportiert werden kann. Credits
   /// bleiben beim Spieler (keine physische Fracht, siehe [loadCargoAt]-
@@ -1759,6 +1847,8 @@ class VoidTraderGame extends FlameGame
         return 'Credits';
       case Resource.fuel:
         return 'Treibstoff';
+      case Resource.food:
+        return 'Nahrung';
     }
   }
 

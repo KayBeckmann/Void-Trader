@@ -3,6 +3,7 @@
 /// docs/ARCHITECTURE.md: "Dart-Core zuerst").
 library;
 
+export 'src/crop.dart';
 export 'src/inventory.dart';
 export 'src/resource.dart';
 export 'src/ship.dart';

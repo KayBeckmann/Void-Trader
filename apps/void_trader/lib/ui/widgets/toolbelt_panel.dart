@@ -111,6 +111,8 @@ class _ToolButton extends StatelessWidget {
         return Icons.engineering_outlined;
       case ToolMode.buy:
         return Icons.shopping_cart_outlined;
+      case ToolMode.farm:
+        return Icons.grass_outlined;
     }
   }
 }

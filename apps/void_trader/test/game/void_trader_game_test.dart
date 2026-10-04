@@ -1568,6 +1568,91 @@ void main() {
     });
   });
 
+  group('VoidTraderGame.tendFarmlandAt (Roadmap Phase 1: Feld vorbereiten)', () {
+    test('pflanzt kostenlos auf einem leeren Acker-Tile', () async {
+      final game = VoidTraderGame(seed: 1);
+      await game.onLoad();
+      game.simulationWorld.setTileAt(
+        0,
+        0,
+        vt_world.ZLevel.surface,
+        const vt_world.Tile(vt_world.TileType.farmland),
+      );
+      game.player.position = Vector2.zero();
+
+      final harvested = game.tendFarmlandAt(game.player.position);
+
+      expect(harvested, 0);
+      expect(game.feedbackMessage.value, contains('Angepflanzt'));
+      expect(game.crops, hasLength(1));
+      expect(game.foodEverHarvested, isFalse);
+    });
+
+    test('meldet die verbleibende Wachstumszeit, solange die Pflanze nicht reif ist', () async {
+      final game = VoidTraderGame(seed: 1);
+      await game.onLoad();
+      game.simulationWorld.setTileAt(
+        0,
+        0,
+        vt_world.ZLevel.surface,
+        const vt_world.Tile(vt_world.TileType.farmland),
+      );
+      game.player.position = Vector2.zero();
+      game.tendFarmlandAt(game.player.position);
+
+      final harvested = game.tendFarmlandAt(game.player.position);
+
+      expect(harvested, 0);
+      expect(game.feedbackMessage.value, contains('Wächst noch'));
+      expect(game.crops, hasLength(1));
+    });
+
+    test('erntet Nahrung, sobald die Pflanze reif ist', () async {
+      final game = VoidTraderGame(seed: 1);
+      await game.onLoad();
+      game.simulationWorld.setTileAt(
+        0,
+        0,
+        vt_world.ZLevel.surface,
+        const vt_world.Tile(vt_world.TileType.farmland),
+      );
+      game.player.position = Vector2.zero();
+      game.tendFarmlandAt(game.player.position);
+      // Acker-Tick-Intervall ist 1s je update()-Aufruf (kein akkumulierender
+      // While-Loop, siehe "Drohnen-Tick"-Tests oben) — ein Aufruf pro
+      // Sekunde Wachstumsdauer plus Sicherheitsmarge gegen Fließkomma-
+      // Summierung.
+      for (var i = 0; i < Crop.growthDurationSeconds.ceil() + 1; i++) {
+        game.update(1.0);
+      }
+
+      final harvested = game.tendFarmlandAt(game.player.position);
+
+      expect(harvested, 1);
+      expect(game.inventory.count(Resource.food), 1);
+      expect(game.foodEverHarvested, isTrue);
+      expect(game.crops, isEmpty);
+    });
+
+    test('liefert 0 ohne Acker an der Position', () async {
+      final game = VoidTraderGame(seed: 1);
+      await game.onLoad();
+      game.simulationWorld.setTileAt(
+        0,
+        0,
+        vt_world.ZLevel.surface,
+        const vt_world.Tile(vt_world.TileType.grass),
+      );
+      game.player.position = Vector2.zero();
+
+      final harvested = game.tendFarmlandAt(game.player.position);
+
+      expect(harvested, 0);
+      expect(game.feedbackMessage.value, contains('kein Acker'));
+      expect(game.crops, isEmpty);
+    });
+  });
+
   group('VoidTraderGame.workAt', () {
     test('verdient Credits an einer Werkstatt, ohne Rohstoffe zu verbrauchen', () async {
       final game = VoidTraderGame(seed: 1);

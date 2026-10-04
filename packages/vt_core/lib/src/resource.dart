@@ -33,4 +33,12 @@ enum Resource {
   /// `VoidTraderGame._isTransportableCargo`, das Treibstoff bewusst von
   /// `loadCargoAt`/`unloadCargoAt` ausnimmt.
   fuel,
+
+  /// Nahrung aus geernteten Feldern (Roadmap Phase 1: "Feld vorbereiten",
+  /// Leitentscheidung: Harvest-Moon-Identität). Entsteht ausschließlich
+  /// über die Acker-Ernte (siehe `Crop` in vt_core, `VoidTraderGame.
+  /// tendFarmlandAt`), nicht durch Abbau. Noch ohne Verbrauch durch
+  /// NPCs/Spieler (Roadmap Phase 6: "NPCs verbrauchen Nahrung/Wasser" ist
+  /// ein späterer Schritt) — V1 ist bewusst nur die Sammel-/Anbauseite.
+  food,
 }

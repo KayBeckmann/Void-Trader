@@ -20,6 +20,7 @@ List<ObjectiveStatus> buildObjectives({
   required int totalCrafted,
   required bool cargoEverLoaded,
   required bool workedAtWorkshopEver,
+  required bool foodEverHarvested,
 }) {
   return [
     ObjectiveStatus(description: 'Sammle 3 Stein', isComplete: stoneCount >= 3),
@@ -36,6 +37,10 @@ List<ObjectiveStatus> buildObjectives({
     ObjectiveStatus(
       description: 'Arbeite in der Werkstatt für Credits',
       isComplete: workedAtWorkshopEver,
+    ),
+    ObjectiveStatus(
+      description: 'Pflanze und ernte Nahrung auf einem Acker',
+      isComplete: foodEverHarvested,
     ),
   ];
 }
