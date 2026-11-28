@@ -52,7 +52,7 @@ nach `apps/void_trader/assets/pixel-art/`.
 ## Tasten
 
 WASD laufen · E/Klick benutzen und reden · Leertaste abbauen · N Acker ·
-Q essen · Z schlafen (an der Hütte) · K Tech-Tree · M Systemkarte (nach dem
+Q essen · Z schlafen (an der Hütte) · K Tech-Tree · H Tutorial · M Systemkarte (nach dem
 Start) · Esc schließen · F1 Debug-Karte · F2 drei Stunden vorspulen ·
 F3 Entwicklermodus (alles freigeschaltet).
 

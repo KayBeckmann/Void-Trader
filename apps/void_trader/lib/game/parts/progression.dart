@@ -69,6 +69,7 @@ extension VoidTraderProgression on VoidTraderGame {
     }
     inventory.remove(Resource.sample, count);
     research.points += count;
+    tutorial.analyzed = true;
     feedbackMessage.value = '$count Proben analysiert: +$count Forschungspunkte.';
     return count;
   }
@@ -140,6 +141,7 @@ extension VoidTraderProgression on VoidTraderGame {
   void talkTo(NpcComponent component) {
     final villager = component.villager;
     if (villager == null) return;
+    tutorial.talkedTo.add(villager.id);
     final quest = quests.currentFor(villager.id, currentDay);
     if (quest == null) {
       final chainDone = quests.completedFor(villager.id) >= (questChains[villager.id]?.length ?? 0);

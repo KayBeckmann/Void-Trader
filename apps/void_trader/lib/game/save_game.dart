@@ -50,6 +50,7 @@ abstract final class SaveGame {
       for (final entry in game.explorationTracker.discoveredByLevel.entries)
         '${entry.key}': [for (final tile in entry.value) ...[tile.x, tile.y]],
     },
+    'tutorial': game.tutorial.toJson(),
     'flags': {
       'shipAssembled': game.shipAssembled,
       'launched': game.launched,
@@ -136,6 +137,9 @@ abstract final class SaveGame {
       final type = BuildingType.values.where((t) => t.name == name).firstOrNull;
       if (type != null) game.builtBuildingTypes.add(type);
     }
+
+    final tutorial = json['tutorial'];
+    if (tutorial is Map) game.tutorial.restoreFromJson(tutorial.cast<String, dynamic>());
 
     final player = (json['player'] as Map).cast<String, dynamic>();
     game.player.position = Vector2((player['x'] as num).toDouble(), (player['y'] as num).toDouble());
