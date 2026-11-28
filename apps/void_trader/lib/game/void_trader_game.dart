@@ -18,6 +18,7 @@ import 'package:vt_world/vt_world.dart' as vt_world;
 
 import '../ui/tile_inspector_info.dart';
 import '../ui/tool_mode.dart';
+import 'day_night_tint_component.dart';
 import 'debug_map_component.dart';
 import 'fog_of_war_component.dart';
 import 'npc_component.dart';
@@ -25,42 +26,24 @@ import 'player_component.dart';
 import 'tile_highlight_component.dart';
 import 'tile_sprite_map_component.dart';
 
-/// Startpositionen der ersten NPCs, relativ zum Weltursprung (in Tiles) —
-/// alle innerhalb der sicheren Startzone aus vt_world.
-const _npcSpawns = [
-  (type: NpcType.farmer, x: -3, y: -3),
-  (type: NpcType.miner, x: 3, y: -3),
-  (type: NpcType.mechanic, x: 0, y: 3),
-  // Händler, nahe dem Dorf-Marktkiosk (siehe _startingVillageBuildings) —
-  // Kays Feedback: "ein kleines NPC Dorf zum interagieren, Resourcen
-  // handeln".
-  (type: NpcType.trader, x: -2, y: -3),
-];
-
-/// Startdorf (Kays Feedback: "am Start Punkt ein kleines NPC Dorf zum
-/// interagieren, Resourcen handeln, Start pad für ein erstes Raumschiff,
-/// eine Werkstatt in der man für Credits arbeiten kann") — steht von
-/// Anfang an in der sicheren Startzone, statt dass der Spieler bei null
-/// anfangen muss. Jeder Eintrag hat mehrere Kandidatenpositionen relativ
-/// zum Weltursprung, falls die bevorzugte Stelle bei einem anderen Seed
-/// blockiert ist (Wasser, Fels, Wald, ...) — siehe
-/// [VoidTraderGame._placeStartingVillage].
-const _startingVillageBuildings = [
-  (type: BuildingType.hut, candidates: [(x: -2, y: 2), (x: -2, y: 1), (x: -3, y: 2)]),
-  (type: BuildingType.hut, candidates: [(x: 2, y: 2), (x: 2, y: 1), (x: 3, y: 2)]),
-  (
-    type: BuildingType.market,
-    candidates: [(x: -2, y: -2), (x: -1, y: -2), (x: -2, y: -1)],
-  ),
-  (
-    type: BuildingType.workshop,
-    candidates: [(x: 2, y: -2), (x: 1, y: -2), (x: 2, y: -1)],
-  ),
-  (
-    type: BuildingType.landingPad,
-    candidates: [(x: 0, y: 5), (x: 0, y: 4), (x: 0, y: 6)],
-  ),
-];
+/// Welcher [NpcType] (Bedürfnis-Simulation aus vt_npc) zu einem
+/// Dorfbewohner passt.
+NpcType _npcTypeFor(vt_world.Villager villager) {
+  switch (villager.id) {
+    case 'lio':
+      return NpcType.farmer;
+    case 'bram':
+      return NpcType.miner;
+    case 'okan':
+      return NpcType.mechanic;
+    case 'tamsin':
+      return NpcType.trader;
+    case 'jun':
+      return NpcType.pilot;
+    default:
+      return NpcType.colonist;
+  }
+}
 
 /// Root Flame game.
 ///
@@ -134,6 +117,7 @@ class VoidTraderGame extends FlameGame
   late final FogOfWarComponent fogOfWar;
   late final TileHighlightComponent tileHighlight;
   late final TileHighlightComponent hoverHighlight;
+  late final DayNightTintComponent dayNightTint;
   late final PlayerComponent player;
   late final List<NpcComponent> npcComponents;
 
@@ -288,20 +272,24 @@ class VoidTraderGame extends FlameGame
     // Pixel-Art liegt unter "assets/pixel-art/" (siehe Manifest dort).
     Flame.images.prefix = 'assets/pixel-art/';
 
-    // Spieler spawnt in der Mitte von Welt-Tile (0,0) — dort liegt die
-    // sichere Startzone aus vt_world. Die Karte zentriert sich ab jetzt
-    // jeden Frame auf player.position, nicht umgekehrt.
+    // Startdorf aus dem Grundriss in vt_world (Konzept-Neustart
+    // 28.11.2026) — vor allem anderen, damit Spieler und Bewohner auf den
+    // fertigen Wegen stehen.
+    vt_world.buildStartingVillage(simulationWorld);
+    _revealVillage();
+
+    final spawn = vt_world.villageSpots[vt_world.VillageSpot.playerSpawn]!;
     player = PlayerComponent(
-      position: Vector2.all(tileSize / 2),
+      position: _pixelForWorldTile(spawn.x, spawn.y),
       onAction: _handleAction,
       canMoveTo: _canPlayerMoveTo,
     );
 
     spriteMap = TileSpriteMapComponent(
       gameWorld: simulationWorld,
-      centerProvider: () => player.position,
-      viewRadiusTiles: _viewRadius,
+      visibleTilesProvider: visibleTileRect,
       zProvider: () => currentZLevel.value,
+      cropStageProvider: cropStageAt,
       tileSize: tileSize,
     );
 
@@ -320,8 +308,7 @@ class VoidTraderGame extends FlameGame
     // eigene Figur nie im Nebel verschwindet.
     fogOfWar = FogOfWarComponent(
       explorationTracker: explorationTracker,
-      centerProvider: () => player.position,
-      viewRadiusTiles: _viewRadius,
+      visibleTilesProvider: visibleTileRect,
       zProvider: () => currentZLevel.value,
       tileSize: tileSize,
     );
@@ -346,31 +333,32 @@ class VoidTraderGame extends FlameGame
       strokeWidth: 2,
     );
 
-    _placeStartingVillage();
+    dayNightTint = DayNightTintComponent(
+      timeOfDayProvider: () => dayNightCycle.timeOfDay,
+      isUndergroundProvider: () => currentZLevel.value < vt_world.ZLevel.surface,
+      visibleTilesProvider: visibleTileRect,
+      tileSize: tileSize,
+    );
 
-    npcComponents = [
-      for (final spawn in _npcSpawns) _spawnNpc(spawn.type, spawn.x, spawn.y),
-    ];
+    npcComponents = [for (final villager in vt_world.villagers) _spawnVillager(villager)];
 
     // Wichtig: Komponenten müssen in `world` (nicht direkt via `add()` auf
-    // dem Game) liegen, damit sie von der Kamera transformiert werden —
-    // sonst folgt die Kamera dem Spieler, aber die Karte bleibt starr.
+    // dem Game) liegen, damit sie von der Kamera transformiert werden.
     // Reihenfolge = Zeichenreihenfolge: spriteMap zuunterst, Debug-Overlay
-    // und Fog of War direkt darüber, Tile-Hervorhebungen/NPCs/Spieler
-    // obenauf (Fog darf die eigene Figur nie verdecken).
+    // und Fog of War direkt darüber, Figuren obenauf, die Tageszeit-Tönung
+    // über allem (Fog darf die eigene Figur nie verdecken).
     await world.addAll([
       spriteMap,
       map,
+      ...npcComponents,
+      player,
       fogOfWar,
       hoverHighlight,
       tileHighlight,
-      player,
-      ...npcComponents,
+      dayNightTint,
     ]);
 
-    // snap: true hält den Spieler von Anfang an exakt im Bildmittelpunkt,
-    // statt sich der Position erst über die erste(n) Frame(s) anzunähern.
-    camera.follow(player, snap: true);
+    _updateCamera();
 
     // Sofort einmal berechnen, statt bis zum ersten Visibility-Tick zu
     // warten — sonst wäre der allererste Frame komplett schwarz (Fog of
@@ -385,6 +373,8 @@ class VoidTraderGame extends FlameGame
     _checkTileTransitions();
 
     dayNightCycle.update(dt);
+    _tickVillagers(dt);
+    _updateCamera();
     weather.update(dt);
     for (final npc in npcs) {
       npc.tick(dt, isDaytime: dayNightCycle.isDay);
@@ -604,6 +594,15 @@ class VoidTraderGame extends FlameGame
         case BuildingType.hut:
         case BuildingType.fence:
         case BuildingType.ladder:
+        case BuildingType.house:
+        case BuildingType.well:
+        case BuildingType.noticeBoard:
+        case BuildingType.terminal:
+        case BuildingType.smelter:
+        case BuildingType.generator:
+        case BuildingType.refinery:
+        case BuildingType.shipyard:
+        case BuildingType.wreck:
           break;
         case BuildingType.miningDrone:
           final drone = drones[(x: worldX, y: worldY, z: z)];
@@ -631,13 +630,16 @@ class VoidTraderGame extends FlameGame
           );
       }
     } else {
-      final npc = npcAt(worldX, worldY);
-      if (npc != null) {
-        // Dorfbewohner inspizieren (Kays Feedback: "ein kleines NPC Dorf
-        // zum interagieren") — bewusst nur lesbarer Zustand, kein
-        // Dialog-/Beziehungssystem (das ist laut Roadmap Phase 5 ein
-        // späterer Schritt).
-        title = npcTypeLabel(npc.type);
+      final villagerComponent = npcComponentAt(worldX, worldY);
+      if (villagerComponent != null) {
+        // Dorfbewohner inspizieren: Name, Beruf, Gruß und Zustand
+        // (Konzept-Neustart 28.11.2026).
+        final npc = villagerComponent.npc;
+        final villager = villagerComponent.villager;
+        title = villager == null
+            ? npcTypeLabel(npc.type)
+            : '${villager.name} · ${villager.role}';
+        if (villager != null) details.add('„${villager.greeting}“');
         details.add('Aktivität: ${npcActivityLabel(npc.activity)}');
         details.add(
           'Hunger ${(npc.needs.hunger * 100).round()}% · '
@@ -729,12 +731,17 @@ class VoidTraderGame extends FlameGame
     }
   }
 
-  /// Liefert den [Npc], der (noch bewegungslos, siehe [NpcComponent]) auf
-  /// dem Welt-Tile (worldX, worldY) steht, falls einer dort ist.
-  Npc? npcAt(int worldX, int worldY) {
+  /// Liefert den [Npc], der gerade sichtbar auf dem Welt-Tile (worldX,
+  /// worldY) steht, falls einer dort ist.
+  Npc? npcAt(int worldX, int worldY) => npcComponentAt(worldX, worldY)?.npc;
+
+  /// Wie [npcAt], aber mit der Komponente (Steckbrief, Weg, Sichtbarkeit).
+  /// Schlafende Bewohner im Haus zählen nicht.
+  NpcComponent? npcComponentAt(int worldX, int worldY) {
     for (final component in npcComponents) {
+      if (component.hidden) continue;
       final tile = _worldTileFor(component.position);
-      if (tile.x == worldX && tile.y == worldY) return component.npc;
+      if (tile.x == worldX && tile.y == worldY) return component;
     }
     return null;
   }
@@ -852,36 +859,141 @@ class VoidTraderGame extends FlameGame
     return hints.isEmpty ? null : hints.join(' · ');
   }
 
-  /// Platziert [_startingVillageBuildings] in der Welt (siehe dort).
-  /// Bewusst NICHT über [buildAt]: keine Rohstoffkosten, keine Markierung
-  /// in [builtBuildingTypes] — die Dorfgebäude gehören der Siedlung, nicht
-  /// dem Spieler. Insbesondere bleibt die Systemkarten-Voraussetzung
-  /// (Roadmap Phase 9 V7: "erfordert gebautes Landepad") unverändert
-  /// bestehen, obwohl das Dorf schon ein Landepad hat — wer ins All will,
-  /// baut weiterhin das eigene. Scheitern alle Kandidaten einer Zeile
-  /// (z.B. bei einem ungewöhnlichen Seed), wird dieser Dorfteil
-  /// stillschweigend übersprungen statt die Startzonen-Fairness zu
-  /// gefährden.
-  void _placeStartingVillage() {
-    for (final entry in _startingVillageBuildings) {
-      for (final candidate in entry.candidates) {
-        final placed = simulationWorld.placeBuildingAt(
-          candidate.x,
-          candidate.y,
-          vt_world.ZLevel.surface,
-          entry.type,
-        );
-        if (placed) break;
+  /// Deckt das Startdorf von Anfang an auf — der Spieler kennt den Ort, an
+  /// dem er gestrandet ist (Konzept-Neustart 28.11.2026: keine schwarze
+  /// Leere um die Startinsel).
+  void _revealVillage() {
+    final radius = vt_world.World.spawnSafeRadius + 1;
+    explorationTracker.reveal([
+      for (var y = -radius; y <= radius; y++)
+        for (var x = -radius; x <= radius; x++) (x: x, y: y),
+    ]);
+  }
+
+  /// Erzeugt einen Dorfbewohner samt [NpcComponent] an seinem Zuhause und
+  /// registriert ihn in [npcs].
+  NpcComponent _spawnVillager(vt_world.Villager villager) {
+    final npc = Npc(id: villager.id, type: _npcTypeFor(villager));
+    npcs.add(npc);
+    final start = vt_world.villageSpots[scheduledVillagerSpot(villager)]!;
+    return NpcComponent(
+      npc: npc,
+      villager: villager,
+      position: _pixelForWorldTile(start.x, start.y),
+    );
+  }
+
+  /// Wo [villager] jetzt hin will (Tagesablauf aus vt_world).
+  vt_world.VillageSpot scheduledVillagerSpot(vt_world.Villager villager) =>
+      vt_world.scheduledSpot(villager, dayNightCycle.timeOfDay);
+
+  /// Laufgeschwindigkeit der Bewohner in Pixeln pro Sekunde.
+  static const double _villagerSpeed = 56;
+
+  /// Bewegt jeden Bewohner entlang seines Weges zum Ort, den sein
+  /// Tagesablauf gerade vorsieht. Ein neuer Weg wird nur berechnet, wenn
+  /// sich das Ziel ändert oder der alte Weg blockiert ist.
+  void _tickVillagers(double dt) {
+    final asleep = vt_world.isVillagerAsleep(dayNightCycle.timeOfDay);
+    for (final component in npcComponents) {
+      final villager = component.villager;
+      if (villager == null) continue;
+      final spot = scheduledVillagerSpot(villager);
+      final target = vt_world.villageSpots[spot]!;
+      final here = _worldTileFor(component.position);
+
+      if (component.pathTarget != spot) {
+        component.pathTarget = spot;
+        component.path = vt_world.findPath(
+              simulationWorld,
+              here,
+              target,
+              vt_world.ZLevel.surface,
+            ) ??
+            [];
+      }
+
+      final atHome = here == target && spot == villager.home;
+      component.hidden = asleep && atHome;
+
+      if (component.path.isEmpty) {
+        component.moving = false;
+        continue;
+      }
+      final next = component.path.first;
+      if (!simulationWorld.canEnter(next.x, next.y, vt_world.ZLevel.surface)) {
+        // Weg inzwischen verbaut (z. B. vom Spieler) — beim nächsten Tick neu.
+        component.pathTarget = null;
+        component.moving = false;
+        continue;
+      }
+      final goal = _pixelForWorldTile(next.x, next.y);
+      final delta = goal - component.position;
+      final step = _villagerSpeed * dt;
+      component.moving = true;
+      if (delta.x.abs() > 0.5) component.facingLeft = delta.x < 0;
+      if (delta.length <= step) {
+        component.position = goal;
+        component.path.removeAt(0);
+      } else {
+        component.position += delta.normalized() * step;
       }
     }
   }
 
-  /// Erzeugt einen [Npc] + zugehörige [NpcComponent] an einer Welt-Tile-
-  /// Koordinate relativ zum Ursprung und registriert den Npc in [npcs].
-  NpcComponent _spawnNpc(NpcType type, int worldX, int worldY) {
-    final npc = Npc(id: '${type.name}-${npcs.length}', type: type);
-    npcs.add(npc);
-    return NpcComponent(npc: npc, position: _pixelForWorldTile(worldX, worldY));
+  /// Ganzzahliger Zoom, damit jedes 16-px-Pixel gleich groß erscheint:
+  /// etwa 22 Kacheln in der Breite, mindestens doppelte Pixelgröße.
+  static double zoomForWidth(double width) {
+    final pixelScale = (width / (22 * 16)).floor().clamp(2, 6);
+    return pixelScale * 16 / tileSize;
+  }
+
+  @override
+  void onGameResize(Vector2 size) {
+    super.onGameResize(size);
+    camera.viewfinder.zoom = zoomForWidth(size.x);
+  }
+
+  /// Kamera mittig auf den Spieler, auf ganze Bildschirmpixel gerundet —
+  /// verhindert flimmernde Fugen zwischen Kacheln.
+  void _updateCamera() {
+    final zoom = camera.viewfinder.zoom;
+    camera.viewfinder.position = Vector2(
+      (player.position.x * zoom).roundToDouble() / zoom,
+      (player.position.y * zoom).roundToDouble() / zoom,
+    );
+  }
+
+  /// Sichtbarer Ausschnitt in Welt-Kacheln (mit einer Kachel Rand) — aus
+  /// dem Kamerarechteck; ohne gültige Bildschirmgröße (Tests) ein Fenster
+  /// von [_viewRadius] um den Spieler.
+  ({int minX, int minY, int maxX, int maxY}) visibleTileRect() {
+    final rect = camera.visibleWorldRect;
+    if (rect.width <= 0 || rect.height <= 0 || !rect.isFinite) {
+      final center = _worldTileFor(player.position);
+      return (
+        minX: center.x - _viewRadius,
+        minY: center.y - _viewRadius,
+        maxX: center.x + _viewRadius,
+        maxY: center.y + _viewRadius,
+      );
+    }
+    return (
+      minX: (rect.left / tileSize).floor() - 1,
+      minY: (rect.top / tileSize).floor() - 1,
+      maxX: (rect.right / tileSize).floor() + 1,
+      maxY: (rect.bottom / tileSize).floor() + 1,
+    );
+  }
+
+  /// Wachstumsstufe (0–3) einer Pflanze für den Renderer, oder `null`.
+  int? cropStageAt(int x, int y, int z) {
+    final crop = crops[(x: x, y: y, z: z)];
+    if (crop == null) return null;
+    if (crop.isReady) return 3;
+    if (crop.growthProgress >= 0.5) return 2;
+    if (crop.growthProgress > 0) return 1;
+    return 0;
   }
 
   /// Pixel-Position der Mitte des Welt-Tiles (worldX, worldY) im
@@ -1079,9 +1191,24 @@ class VoidTraderGame extends FlameGame
       z: currentZLevel.value,
       facingX: player.facingDirection.x,
       facingY: player.facingDirection.y,
-      viewRadius: _viewRadius,
+      viewRadius: sightRadius,
+      nearRadius: nearSightRadius,
     );
     explorationTracker.update(visible, z: currentZLevel.value);
+  }
+
+  /// Sichtweite in Kacheln: tagsüber an der Oberfläche weit, nachts
+  /// kürzer, unter Tage eng (Konzept-Neustart 28.11.2026: kein schwarzer
+  /// Rautenausschnitt mehr bei Tag).
+  int get sightRadius {
+    if (currentZLevel.value < vt_world.ZLevel.surface) return 6;
+    return dayNightCycle.isDay ? 15 : 9;
+  }
+
+  /// Rundum-Sicht (unabhängig von der Blickrichtung) in Kacheln.
+  int get nearSightRadius {
+    if (currentZLevel.value < vt_world.ZLevel.surface) return 2;
+    return dayNightCycle.isDay ? 9 : 5;
   }
 
   /// Simuliert einen Schritt für jede platzierte Minendrohne (Roadmap
@@ -1849,6 +1976,18 @@ class VoidTraderGame extends FlameGame
         return 'Treibstoff';
       case Resource.food:
         return 'Nahrung';
+      case Resource.sample:
+        return 'Probe';
+      case Resource.ingot:
+        return 'Metallbarren';
+      case Resource.circuit:
+        return 'Schaltkreis';
+      case Resource.hullPlate:
+        return 'Rumpfplatte';
+      case Resource.thruster:
+        return 'Triebwerk';
+      case Resource.navCore:
+        return 'Navigationskern';
     }
   }
 

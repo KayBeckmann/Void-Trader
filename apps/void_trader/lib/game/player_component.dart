@@ -1,11 +1,37 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flame/components.dart';
+import 'package:flame/flame.dart';
 import 'package:flutter/services.dart';
 
 /// Sprite-Datei der Spielerfigur, relativ zu `Flame.images.prefix`
 /// (`assets/pixel-art/`, siehe VoidTraderGame.onLoad).
-const String _spriteAssetFile = 'characters/colonist.png';
+const String _spriteAssetFile = 'characters/player.png';
+
+/// Zeichnet eine 16-px-Figur pixelgenau auf [size], mit Wippen beim Laufen
+/// und gespiegelt, wenn sie nach links schaut (Konzept-Neustart
+/// 28.11.2026: Laufanimation). Von Spieler und Dorfbewohnern gemeinsam
+/// genutzt.
+void renderCharacter(
+  Canvas canvas,
+  Image image,
+  Vector2 size, {
+  required bool moving,
+  required bool facingLeft,
+  required double walkTime,
+  required Paint paint,
+}) {
+  final bob = moving ? -(math.sin(walkTime * 14).abs() * size.y * 0.08) : 0.0;
+  final src = Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble());
+  canvas.save();
+  if (facingLeft) {
+    canvas.translate(size.x, 0);
+    canvas.scale(-1, 1);
+  }
+  canvas.drawImageRect(image, src, Rect.fromLTWH(0, bob, size.x, size.y), paint);
+  canvas.restore();
+}
 
 /// Steuerbare Spielerfigur für die Debug-Karte (Phase 1: erste
 /// Harvest-Moon-Schleife).
@@ -46,9 +72,13 @@ class PlayerComponent extends PositionComponent with KeyboardHandler {
     this.speed = 120,
     this.onAction,
     this.canMoveTo,
-  }) : super(position: position, size: Vector2(28, 34), anchor: Anchor.center);
+  }) : super(position: position, size: Vector2(32, 32), anchor: Anchor.center);
 
-  Sprite? _sprite;
+  Image? _image;
+  double _walkTime = 0;
+  final Paint _paint = Paint()
+    ..filterQuality = FilterQuality.none
+    ..isAntiAlias = false;
   final Paint _fallbackPaint = Paint()..color = const Color(0xFFFFC107);
 
   // Kein `const Set`: LogicalKeyboardKey überschreibt ==/hashCode, was in
@@ -67,23 +97,32 @@ class PlayerComponent extends PositionComponent with KeyboardHandler {
   @override
   Future<void> onLoad() async {
     await super.onLoad();
-    _sprite = await Sprite.load(_spriteAssetFile);
+    _image = await Flame.images.load(_spriteAssetFile);
   }
 
   @override
   void render(Canvas canvas) {
-    final sprite = _sprite;
-    if (sprite != null) {
-      sprite.render(canvas, size: size);
-    } else {
+    final image = _image;
+    if (image == null) {
       canvas.drawRect(size.toRect(), _fallbackPaint);
+      return;
     }
+    renderCharacter(
+      canvas,
+      image,
+      size,
+      moving: velocity.length2 > 0,
+      facingLeft: facingDirection.x < 0,
+      walkTime: _walkTime,
+      paint: _paint,
+    );
   }
 
   @override
   void update(double dt) {
     super.update(dt);
     if (velocity.length2 == 0) return;
+    _walkTime += dt;
 
     // Achsen getrennt bewegen/prüfen statt der Gesamt-Bewegung: so
     // gleitet der Spieler an einem Hindernis entlang, statt bei

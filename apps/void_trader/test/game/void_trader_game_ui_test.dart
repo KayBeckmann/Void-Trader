@@ -4,13 +4,14 @@ import 'package:vt_content/vt_content.dart';
 import 'package:vt_core/vt_core.dart';
 import 'package:vt_world/vt_world.dart' as vt_world;
 import 'package:void_trader/game/void_trader_game.dart';
+
+import 'test_game.dart';
 import 'package:void_trader/ui/tool_mode.dart';
 
 void main() {
   group('VoidTraderGame.performActionAt', () {
     test('inspect-Modus löst keine Aktion aus', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.simulationWorld.setTileAt(
         0,
         0,
@@ -28,8 +29,7 @@ void main() {
     });
 
     test('dig-Modus baut das angeklickte Tile ab', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.simulationWorld.setTileAt(
         0,
         0,
@@ -47,8 +47,7 @@ void main() {
     });
 
     test('build-Modus ohne gewähltes Gebäude gibt Feedback statt zu bauen', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.inventory.add(Resource.stone, 10);
 
       game.activeTool.value = ToolMode.build;
@@ -63,8 +62,7 @@ void main() {
     });
 
     test('build-Modus mit gewähltem Gebäude baut am Klickort', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.inventory.add(Resource.stone, 3);
 
       game.activeTool.value = ToolMode.build;
@@ -82,8 +80,7 @@ void main() {
 
   group('VoidTraderGame.inspectTile', () {
     test('zeigt deutschen Tile-Namen ohne Gebäude', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.simulationWorld.setTileAt(
         0,
         0,
@@ -97,8 +94,7 @@ void main() {
     });
 
     test('zeigt Craft-Aktion mit Sperrgrund an einer leeren Werkbank', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.inventory.add(Resource.stone, 2);
       game.inventory.add(Resource.ore, 1);
       game.inventory.add(Resource.wood, 2);
@@ -114,8 +110,7 @@ void main() {
     });
 
     test('zeigt Bauvorschau im build-Modus mit gewähltem Gebäude', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.simulationWorld.setTileAt(
         0,
         0,
@@ -133,13 +128,14 @@ void main() {
     test(
       'zeigt Typ und Aktivität eines Dorfbewohners statt des Tile-Namens (Kays Feedback: NPC-Dorf zum interagieren)',
       () async {
-        final game = VoidTraderGame(seed: 1);
-        await game.onLoad();
+        final game = await loadedGameAtOrigin(seed: 1);
+        final villager = game.npcComponents.first;
+        villager.position = Vector2(3.5, 3.5) * VoidTraderGame.tileSize;
 
-        // Farmer-Spawn aus _npcSpawns, siehe VoidTraderGame-Doc.
-        final info = game.inspectTile(-3, -3);
+        final info = game.inspectTile(3, 3);
 
-        expect(info.title, 'Farmer');
+        expect(info.title, contains(villager.villager!.name));
+        expect(info.title, contains(villager.villager!.role));
         expect(info.details.any((d) => d.startsWith('Aktivität:')), isTrue);
       },
     );
@@ -151,12 +147,12 @@ void main() {
       await game.onLoad();
 
       expect(game.selectedTile.value, isNull);
-      expect(game.inspectedTile, (x: 0, y: 0));
+      final spawn = vt_world.villageSpots[vt_world.VillageSpot.playerSpawn]!;
+      expect(game.inspectedTile, spawn);
     });
 
     test('nutzt selectedTile, sobald eines gesetzt ist', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
 
       game.selectedTile.value = (x: 5, y: -2);
 
@@ -166,8 +162,7 @@ void main() {
 
   group('VoidTraderGame Ziel-Tracking', () {
     test('builtBuildingTypes/totalCrafted/cargoEverLoaded reagieren auf Erfolg', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.inventory.add(Resource.stone, 20);
       game.inventory.add(Resource.ore, 20);
       game.inventory.add(Resource.wood, 20);

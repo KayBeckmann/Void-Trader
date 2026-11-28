@@ -75,6 +75,9 @@ flutter:
   assets:
     - assets/pixel-art/manifest.json
     - assets/pixel-art/tiles/
+    - assets/pixel-art/overlays/
+    - assets/pixel-art/objects/
+    - assets/pixel-art/crops/
     - assets/pixel-art/characters/
     - assets/pixel-art/buildings/
 

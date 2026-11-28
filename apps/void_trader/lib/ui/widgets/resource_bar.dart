@@ -91,6 +91,18 @@ class _ResourceChip extends StatelessWidget {
         return Icons.local_gas_station_outlined;
       case Resource.food:
         return Icons.restaurant_outlined;
+      case Resource.sample:
+        return Icons.science_outlined;
+      case Resource.ingot:
+        return Icons.view_agenda_outlined;
+      case Resource.circuit:
+        return Icons.memory_outlined;
+      case Resource.hullPlate:
+        return Icons.shield_outlined;
+      case Resource.thruster:
+        return Icons.rocket_launch_outlined;
+      case Resource.navCore:
+        return Icons.explore_outlined;
     }
   }
 
@@ -109,6 +121,16 @@ class _ResourceChip extends StatelessWidget {
       case Resource.fuel:
         return VtColors.accentRed;
       case Resource.food:
+        return VtColors.accentAmber;
+      case Resource.sample:
+        return VtColors.accentCyan;
+      case Resource.ingot:
+        return VtColors.textPrimary;
+      case Resource.circuit:
+        return VtColors.accentGreen;
+      case Resource.hullPlate:
+      case Resource.thruster:
+      case Resource.navCore:
         return VtColors.accentAmber;
     }
   }

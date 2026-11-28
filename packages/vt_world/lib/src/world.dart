@@ -25,6 +25,11 @@ class World {
   /// Gebäude sind seltener als Tiles und brauchen keine Generierung.
   final Map<({int x, int y, int z}), BuildingType> _buildings = {};
 
+  /// Welche Kachel zu welchem Gebäude-Anker gehört (Konzept-Neustart
+  /// 28.11.2026: Gebäude über mehrere Kacheln). Enthält auch den Anker
+  /// selbst; Schlüssel und Wert sind bei 1×1-Gebäuden identisch.
+  final Map<({int x, int y, int z}), ({int x, int y, int z})> _occupancy = {};
+
   // Unabhängige "Kanäle" für die verschiedenen Noise-Karten, damit sie sich
   // trotz gemeinsamem Welt-Seed nicht wie eine einzige Karte verhalten.
   static const int _heightChannel = 0x1000;
@@ -59,7 +64,12 @@ class World {
   /// Radius (Chebyshev-Abstand, in Tiles) der sicheren Startzone um den
   /// Weltursprung. Innerhalb garantiert begehbare Wiese ohne Wasser/
   /// Höhleneingang — der Startaußenposten aus der Roadmap.
-  static const int _spawnSafeRadius = 4;
+  static const int _spawnSafeRadius = 13;
+
+  /// Öffentlicher Zugriff auf den Radius der sicheren Startzone — dort legt
+  /// die Spielschicht das Startdorf an (Konzept-Neustart 28.11.2026: das
+  /// Dorf braucht Platz für Plaza, Wege, Häuser und Felder).
+  static int get spawnSafeRadius => _spawnSafeRadius;
 
   /// Radius eines Puffer-Rings direkt um die sichere Startzone (Roadmap
   /// MOV-04: "Startzonen-Fairness"). Seit Wasser/Wald die Bewegung
@@ -69,7 +79,7 @@ class World {
   /// Seeds beobachtet, u.a. dem Standard-Seed 1). Innerhalb dieses Rings
   /// werden Wasser/Wald durch begehbare Alternativen ersetzt, echte
   /// Bergbau-Biome (Stein) bleiben aber erhalten.
-  static const int _spawnBufferRadius = 7;
+  static const int _spawnBufferRadius = 17;
 
   /// Feste, seed-unabhängige Erz-/Steinvorkommen knapp außerhalb der
   /// sicheren Startzone (Roadmap MOV-04: "Mindestressourcen im
@@ -185,25 +195,75 @@ class World {
     return drained;
   }
 
-  /// Platziert ein Gebäude an den Welt-Tile-Koordinaten, falls das Tile
-  /// begehbar und noch nicht belegt ist. Gibt `true` bei Erfolg zurück.
-  /// Prüft nur die Platzierungsregel — Baukosten/Inventar-Abzug ist Sache
-  /// der aufrufenden Schicht (siehe vt_content für Baukosten).
+  /// Platziert ein Gebäude mit seiner oberen linken Kachel an den
+  /// Welt-Tile-Koordinaten, falls jede Kachel der Grundfläche (siehe
+  /// [BuildingFootprint]) begehbar und noch nicht belegt ist. Gibt `true`
+  /// bei Erfolg zurück. Prüft nur die Platzierungsregel — Baukosten/
+  /// Inventar-Abzug ist Sache der aufrufenden Schicht (siehe vt_content für
+  /// Baukosten).
   bool placeBuildingAt(int worldX, int worldY, int z, BuildingType type) {
-    final tile = tileAt(worldX, worldY, z);
-    if (!tile.isWalkable) return false;
+    final footprint = type.footprint;
+    final cells = [
+      for (var dy = 0; dy < footprint.height; dy++)
+        for (var dx = 0; dx < footprint.width; dx++)
+          (x: worldX + dx, y: worldY + dy, z: z),
+    ];
+    for (final cell in cells) {
+      if (!tileAt(cell.x, cell.y, z).isWalkable) return false;
+      if (_occupancy.containsKey(cell)) return false;
+    }
 
-    final key = (x: worldX, y: worldY, z: z);
-    if (_buildings.containsKey(key)) return false;
-
-    _buildings[key] = type;
+    final anchor = (x: worldX, y: worldY, z: z);
+    _buildings[anchor] = type;
+    for (final cell in cells) {
+      _occupancy[cell] = anchor;
+    }
     return true;
   }
 
-  /// Liefert das an den Welt-Tile-Koordinaten platzierte Gebäude, falls
-  /// eines existiert.
-  BuildingType? buildingAt(int worldX, int worldY, int z) =>
-      _buildings[(x: worldX, y: worldY, z: z)];
+  /// Liefert das Gebäude, das die Welt-Tile-Koordinaten belegt — auch,
+  /// wenn es nicht der Ankerpunkt eines größeren Gebäudes ist.
+  BuildingType? buildingAt(int worldX, int worldY, int z) {
+    final anchor = _occupancy[(x: worldX, y: worldY, z: z)];
+    return anchor == null ? null : _buildings[anchor];
+  }
+
+  /// Ankerpunkt (obere linke Kachel) des Gebäudes, das die Koordinaten
+  /// belegt, oder `null`.
+  ({int x, int y})? buildingAnchorAt(int worldX, int worldY, int z) {
+    final anchor = _occupancy[(x: worldX, y: worldY, z: z)];
+    return anchor == null ? null : (x: anchor.x, y: anchor.y);
+  }
+
+  /// Alle Gebäude auf Ebene [z], deren Grundfläche das Rechteck
+  /// [minX]..[maxX] × [minY]..[maxY] (inklusive) schneidet — für das
+  /// Rendering großer Gebäude, deren Anker außerhalb des Bildausschnitts
+  /// liegen kann.
+  Iterable<({int x, int y, BuildingType type})> buildingsIntersecting({
+    required int minX,
+    required int minY,
+    required int maxX,
+    required int maxY,
+    required int z,
+  }) sync* {
+    for (final entry in _buildings.entries) {
+      final anchor = entry.key;
+      if (anchor.z != z) continue;
+      final footprint = entry.value.footprint;
+      if (anchor.x > maxX || anchor.y > maxY) continue;
+      if (anchor.x + footprint.width - 1 < minX) continue;
+      if (anchor.y + footprint.height - 1 < minY) continue;
+      yield (x: anchor.x, y: anchor.y, type: entry.value);
+    }
+  }
+
+  /// Alle platzierten Gebäude auf Ebene [z] mit ihrem Ankerpunkt.
+  Iterable<({int x, int y, BuildingType type})> buildingsOn(int z) sync* {
+    for (final entry in _buildings.entries) {
+      if (entry.key.z != z) continue;
+      yield (x: entry.key.x, y: entry.key.y, type: entry.value);
+    }
+  }
 
   /// Prüft, ob normale Bewegung auf die Welt-Tile-Koordinaten erlaubt ist
   /// (Roadmap MOV-02) — berücksichtigt sowohl das Gelände als auch ein
@@ -257,10 +317,16 @@ class World {
     yield (x: tile.x, y: tile.y - 1);
   }
 
-  /// Entfernt ein platziertes Gebäude. Gibt `true` zurück, falls dort
-  /// tatsächlich eines stand.
-  bool removeBuildingAt(int worldX, int worldY, int z) =>
-      _buildings.remove((x: worldX, y: worldY, z: z)) != null;
+  /// Entfernt das Gebäude, das die Koordinaten belegt (samt aller Kacheln
+  /// seiner Grundfläche). Gibt `true` zurück, falls dort tatsächlich eines
+  /// stand.
+  bool removeBuildingAt(int worldX, int worldY, int z) {
+    final anchor = _occupancy[(x: worldX, y: worldY, z: z)];
+    if (anchor == null) return false;
+    _buildings.remove(anchor);
+    _occupancy.removeWhere((_, value) => value == anchor);
+    return true;
+  }
 
   /// Ein Schritt Waldregeneration/-ausbreitung (Roadmap: "Wald sollte sich
   /// regenerieren und ausbreiten können", Kays Feedback 2026-09-27) für ein

@@ -16,10 +16,34 @@ void main() {
       expect(wall.buildCost, {Resource.stone: 3});
     });
 
-    test('Baukosten sind nie leer', () {
+    test('Baukosten baubarer Gebäude sind nie leer', () {
       for (final definition in buildingDefinitions.values) {
+        if (!definition.playerBuildable) continue;
         expect(definition.buildCost, isNotEmpty, reason: '${definition.name} hat keine Kosten');
       }
+    });
+
+    test('Dorfgebäude sind nicht vom Spieler baubar', () {
+      for (final type in [
+        BuildingType.house,
+        BuildingType.well,
+        BuildingType.noticeBoard,
+        BuildingType.terminal,
+        BuildingType.wreck,
+        BuildingType.workshop,
+      ]) {
+        expect(playerBuildableTypes, isNot(contains(type)));
+      }
+      expect(playerBuildableTypes, contains(BuildingType.smelter));
+    });
+  });
+
+  group('BuildingFootprint', () {
+    test('große Gebäude belegen mehrere Kacheln', () {
+      expect(BuildingType.house.footprint, (width: 3, height: 3));
+      expect(BuildingType.landingPad.footprint, (width: 3, height: 3));
+      expect(BuildingType.smelter.footprint, (width: 2, height: 2));
+      expect(BuildingType.wall.footprint, (width: 1, height: 1));
     });
   });
 

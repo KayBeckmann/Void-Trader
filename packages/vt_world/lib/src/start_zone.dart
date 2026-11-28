@@ -44,7 +44,7 @@ StartZoneReport validateStartZone(
   int startY = 0,
   int z = ZLevel.surface,
   int minReachableTiles = 40,
-  int searchBudget = 600,
+  int searchBudget = 2000,
 }) {
   final reachable = world.reachableTilesFrom(startX, startY, z, maxTiles: searchBudget);
 

@@ -14,9 +14,10 @@ void main() {
       ),
     );
 
-    for (final type in BuildingType.values) {
+    for (final type in playerBuildableTypes) {
       expect(find.text(buildingDefinitionFor(type).name), findsOneWidget);
     }
+    expect(find.text(buildingDefinitionFor(BuildingType.house).name), findsNothing);
   });
 
   testWidgets('markiert leistbare vs. nicht leistbare Gebäude unterschiedlich', (

@@ -82,8 +82,9 @@ void main() {
     test('feste Erz-/Steinvorkommen knapp außerhalb der Startzone existieren immer', () {
       for (final seed in [1, 42, 999]) {
         final world = World(seed);
-        expect(world.tileAt(5, 0, ZLevel.surface).type, TileType.stone);
-        expect(world.tileAt(6, 0, ZLevel.surface).type, TileType.stone);
+        final edge = World.spawnSafeRadius;
+        expect(world.tileAt(edge + 1, 0, ZLevel.surface).type, TileType.stone);
+        expect(world.tileAt(edge + 2, 0, ZLevel.surface).type, TileType.stone);
       }
     });
 

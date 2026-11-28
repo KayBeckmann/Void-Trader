@@ -1,0 +1,26 @@
+import 'package:flame/components.dart';
+import 'package:vt_world/vt_world.dart' as vt_world;
+import 'package:void_trader/game/void_trader_game.dart';
+
+/// Lädt ein Spiel, räumt das Startdorf ab (Wiese, keine Gebäude) und setzt
+/// den Spieler auf Kachel (0, 0). Für Mechanik-Tests, die eine freie Fläche
+/// um den Ursprung erwarten — das Dorf selbst testen eigene Tests.
+Future<VoidTraderGame> loadedGameAtOrigin({int seed = 1}) async {
+  final game = VoidTraderGame(seed: seed);
+  await game.onLoad();
+  clearVillage(game);
+  game.player.position = Vector2.all(VoidTraderGame.tileSize / 2);
+  return game;
+}
+
+/// Entfernt alle Dorfgebäude und setzt die sichere Startzone auf Wiese.
+void clearVillage(VoidTraderGame game) {
+  const z = vt_world.ZLevel.surface;
+  final radius = vt_world.World.spawnSafeRadius;
+  for (var y = -radius; y <= radius; y++) {
+    for (var x = -radius; x <= radius; x++) {
+      game.simulationWorld.removeBuildingAt(x, y, z);
+      game.simulationWorld.setTileAt(x, y, z, const vt_world.Tile(vt_world.TileType.grass));
+    }
+  }
+}

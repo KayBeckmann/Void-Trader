@@ -52,6 +52,13 @@ class ExplorationTracker {
     (_discoveredByZ[z] ??= {}).addAll(visibleNow);
   }
 
+  /// Markiert [tiles] auf Ebene [z] als bereits entdeckt, ohne die aktuelle
+  /// Sicht zu verändern — z. B. für das Startdorf, das der Spieler von
+  /// Anfang an kennt (Konzept-Neustart 28.11.2026).
+  void reveal(Iterable<({int x, int y})> tiles, {int z = ZLevel.surface}) {
+    (_discoveredByZ[z] ??= {}).addAll(tiles);
+  }
+
   VisibilityState stateAt(int x, int y, {int z = ZLevel.surface}) {
     final tile = (x: x, y: y);
     if ((_currentlyVisibleByZ[z] ?? const {}).contains(tile)) {
