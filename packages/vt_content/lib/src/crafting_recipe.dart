@@ -61,6 +61,7 @@ const List<CraftingRecipe> craftingRecipes = [
     name: 'Metallbarren',
     input: {Resource.ore: 2, Resource.wood: 1},
     output: Resource.ingot,
+    outputAmount: 2,
     station: BuildingType.smelter,
     durationSeconds: 10,
   ),
@@ -111,8 +112,8 @@ List<CraftingRecipe> recipesFor(BuildingType station) => [
 /// Was für das eigene Schiff gebraucht wird (Akt 3, Tech „Startfreigabe“):
 /// in der Werft montiert, Treibstoff kommt in den Tank.
 const Map<Resource, int> shipAssemblyCost = {
-  Resource.hullPlate: 4,
-  Resource.thruster: 2,
+  Resource.hullPlate: 2,
+  Resource.thruster: 1,
   Resource.navCore: 1,
-  Resource.fuel: 20,
+  Resource.fuel: 10,
 };

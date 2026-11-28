@@ -84,6 +84,33 @@ void main() {
       expect(state.hasEffect(TechEffect.tillSoil), isTrue);
     });
 
+    test('höhere Techs brauchen ein ausgebautes Labor', () {
+      final state = ResearchState()..unlockAll();
+      final fresh = ResearchState();
+      for (final stat in StatId.values) {
+        fresh.record(stat, 99);
+      }
+      fresh.points = 99;
+      fresh.research(TechId.workbench);
+      fresh.research(TechId.stonework);
+      fresh.research(TechId.smelting);
+      expect(fresh.status(TechId.metalwork), TechStatus.needsLab);
+      fresh.labLevel = 2;
+      expect(fresh.status(TechId.metalwork), TechStatus.ready);
+      expect(state.labLevel, maxLabLevel);
+    });
+
+    test('Laborstufen: jede Tech passt zu einer vorhandenen Stufe, Ausbau braucht Strom', () {
+      for (final tech in techTree.values) {
+        expect(tech.labLevel, inInclusiveRange(1, maxLabLevel));
+      }
+      expect(labStageFor(1).upgradeCost, isEmpty);
+      expect(labStageFor(2).needsPower, isTrue);
+      expect(labStageFor(3).upgradeCost, contains(Resource.circuit));
+      // Der Generator (Strom fürs Labor) ist schon mit Stufe 1 erforschbar.
+      expect(techFor(TechId.energy).labLevel, 1);
+    });
+
     test('Markt ist ohne Forschung baubar', () {
       expect(ResearchState().isBuildingUnlocked(BuildingType.market), isTrue);
     });
@@ -102,10 +129,12 @@ void main() {
       final state = ResearchState()..record(StatId.woodGathered, 7);
       state.points = 4;
       state.research(TechId.workbench);
+      state.labLevel = 2;
       final restored = ResearchState.fromJson(state.toJson());
       expect(restored.points, state.points);
       expect(restored.isResearched(TechId.workbench), isTrue);
       expect(restored.stat(StatId.woodGathered), 7);
+      expect(restored.labLevel, 2);
       // Bereits gemeldete Meilensteine werden nicht erneut belohnt.
       expect(restored.record(StatId.woodGathered), isEmpty);
     });

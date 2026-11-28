@@ -6,6 +6,10 @@ enum TechStatus {
   /// Mindestens eine Voraussetzung fehlt noch.
   locked,
 
+  /// Voraussetzungen erfüllt, aber das Forschungsterminal ist noch nicht
+  /// weit genug ausgebaut (siehe [labStages]).
+  needsLab,
+
   /// Voraussetzungen erfüllt, aber der Meilenstein fehlt.
   needsMilestone,
 
@@ -32,6 +36,9 @@ class ResearchState {
   final Set<TechId> _announcedMilestones = {};
 
   int points = 0;
+
+  /// Ausbaustufe des Forschungsterminals (1 bis [maxLabLevel]).
+  int labLevel = 1;
 
   Set<TechId> get researched => Set.unmodifiable(_researched);
 
@@ -72,6 +79,7 @@ class ResearchState {
   TechStatus status(TechId id) {
     if (_researched.contains(id)) return TechStatus.researched;
     if (!prerequisitesMet(id)) return TechStatus.locked;
+    if (labLevel < techFor(id).labLevel) return TechStatus.needsLab;
     if (!milestoneMet(id)) return TechStatus.needsMilestone;
     if (points < techFor(id).researchCost) return TechStatus.needsPoints;
     return TechStatus.ready;
@@ -103,6 +111,7 @@ class ResearchState {
   /// Spielstand: Punkte, erforschte Techs, Zähler und gemeldete Meilensteine.
   Map<String, Object> toJson() => {
     'points': points,
+    'labLevel': labLevel,
     'researched': [for (final id in _researched) id.name],
     'stats': {for (final entry in _stats.entries) entry.key.name: entry.value},
     'announced': [for (final id in _announcedMilestones) id.name],
@@ -111,7 +120,9 @@ class ResearchState {
   /// Gegenstück zu [toJson]; unbekannte Namen (ältere Spielstände) werden
   /// übersprungen.
   static ResearchState fromJson(Map<String, dynamic> json) {
-    final state = ResearchState()..points = (json['points'] as num?)?.toInt() ?? 0;
+    final state = ResearchState()
+      ..points = (json['points'] as num?)?.toInt() ?? 0
+      ..labLevel = ((json['labLevel'] as num?)?.toInt() ?? 1).clamp(1, maxLabLevel);
     for (final name in (json['researched'] as List? ?? const [])) {
       final id = TechId.values.where((t) => t.name == name).firstOrNull;
       if (id != null) state._researched.add(id);
@@ -129,5 +140,8 @@ class ResearchState {
   }
 
   /// Schaltet alles frei — für Tests und den Entwicklermodus.
-  void unlockAll() => _researched.addAll(TechId.values);
+  void unlockAll() {
+    _researched.addAll(TechId.values);
+    labLevel = maxLabLevel;
+  }
 }

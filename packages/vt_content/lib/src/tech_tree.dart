@@ -1,8 +1,11 @@
+import 'package:vt_core/vt_core.dart';
+
 import 'building.dart';
 
-/// Technologien der Planetenoberfläche (Konzept-Neustart 28.11.2026,
-/// Vault: Konzept_Neustart_Kolonie_2026-11-28). Reihenfolge = Anzeige im
-/// Tech-Tree.
+/// Technologien des Startdorfs (Konzept-Neustart 28.11.2026, Vault:
+/// Konzept_Neustart_Kolonie_2026-11-28; überarbeitet nach dem ersten
+/// Durchspielen: Forschung hängt an der Laborstufe, siehe [labStages]).
+/// Reihenfolge = Anzeige im Tech-Tree.
 enum TechId {
   workbench,
   stonework,
@@ -10,14 +13,14 @@ enum TechId {
   farming,
   hardenedTools,
   smelting,
+  energy,
   metalwork,
   caving,
-  energy,
   electronics,
   automation,
   irrigation,
+  logistics,
   bioRefinery,
-  landingPlatform,
   shipyard,
   shipbuilding,
   launchClearance,
@@ -36,6 +39,9 @@ enum StatId {
   cavesEntered,
   questsCompleted,
   daysPassed,
+
+  /// Rohstoffe, die Drohnen in ein Lager gebracht haben.
+  droneDeliveries,
 }
 
 /// Dauerhafte Spielwirkungen, die keine eigenen Gebäude/Rezepte sind.
@@ -49,8 +55,17 @@ enum TechEffect {
   /// Unter Tage fallen doppelt so viele Proben an, die Sicht ist weiter.
   caveExpertise,
 
-  /// Pflanzen wachsen doppelt so schnell.
-  fastCrops,
+  /// Jede Ernte bringt doppelt so viel Nahrung.
+  doubleHarvest,
+
+  /// Drohnen können pflanzen und ernten.
+  farmDrones,
+
+  /// Drohnen können zwischen Lagern umlagern.
+  haulDrones,
+
+  /// Ein Drohnenhub fasst mehr Drohnen.
+  largerHubs,
 
   /// Das eigene Schiff kann in der Werft montiert werden.
   shipAssembly,
@@ -70,7 +85,9 @@ class TechDefinition {
   final String name;
   final String description;
 
-  /// Akt 1 „Ankommen“, 2 „Aufbauen“, 3 „Abheben“.
+  /// Akt 1 „Ankommen“, 2 „Aufbauen“, 3 „Abheben“ — zugleich die
+  /// Laborstufe, die das Forschungsterminal mindestens haben muss
+  /// (siehe [labStages]).
   final int act;
   final int researchCost;
   final List<TechId> prerequisites;
@@ -91,7 +108,53 @@ class TechDefinition {
     this.unlocksRecipes = const [],
     this.effects = const [],
   });
+
+  /// Laborstufe, die diese Tech braucht.
+  int get labLevel => act;
 }
+
+/// Eine Ausbaustufe des Forschungsterminals (Feedback 28.11.2026: „Die
+/// Forschung sollte an die Infrastruktur logisch gekoppelt sein“). Höhere
+/// Techs brauchen ein besseres Labor, das Labor braucht Strom und Material
+/// aus einem Lager in Reichweite.
+class LabStage {
+  final int level;
+  final String name;
+
+  /// Kosten für den Ausbau AUF diese Stufe.
+  final Map<Resource, int> upgradeCost;
+
+  /// Ob das Terminal für diese Stufe Strom von einem Generator braucht.
+  final bool needsPower;
+
+  const LabStage({
+    required this.level,
+    required this.name,
+    this.upgradeCost = const {},
+    this.needsPower = false,
+  });
+}
+
+const List<LabStage> labStages = [
+  LabStage(level: 1, name: 'Forschungsterminal'),
+  LabStage(
+    level: 2,
+    name: 'Labor',
+    upgradeCost: {Resource.ingot: 3, Resource.component: 4, Resource.stone: 6},
+    needsPower: true,
+  ),
+  LabStage(
+    level: 3,
+    name: 'Forschungszentrum',
+    upgradeCost: {Resource.circuit: 3, Resource.ingot: 3, Resource.component: 4},
+    needsPower: true,
+  ),
+];
+
+/// Höchste Laborstufe.
+int get maxLabLevel => labStages.last.level;
+
+LabStage labStageFor(int level) => labStages.firstWhere((stage) => stage.level == level);
 
 const Map<TechId, TechDefinition> techTree = {
   TechId.workbench: TechDefinition(
@@ -107,10 +170,10 @@ const Map<TechId, TechDefinition> techTree = {
   TechId.stonework: TechDefinition(
     id: TechId.stonework,
     name: 'Steinbearbeitung',
-    description: 'Mauern und Lagerkisten aus behauenem Stein.',
+    description: 'Mauern und Lager aus behauenem Stein.',
     act: 1,
-    researchCost: 3,
-    milestone: Milestone(StatId.stoneMined, 10, 'Stein abgebaut'),
+    researchCost: 2,
+    milestone: Milestone(StatId.stoneMined, 8, 'Stein abgebaut'),
     unlocksBuildings: [BuildingType.wall, BuildingType.storage],
   ),
   TechId.carpentry: TechDefinition(
@@ -118,9 +181,9 @@ const Map<TechId, TechDefinition> techTree = {
     name: 'Zimmerei',
     description: 'Hütten, Zäune und Leitern aus Holz.',
     act: 1,
-    researchCost: 3,
+    researchCost: 2,
     prerequisites: [TechId.workbench],
-    milestone: Milestone(StatId.woodGathered, 15, 'Holz gesammelt'),
+    milestone: Milestone(StatId.woodGathered, 12, 'Holz gesammelt'),
     unlocksBuildings: [BuildingType.hut, BuildingType.fence, BuildingType.ladder],
   ),
   TechId.farming: TechDefinition(
@@ -137,30 +200,40 @@ const Map<TechId, TechDefinition> techTree = {
     name: 'Gehärtete Werkzeuge',
     description: 'Abbauen und Fällen kosten nur noch die halbe Ausdauer.',
     act: 1,
-    researchCost: 4,
+    researchCost: 3,
     prerequisites: [TechId.workbench],
-    milestone: Milestone(StatId.tilesMined, 25, 'Felder abgebaut'),
+    milestone: Milestone(StatId.tilesMined, 20, 'Felder abgebaut'),
     effects: [TechEffect.halfStaminaMining],
   ),
   TechId.smelting: TechDefinition(
     id: TechId.smelting,
     name: 'Schmelzofen',
     description: 'Erz und Holz werden zu Metallbarren.',
-    act: 2,
-    researchCost: 6,
+    act: 1,
+    researchCost: 3,
     prerequisites: [TechId.workbench, TechId.stonework],
-    milestone: Milestone(StatId.oreMined, 8, 'Erz abgebaut'),
+    milestone: Milestone(StatId.oreMined, 6, 'Erz abgebaut'),
     unlocksBuildings: [BuildingType.smelter],
     unlocksRecipes: ['ingot'],
+  ),
+  TechId.energy: TechDefinition(
+    id: TechId.energy,
+    name: 'Energietechnik',
+    description: 'Ein Generator versorgt Gebäude im Umkreis mit Strom — auch das Labor.',
+    act: 1,
+    researchCost: 4,
+    prerequisites: [TechId.smelting],
+    milestone: Milestone(StatId.ingotsMade, 4, 'Barren hergestellt'),
+    unlocksBuildings: [BuildingType.generator],
   ),
   TechId.metalwork: TechDefinition(
     id: TechId.metalwork,
     name: 'Metallbau',
     description: 'Pumpen und Bauteile in Serie aus Metallbarren.',
     act: 2,
-    researchCost: 6,
+    researchCost: 4,
     prerequisites: [TechId.smelting],
-    milestone: Milestone(StatId.ingotsMade, 5, 'Barren hergestellt'),
+    milestone: Milestone(StatId.componentsMade, 6, 'Bauteile hergestellt'),
     unlocksBuildings: [BuildingType.pump],
     unlocksRecipes: ['componentBatch'],
   ),
@@ -169,89 +242,79 @@ const Map<TechId, TechDefinition> techTree = {
     name: 'Höhlenkunde',
     description: 'Unter Tage doppelt so viele Proben und weitere Sicht.',
     act: 2,
-    researchCost: 4,
+    researchCost: 3,
     milestone: Milestone(StatId.cavesEntered, 1, 'Höhle betreten'),
     effects: [TechEffect.caveExpertise],
-  ),
-  TechId.energy: TechDefinition(
-    id: TechId.energy,
-    name: 'Energietechnik',
-    description: 'Ein Generator versorgt Werkstätten in der Nähe.',
-    act: 2,
-    researchCost: 8,
-    prerequisites: [TechId.metalwork],
-    milestone: Milestone(StatId.componentsMade, 10, 'Bauteile hergestellt'),
-    unlocksBuildings: [BuildingType.generator],
   ),
   TechId.electronics: TechDefinition(
     id: TechId.electronics,
     name: 'Elektronik',
     description: 'Schaltkreise aus Barren und Erz.',
     act: 2,
-    researchCost: 10,
+    researchCost: 5,
     prerequisites: [TechId.energy],
-    milestone: Milestone(StatId.questsCompleted, 2, 'Aufträge erledigt'),
+    milestone: Milestone(StatId.questsCompleted, 3, 'Aufträge erledigt'),
     unlocksRecipes: ['circuit'],
   ),
   TechId.automation: TechDefinition(
     id: TechId.automation,
     name: 'Automatisierung',
-    description: 'Minendrohnen bauen selbstständig ab.',
+    description: 'Ein Drohnenhub mit Drohnen, die Stein, Erz und Holz abbauen und ins Lager bringen.',
     act: 2,
-    researchCost: 10,
-    prerequisites: [TechId.electronics],
-    milestone: Milestone(StatId.oreMined, 20, 'Erz abgebaut'),
-    unlocksBuildings: [BuildingType.miningDrone],
+    researchCost: 5,
+    prerequisites: [TechId.electronics, TechId.metalwork],
+    milestone: Milestone(StatId.circuitsMade, 3, 'Schaltkreise hergestellt'),
+    unlocksBuildings: [BuildingType.droneHub],
   ),
   TechId.irrigation: TechDefinition(
     id: TechId.irrigation,
-    name: 'Bewässerung',
-    description: 'Pflanzen wachsen doppelt so schnell.',
+    name: 'Agrartechnik',
+    description: 'Drohnen pflanzen und ernten, jede Ernte bringt doppelt so viel.',
     act: 2,
-    researchCost: 5,
-    prerequisites: [TechId.farming, TechId.metalwork],
+    researchCost: 4,
+    prerequisites: [TechId.farming, TechId.automation],
     milestone: Milestone(StatId.foodHarvested, 10, 'Nahrung geerntet'),
-    effects: [TechEffect.fastCrops],
+    effects: [TechEffect.doubleHarvest, TechEffect.farmDrones],
+  ),
+  TechId.logistics: TechDefinition(
+    id: TechId.logistics,
+    name: 'Logistik',
+    description: 'Transportdrohnen lagern zwischen Lagern um, ein Hub fasst mehr Drohnen.',
+    act: 2,
+    researchCost: 4,
+    prerequisites: [TechId.automation],
+    milestone: Milestone(StatId.droneDeliveries, 20, 'Lieferungen durch Drohnen'),
+    effects: [TechEffect.haulDrones, TechEffect.largerHubs],
   ),
   TechId.bioRefinery: TechDefinition(
     id: TechId.bioRefinery,
     name: 'Bio-Raffinerie',
     description: 'Nahrung und Holz werden zu Treibstoff.',
     act: 3,
-    researchCost: 10,
+    researchCost: 5,
     prerequisites: [TechId.energy, TechId.farming],
     milestone: Milestone(StatId.foodHarvested, 15, 'Nahrung geerntet'),
     unlocksBuildings: [BuildingType.refinery],
     unlocksRecipes: ['fuel'],
   ),
-  TechId.landingPlatform: TechDefinition(
-    id: TechId.landingPlatform,
-    name: 'Landeplattform',
-    description: 'Ein eigenes Landepad für Fracht und das künftige Schiff.',
-    act: 3,
-    researchCost: 8,
-    prerequisites: [TechId.metalwork],
-    milestone: Milestone(StatId.questsCompleted, 3, 'Aufträge erledigt'),
-    unlocksBuildings: [BuildingType.landingPad],
-  ),
   TechId.shipyard: TechDefinition(
     id: TechId.shipyard,
     name: 'Werft',
-    description: 'Eine Werft, in der Schiffsteile entstehen.',
+    description: 'Eigenes Landepad und eine Werft, in der Schiffsteile entstehen.',
     act: 3,
-    researchCost: 15,
-    prerequisites: [TechId.landingPlatform, TechId.electronics],
+    researchCost: 6,
+    prerequisites: [TechId.electronics, TechId.metalwork],
     milestone: Milestone(StatId.questsCompleted, 5, 'Aufträge erledigt'),
-    unlocksBuildings: [BuildingType.shipyard],
+    unlocksBuildings: [BuildingType.landingPad, BuildingType.shipyard],
   ),
   TechId.shipbuilding: TechDefinition(
     id: TechId.shipbuilding,
     name: 'Schiffbau',
-    description: 'Rumpfplatten, Triebwerke und Navigationskern.',
+    description: 'Rumpfplatten, Triebwerk und Navigationskern.',
     act: 3,
-    researchCost: 15,
+    researchCost: 6,
     prerequisites: [TechId.shipyard],
-    milestone: Milestone(StatId.circuitsMade, 5, 'Schaltkreise hergestellt'),
+    milestone: Milestone(StatId.circuitsMade, 8, 'Schaltkreise hergestellt'),
     unlocksRecipes: ['hullPlate', 'thruster', 'navCore'],
   ),
   TechId.launchClearance: TechDefinition(
@@ -259,9 +322,9 @@ const Map<TechId, TechDefinition> techTree = {
     name: 'Startfreigabe',
     description: 'Das eigene Schiff montieren, betanken und starten.',
     act: 3,
-    researchCost: 20,
+    researchCost: 8,
     prerequisites: [TechId.shipbuilding, TechId.bioRefinery],
-    milestone: Milestone(StatId.daysPassed, 7, 'Tage überlebt'),
+    milestone: Milestone(StatId.droneDeliveries, 60, 'Lieferungen durch Drohnen'),
     effects: [TechEffect.shipAssembly],
   ),
 };

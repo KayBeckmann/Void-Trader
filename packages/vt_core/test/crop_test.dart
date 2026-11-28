@@ -9,18 +9,19 @@ void main() {
       expect(crop.isReady, isFalse);
     });
 
-    test('wächst pro Nacht eine Stufe und ist nach zwei Nächten reif', () {
+    test('ist standardmäßig nach einer Nacht reif', () {
       final crop = Crop();
-      crop.growOvernight();
-      expect(crop.growthProgress, closeTo(0.5, 0.0001));
-      expect(crop.isReady, isFalse);
       crop.growOvernight();
       expect(crop.isReady, isTrue);
       expect(crop.growthProgress, 1.0);
     });
 
-    test('doppeltes Wachstum (Bewässerung) macht in einer Nacht reif', () {
-      final crop = Crop()..growOvernight(2);
+    test('wächst pro Nacht eine Stufe', () {
+      final crop = Crop(nightsToRipen: 2);
+      crop.growOvernight();
+      expect(crop.growthProgress, closeTo(0.5, 0.0001));
+      expect(crop.isReady, isFalse);
+      crop.growOvernight(2);
       expect(crop.isReady, isTrue);
     });
 
