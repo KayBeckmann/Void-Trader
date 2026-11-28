@@ -969,9 +969,15 @@ class VoidTraderGame extends FlameGame
   /// Leere um die Startinsel).
   void _revealVillage() {
     final radius = vt_world.World.spawnSafeRadius + 1;
+    const field = vt_world.villageOreFieldOrigin;
+    final fieldHeight = vt_world.villageOreField.length;
+    final fieldWidth = vt_world.villageOreField.first.length;
     explorationTracker.reveal([
       for (var y = -radius; y <= radius; y++)
         for (var x = -radius; x <= radius; x++) (x: x, y: y),
+      // Das Erzfeld gleich hinter dem Steinbruch kennt man vom Dorf aus.
+      for (var y = field.y - 1; y <= field.y + fieldHeight; y++)
+        for (var x = field.x - 1; x <= field.x + fieldWidth; x++) (x: x, y: y),
     ]);
   }
 

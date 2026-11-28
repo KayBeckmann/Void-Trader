@@ -60,6 +60,43 @@ void main() {
     });
   });
 
+  group('Lager im Spiel', () {
+    test('Lagermenü zeigt Inhalt, lagert ein und gibt heraus', () async {
+      final game = await freshGame();
+      final storage = vt_world.villageBuildings.firstWhere((b) => b.type == BuildingType.storage);
+      final key = (x: storage.x, y: storage.y, z: z);
+      game.player.position = tileCenter(storage.x - 1, storage.y);
+      game.inventory
+        ..add(Resource.stone, 4)
+        ..add(Resource.food, 2)
+        ..add(Resource.sample, 1);
+      expect(game.interactAt(tileCenter(storage.x, storage.y)), isTrue);
+
+      var panel = game.buildingPanel()!;
+      expect(panel.title, 'Hauptlager');
+      panel.actions.firstWhere((a) => a.label == 'Alles einlagern').run();
+      expect(game.storages[key]!.items.count(Resource.stone), 4);
+      expect(game.inventory.count(Resource.food), 2, reason: 'Nahrung bleibt zum Essen im Rucksack');
+      expect(game.inventory.count(Resource.sample), 1, reason: 'Proben bleiben fürs Terminal im Rucksack');
+
+      panel = game.buildingPanel()!;
+      expect(panel.info.join(' '), contains('4 Stein'));
+      panel.actions.firstWhere((a) => a.label == 'Nehmen: Stein').run();
+      expect(game.inventory.count(Resource.stone), 4);
+      expect(game.storages[key]!.items.count(Resource.stone), 0);
+    });
+
+    test('voller Rucksack: Abbauen geht nicht mehr, Hinweis aufs Lager', () async {
+      final game = await loadedGameAtOrigin();
+      game.inventory.add(Resource.stone, backpackCapacity);
+      game.simulationWorld.setTileAt(1, 0, z, const vt_world.Tile(vt_world.TileType.stone));
+
+      expect(game.digAt(tileCenter(1, 0)), isFalse);
+      expect(game.feedbackMessage.value, contains('Rucksack voll'));
+      expect(game.simulationWorld.tileAt(1, 0, z).type, vt_world.TileType.stone);
+    });
+  });
+
   group('Tech-Tree im Spiel', () {
     test('ohne Forschung lässt sich keine Werkbank bauen', () async {
       final game = await freshGame();
@@ -245,7 +282,7 @@ void main() {
       final game = await loadedGameAtOrigin();
       game.research = ResearchState();
       game.simulationWorld.placeBuildingAt(2, 0, z, BuildingType.smelter);
-      game.inventory.add(Resource.ore, 2);
+      game.inventory.add(Resource.ore, 1);
       game.inventory.add(Resource.wood, 1);
 
       expect(game.craftRecipeAt(tileCenter(2, 0), 'ingot'), isFalse);
@@ -274,7 +311,7 @@ void main() {
       game.registerBuilding(BuildingType.storage, 5, 0, z);
       final storage = game.storages[(x: 5, y: 0, z: z)]!;
       storage.items
-        ..add(Resource.ore, 4)
+        ..add(Resource.ore, 2)
         ..add(Resource.wood, 2);
       game.inventory.add(Resource.ore, 10);
       game.toggleAutoProduction((x: 2, y: 0), 'ingot');

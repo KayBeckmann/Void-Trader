@@ -55,11 +55,12 @@ const List<CraftingRecipe> craftingRecipes = [
     name: 'Schaltkreis',
     input: {Resource.ingot: 1, Resource.ore: 1},
     output: Resource.circuit,
+    outputAmount: 2,
   ),
   CraftingRecipe(
     id: 'ingot',
     name: 'Metallbarren',
-    input: {Resource.ore: 2, Resource.wood: 1},
+    input: {Resource.ore: 1, Resource.wood: 1},
     output: Resource.ingot,
     outputAmount: 2,
     station: BuildingType.smelter,
