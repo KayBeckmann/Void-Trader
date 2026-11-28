@@ -1424,7 +1424,24 @@ class VoidTraderGame extends FlameGame
       tendFarmlandAt(onField ? position : _facedTilePosition());
     } else if (key == LogicalKeyboardKey.f1) {
       map.enabled = !map.enabled;
+    } else if (key == LogicalKeyboardKey.f2) {
+      // Entwicklertaste: drei Stunden vorspulen (Tag/Nacht prüfen).
+      dayNightCycle.update(dayNightCycle.dayLengthSeconds / 8);
+      _checkDayRollover();
+    } else if (key == LogicalKeyboardKey.f3) {
+      enableDeveloperMode();
     }
+  }
+
+  /// Entwicklermodus (Taste F3): alle Techs erforscht und von allem genug
+  /// Material, um späte Spielinhalte schnell auszuprobieren.
+  void enableDeveloperMode() {
+    research.unlockAll();
+    for (final resource in Resource.values) {
+      inventory.add(resource, resource == Resource.credits ? 500 : 50);
+    }
+    stamina.refill();
+    feedbackMessage.value = 'Entwicklermodus: alle Techs erforscht, Material aufgefüllt.';
   }
 
   /// Setzt Werkzeug auf Bauen + wählt [type] — dieselbe Wirkung wie ein Tap
