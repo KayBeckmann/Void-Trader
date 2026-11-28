@@ -5,6 +5,10 @@ class ProductionJob {
   final CraftingRecipe recipe;
   double remaining;
 
+  /// Ob die Ware fertig ist, aber in kein Lager in Reichweite passte und
+  /// darauf wartet, abgeholt zu werden.
+  bool awaitingPickup = false;
+
   ProductionJob(this.recipe) : remaining = recipe.durationSeconds;
 
   /// Fortschritt in `[0, 1]`.
@@ -15,26 +19,11 @@ class ProductionJob {
 /// Produktionsketten, Strom und das eigene Schiff (Konzept-Neustart
 /// 28.11.2026, Akt 2 und 3).
 extension VoidTraderProduction on VoidTraderGame {
-  /// Reichweite eines Generators in Kacheln.
-  static const int generatorRange = 10;
-
-  /// Ob ein Generator nah genug an [anchor] steht. Strom verdoppelt das
-  /// Tempo von Schmelzofen/Raffinerie, Werft und Minendrohnen brauchen ihn.
-  bool isPowered(({int x, int y}) anchor) {
-    final z = currentZLevel.value;
-    for (final building in simulationWorld.buildingsOn(z)) {
-      if (building.type != BuildingType.generator) continue;
-      if ((building.x - anchor.x).abs() <= generatorRange &&
-          (building.y - anchor.y).abs() <= generatorRange) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  /// Stellt [recipeId] an der Station unter [worldPosition] her. Rezepte mit
-  /// Laufzeit (Schmelzofen, Raffinerie) werden beschickt und liefern später;
-  /// die übrigen sind sofort fertig und kosten etwas Ausdauer.
+  /// Stellt [recipeId] an der Station unter [worldPosition] her. Das
+  /// Material kommt aus dem Rucksack und aus Lagern in Reichweite der
+  /// Station. Rezepte mit Laufzeit (Schmelzofen, Raffinerie) werden
+  /// beschickt und liefern ihre Ware ins nächste Lager; die übrigen sind
+  /// sofort fertig, landen im Rucksack und kosten etwas Ausdauer.
   bool craftRecipeAt(Vector2 worldPosition, String recipeId) {
     final recipe = recipeById(recipeId);
     final tile = _worldTileFor(worldPosition);
@@ -56,8 +45,9 @@ extension VoidTraderProduction on VoidTraderGame {
       feedbackMessage.value = 'Die Werft braucht Strom — bau einen Generator in der Nähe.';
       return false;
     }
-    if (!inventory.hasAll(recipe.input)) {
-      feedbackMessage.value = 'Es fehlt: ${missingText(recipe.input)}.';
+    final supply = supplyAt(anchor, recipe.station);
+    if (!supply.hasAll(recipe.input)) {
+      feedbackMessage.value = 'Es fehlt: ${missingText(recipe.input, supply)}.';
       return false;
     }
 
@@ -66,7 +56,7 @@ extension VoidTraderProduction on VoidTraderGame {
         feedbackMessage.value = 'Hier läuft schon ein Auftrag.';
         return false;
       }
-      inventory.removeAll(recipe.input);
+      supply.take(recipe.input);
       productionJobs[anchor] = ProductionJob(recipe);
       feedbackMessage.value =
           '${buildingDefinitionFor(recipe.station).name} beschickt: ${recipe.name} '
@@ -75,29 +65,70 @@ extension VoidTraderProduction on VoidTraderGame {
     }
 
     if (!spendStamina(VoidTraderDailyLife.craftCost, 'Herstellen')) return false;
-    inventory.craft(recipe.input, recipe.output, outputAmount: recipe.outputAmount);
+    supply.take(recipe.input);
+    inventory.add(recipe.output, recipe.outputAmount);
     _recordCrafted(recipe.output, recipe.outputAmount);
     feedbackMessage.value = '${recipe.name} hergestellt.';
     return true;
   }
 
-  /// Lässt laufende Aufträge fortschreiten und liefert fertige Ware ins
-  /// Inventar.
+  /// Schaltet den Dauerbetrieb einer Station mit Laufzeit um: Sie startet
+  /// [recipeId] immer wieder, solange die Lager in Reichweite genug Material
+  /// haben (der Rucksack bleibt dabei unangetastet).
+  void toggleAutoProduction(({int x, int y}) anchor, String recipeId) {
+    if (autoProduction[anchor] == recipeId) {
+      autoProduction.remove(anchor);
+      feedbackMessage.value = 'Dauerbetrieb aus.';
+    } else {
+      autoProduction[anchor] = recipeId;
+      feedbackMessage.value = 'Dauerbetrieb: ${recipeById(recipeId).name} — Material aus den Lagern in Reichweite.';
+    }
+  }
+
+  /// Holt fertige Ware ab, die in kein Lager mehr passte.
+  bool collectProduction(({int x, int y}) anchor) {
+    final job = productionJobs[anchor];
+    if (job == null || !job.awaitingPickup) return false;
+    final recipe = job.recipe;
+    if (!_canCarry(recipe.outputAmount)) return false;
+    productionJobs.remove(anchor);
+    inventory.add(recipe.output, recipe.outputAmount);
+    feedbackMessage.value = '${recipe.outputAmount} ${VoidTraderGame.resourceLabel(recipe.output)} abgeholt.';
+    return true;
+  }
+
+  /// Lässt laufende Aufträge fortschreiten, liefert fertige Ware ins nächste
+  /// Lager und startet Stationen im Dauerbetrieb neu.
   void _tickProduction(double dt) {
+    const z = vt_world.ZLevel.surface;
+    for (final entry in autoProduction.entries) {
+      if (productionJobs.containsKey(entry.key)) continue;
+      final station = simulationWorld.buildingAt(entry.key.x, entry.key.y, z);
+      final recipe = recipeById(entry.value);
+      if (station != recipe.station) continue;
+      final supply = supplyAt(entry.key, station!, withBackpack: false, z: z);
+      if (!supply.hasAll(recipe.input)) continue;
+      supply.take(recipe.input);
+      productionJobs[entry.key] = ProductionJob(recipe);
+    }
     if (productionJobs.isEmpty) return;
-    final finished = <({int x, int y})>[];
     for (final entry in productionJobs.entries) {
-      final speed = isPowered(entry.key) ? 2.0 : 1.0;
-      entry.value.remaining -= dt * speed;
-      if (entry.value.remaining <= 0) finished.add(entry.key);
-    }
-    for (final anchor in finished) {
-      final recipe = productionJobs.remove(anchor)!.recipe;
-      inventory.add(recipe.output, recipe.outputAmount);
+      final job = entry.value;
+      if (job.awaitingPickup) continue;
+      final speed = isPowered(entry.key, z: z) ? 2.0 : 1.0;
+      job.remaining -= dt * speed;
+      if (job.remaining > 0) continue;
+      final recipe = job.recipe;
       _recordCrafted(recipe.output, recipe.outputAmount);
-      feedbackMessage.value = '${buildingDefinitionFor(recipe.station).name}: '
-          '${recipe.outputAmount} ${VoidTraderGame.resourceLabel(recipe.output)} fertig.';
+      final left = _storeNear(entry.key, recipe.station, {recipe.output: recipe.outputAmount}, z: z);
+      job.awaitingPickup = left.isNotEmpty;
+      if (!autoProduction.containsKey(entry.key)) {
+        feedbackMessage.value = '${buildingDefinitionFor(recipe.station).name}: '
+            '${recipe.outputAmount} ${VoidTraderGame.resourceLabel(recipe.output)} fertig'
+            '${left.isEmpty ? ' — liegt im Lager.' : ' — kein Lager mit Platz, bitte abholen.'}';
+      }
     }
+    productionJobs.removeWhere((_, job) => job.remaining <= 0 && !job.awaitingPickup);
   }
 
   void _recordCrafted(Resource output, int amount) {
@@ -114,13 +145,15 @@ extension VoidTraderProduction on VoidTraderGame {
     }
   }
 
-  /// „2 Erz (1 da)“ für alles, was in [cost] noch fehlt.
-  String missingText(Map<Resource, int> cost) => cost.entries
-      .where((e) => !inventory.has(e.key, e.value))
-      .map(
-        (e) => '${e.value} ${VoidTraderGame.resourceLabel(e.key)} (${inventory.count(e.key)} da)',
-      )
-      .join(', ');
+  /// „2 Erz (1 da)“ für alles, was in [cost] noch fehlt — gezählt über
+  /// [supply] (Standard: nur der Rucksack).
+  String missingText(Map<Resource, int> cost, [MaterialSupply? supply]) {
+    final source = supply ?? MaterialSupply(backpack: inventory);
+    return cost.entries
+        .where((e) => source.count(e.key) < e.value)
+        .map((e) => '${e.value} ${VoidTraderGame.resourceLabel(e.key)} (${source.count(e.key)} da)')
+        .join(', ');
+  }
 
   /// Montiert das eigene Schiff in der Werft (Akt 3, Tech „Startfreigabe“).
   /// Der Treibstoff kommt in den Tank.
@@ -129,7 +162,8 @@ extension VoidTraderProduction on VoidTraderGame {
       feedbackMessage.value = 'Dein Schiff ist schon fertig — starte es von deinem Landepad.';
       return false;
     }
-    if (!_isNearBuildingType(BuildingType.shipyard, 3)) {
+    final shipyard = _nearestBuilding(BuildingType.shipyard, 3);
+    if (shipyard == null) {
       feedbackMessage.value = 'Das Schiff wird in der Werft montiert.';
       return false;
     }
@@ -137,11 +171,12 @@ extension VoidTraderProduction on VoidTraderGame {
       feedbackMessage.value = 'Noch nicht erforscht: „${techFor(TechId.launchClearance).name}“.';
       return false;
     }
-    if (!inventory.hasAll(shipAssemblyCost)) {
-      feedbackMessage.value = 'Für das Schiff fehlt: ${missingText(shipAssemblyCost)}.';
+    final supply = supplyAt(shipyard, BuildingType.shipyard);
+    if (!supply.hasAll(shipAssemblyCost)) {
+      feedbackMessage.value = 'Für das Schiff fehlt: ${missingText(shipAssemblyCost, supply)}.';
       return false;
     }
-    inventory.removeAll(shipAssemblyCost);
+    supply.take(shipAssemblyCost);
     ship.cargo.add(Resource.fuel, shipAssemblyCost[Resource.fuel]!);
     shipAssembled = true;
     feedbackMessage.value = 'Dein Schiff ist fertig! Starte es von deinem eigenen Landepad.';
@@ -161,7 +196,8 @@ extension VoidTraderProduction on VoidTraderGame {
     }
     launched = true;
     showSystemMap.value = true;
-    feedbackMessage.value = 'Abgehoben! Du bist jetzt ein Void Trader.';
+    feedbackMessage.value =
+        'Abgehoben! Du bist jetzt ein Void Trader. Deine eigene Kolonie wartet auf einer neuen Welt.';
     return true;
   }
 

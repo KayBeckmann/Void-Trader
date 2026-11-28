@@ -110,22 +110,50 @@ extension VoidTraderInteraction on VoidTraderGame {
 
     switch (type) {
       case BuildingType.workbench:
+        return BuildingPanelState(
+          title: title,
+          info: [_supplyInfo(anchor, type)],
+          actions: _recipeActions(type, position),
+        );
       case BuildingType.smelter:
       case BuildingType.refinery:
+        final job = productionJobs[anchor];
+        final auto = autoProduction[anchor];
         return BuildingPanelState(
           title: title,
           info: [
             ?_jobInfo(anchor),
-            if (type != BuildingType.workbench)
-              isPowered(anchor) ? 'Strom: ja (doppeltes Tempo)' : 'Strom: nein',
+            isPowered(anchor) ? 'Strom: ja (doppeltes Tempo)' : 'Strom: nein',
+            _supplyInfo(anchor, type),
+            'Fertige Ware geht ins nächste Lager in Reichweite.',
           ],
-          actions: _recipeActions(type, position),
+          actions: [
+            if (job != null && job.awaitingPickup)
+              BuildingAction(
+                label: 'Abholen',
+                detail:
+                    '${job.recipe.outputAmount} ${VoidTraderGame.resourceLabel(job.recipe.output)} '
+                    '— kein Lager mit Platz',
+                run: () => collectProduction(anchor),
+              ),
+            ..._recipeActions(type, position),
+            for (final recipe in recipesFor(type))
+              if (research.isRecipeUnlocked(recipe.id))
+                BuildingAction(
+                  label: auto == recipe.id ? 'Dauerbetrieb: an' : 'Dauerbetrieb: ${recipe.name}',
+                  detail: auto == recipe.id
+                      ? 'Läuft, solange die Lager genug haben · Klick: aus'
+                      : 'Immer wieder herstellen, Material nur aus Lagern',
+                  run: () => toggleAutoProduction(anchor, recipe.id),
+                ),
+          ],
         );
       case BuildingType.shipyard:
         return BuildingPanelState(
           title: title,
           info: [
             isPowered(anchor) ? 'Strom: ja' : 'Strom: nein — ein Generator in der Nähe fehlt.',
+            _supplyInfo(anchor, type),
             if (shipAssembled) 'Dein Schiff ist fertig.',
           ],
           actions: [
@@ -138,12 +166,12 @@ extension VoidTraderInteraction on VoidTraderGame {
               enabled:
                   !shipAssembled &&
                   research.hasEffect(TechEffect.shipAssembly) &&
-                  inventory.hasAll(shipAssemblyCost),
+                  supplyAt(anchor, type).hasAll(shipAssemblyCost),
               blockedReason: shipAssembled
                   ? 'Schon fertig'
                   : !research.hasEffect(TechEffect.shipAssembly)
                   ? 'Erforschen: ${techFor(TechId.launchClearance).name}'
-                  : 'Es fehlt: ${missingText(shipAssemblyCost)}',
+                  : 'Es fehlt: ${missingText(shipAssemblyCost, supplyAt(anchor, type))}',
               run: assembleShip,
             ),
           ],
@@ -159,7 +187,7 @@ extension VoidTraderInteraction on VoidTraderGame {
         );
         return BuildingPanelState(
           title: title,
-          info: const ['Tamsin kauft Stein, Erz, Holz und Bauteile.'],
+          info: const ['Tamsin kauft Stein, Erz, Holz und Bauteile — aus deinem Rucksack.'],
           actions: [
             BuildingAction(
               label: 'Alles verkaufen',
@@ -219,13 +247,27 @@ extension VoidTraderInteraction on VoidTraderGame {
         );
       case BuildingType.terminal:
         final samples = inventory.count(Resource.sample);
+        final next = nextLabStage;
+        final blocker = labUpgradeBlocker(anchor);
         return BuildingPanelState(
-          title: title,
+          title: labStageFor(research.labLevel).name,
           info: [
+            'Laborstufe ${research.labLevel}/$maxLabLevel — erforscht Techs bis Akt ${research.labLevel}',
             'Forschungspunkte: ${research.points}',
             'Erforscht: ${research.researched.length}/${TechId.values.length}',
+            if (next != null && next.needsPower) isPowered(anchor, type: type) ? 'Strom: ja' : 'Strom: nein',
           ],
           actions: [
+            if (next != null)
+              BuildingAction(
+                label: 'Ausbauen: ${next.name}',
+                detail:
+                    '${next.upgradeCost.entries.map((e) => '${e.value} ${VoidTraderGame.resourceLabel(e.key)}').join(', ')}'
+                    '${next.needsPower ? ' · braucht Strom' : ''}',
+                enabled: blocker == null,
+                blockedReason: blocker,
+                run: upgradeLab,
+              ),
             BuildingAction(
               label: 'Proben analysieren',
               detail: '$samples Proben → $samples FP',
@@ -264,34 +306,126 @@ extension VoidTraderInteraction on VoidTraderGame {
             'Jun meint, ein neues Schiff ließe sich bauen — mit Werft und viel Arbeit.',
           ],
         );
-      case BuildingType.miningDrone:
-        final drone = drones[(x: anchor.x, y: anchor.y, z: z)];
-        return BuildingPanelState(
-          title: title,
-          info: [
-            if (drone != null) 'Status: ${VoidTraderGame.droneStatusLabel(drone.status)}',
-            isPowered(anchor) ? 'Strom: ja' : 'Strom: nein — ohne Generator steht die Drohne still.',
-          ],
-        );
+      case BuildingType.droneHub:
+        return _droneHubPanel(anchor, z, title);
+      case BuildingType.storage:
+        return _storagePanel(anchor, z, title);
       case BuildingType.generator:
         return const BuildingPanelState(
           title: 'Generator',
-          info: ['Versorgt Gebäude im Umkreis von 10 Kacheln mit Strom.'],
+          info: ['Versorgt Gebäude im Umkreis von $generatorRange Kacheln mit Strom.'],
+        );
+      case BuildingType.pump:
+        return BuildingPanelState(
+          title: title,
+          info: [
+            'Pumpt Wasser im Umkreis von $pumpRange Kacheln ab.',
+            _findFloodedTileNear(anchor, z) != null ? 'Pumpt gerade.' : 'Alles trocken.',
+          ],
         );
       case BuildingType.well:
       case BuildingType.wall:
-      case BuildingType.storage:
       case BuildingType.fence:
       case BuildingType.ladder:
-      case BuildingType.pump:
         return BuildingPanelState(title: title);
     }
+  }
+
+  BuildingPanelState _droneHubPanel(({int x, int y}) anchor, int z, String title) {
+    final hub = (x: anchor.x, y: anchor.y, z: z);
+    final own = dronesOf(hub);
+    final supply = supplyAt(anchor, BuildingType.droneHub);
+    final full = own.length >= droneHubCapacity;
+    return BuildingPanelState(
+      title: title,
+      info: [
+        isPowered(anchor, type: BuildingType.droneHub)
+            ? 'Strom: ja · Reichweite $droneHubRange Kacheln'
+            : 'Strom: nein — ohne Generator in der Nähe bleiben die Drohnen am Boden.',
+        'Drohnen: ${own.length}/$droneHubCapacity · Klick auf eine Drohne wechselt den Auftrag.',
+        if (storagesInRange(anchor, BuildingType.droneHub, range: droneHubRange).isEmpty)
+          'Kein Lager in Reichweite — die Drohnen wissen nicht, wohin mit dem Ertrag.',
+      ],
+      actions: [
+        for (final drone in own)
+          BuildingAction(
+            label: 'Drohne ${drone.id}: ${VoidTraderDrones.droneJobLabel(drone.job)}',
+            detail:
+                '${VoidTraderDrones.droneStateLabel(drone)} · Energie ${(drone.energy * 100).round()} %'
+                '${drone.isCarrying ? ' · trägt ${drone.cargo.bulkUnits}' : ''}',
+            enabled: availableDroneJobs.length > 1,
+            blockedReason: '${VoidTraderDrones.droneStateLabel(drone)} · weitere Aufträge mit Agrartechnik und Logistik',
+            run: () => cycleDroneJob(drone),
+          ),
+        BuildingAction(
+          label: 'Drohne bauen',
+          detail: droneBuildCost.entries.map((e) => '${e.value} ${VoidTraderGame.resourceLabel(e.key)}').join(', '),
+          enabled: !full && supply.hasAll(droneBuildCost),
+          blockedReason: full ? 'Hub voll' : 'Es fehlt: ${missingText(droneBuildCost, supply)}',
+          run: () => buildDroneAt(hub),
+        ),
+      ],
+    );
+  }
+
+  BuildingPanelState _storagePanel(({int x, int y}) anchor, int z, String title) {
+    final key = (x: anchor.x, y: anchor.y, z: z);
+    final storage = storages[key];
+    if (storage == null) return BuildingPanelState(title: title);
+    final contents = storage.items.snapshot.entries.where((e) => e.value > 0).toList();
+    final food = inventory.count(Resource.food);
+    return BuildingPanelState(
+      title: storage.central ? 'Hauptlager' : title,
+      info: [
+        'Belegt: ${storage.items.bulkUnits}/$storageCapacity · Rucksack: ${inventory.bulkUnits}/$backpackCapacity',
+        'Gebäude im Umkreis von $storageRange Kacheln nehmen Material direkt von hier.',
+        contents.isEmpty
+            ? 'Leer.'
+            : contents.map((e) => '${e.value} ${VoidTraderGame.resourceLabel(e.key)}').join(' · '),
+      ],
+      actions: [
+        BuildingAction(
+          label: 'Alles einlagern',
+          detail: 'Außer Nahrung, Proben und Credits',
+          run: () => depositToStorage(key),
+        ),
+        if (food > 0)
+          BuildingAction(
+            label: 'Nahrung einlagern',
+            detail: '$food Nahrung',
+            run: () => depositToStorage(key, only: Resource.food),
+          ),
+        for (final entry in contents)
+          BuildingAction(
+            label: 'Nehmen: ${VoidTraderGame.resourceLabel(entry.key)}',
+            detail: '${entry.value} im Lager · bis zu 10',
+            enabled: backpackFree > 0,
+            blockedReason: 'Rucksack voll',
+            run: () => takeFromStorage(key, entry.key),
+          ),
+        if (!storage.central)
+          BuildingAction(
+            label: 'Zum Hauptlager machen',
+            detail: 'Transportdrohnen bringen alles hierher',
+            run: () => setCentralStorage(key),
+          ),
+      ],
+    );
   }
 
   String? _jobInfo(({int x, int y}) anchor) {
     final job = productionJobs[anchor];
     if (job == null) return null;
+    if (job.awaitingPickup) return 'Fertig: ${job.recipe.name} — wartet aufs Abholen';
     return 'In Arbeit: ${job.recipe.name} — ${(job.progress * 100).round()} %';
+  }
+
+  /// „Material: Rucksack + 2 Lager in Reichweite“.
+  String _supplyInfo(({int x, int y}) anchor, BuildingType type) {
+    final count = storagesInRange(anchor, type).length;
+    return count == 0
+        ? 'Material: nur aus dem Rucksack (kein Lager in Reichweite $storageRange)'
+        : 'Material: Rucksack + $count Lager in Reichweite';
   }
 
   List<BuildingAction> _recipeActions(BuildingType station, Vector2 position) => [
@@ -301,13 +435,19 @@ extension VoidTraderInteraction on VoidTraderGame {
         detail:
             '${recipe.input.entries.map((e) => '${e.value} ${VoidTraderGame.resourceLabel(e.key)}').join(' + ')}'
             ' → ${recipe.outputAmount} ${VoidTraderGame.resourceLabel(recipe.output)}',
-        enabled: research.isRecipeUnlocked(recipe.id) && inventory.hasAll(recipe.input),
+        enabled: research.isRecipeUnlocked(recipe.id) && _stationSupply(station, position).hasAll(recipe.input),
         blockedReason: !research.isRecipeUnlocked(recipe.id)
             ? 'Erforschen: ${techFor(techUnlockingRecipe(recipe.id)!).name}'
-            : 'Es fehlt: ${missingText(recipe.input)}',
+            : 'Es fehlt: ${missingText(recipe.input, _stationSupply(station, position))}',
         run: () => craftRecipeAt(position, recipe.id),
       ),
   ];
+
+  MaterialSupply _stationSupply(BuildingType station, Vector2 position) {
+    final tile = _worldTileFor(position);
+    final anchor = simulationWorld.buildingAnchorAt(tile.x, tile.y, currentZLevel.value) ?? tile;
+    return supplyAt(anchor, station);
+  }
 
   String _villagerName(String id) =>
       vt_world.villagers.firstWhere((v) => v.id == id, orElse: () => vt_world.villagers.first).name;

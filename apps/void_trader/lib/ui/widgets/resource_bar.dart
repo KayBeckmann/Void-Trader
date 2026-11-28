@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:vt_content/vt_content.dart' show backpackCapacity;
 import 'package:vt_core/vt_core.dart';
 
 import '../../game/void_trader_game.dart';
@@ -12,7 +13,10 @@ import '../design_tokens.dart';
 class ResourceBar extends StatelessWidget {
   final Map<Resource, int> inventory;
 
-  const ResourceBar({super.key, required this.inventory});
+  /// Belegte Rucksackplätze; der erste Chip zeigt „belegt/Kapazität“.
+  final int? backpackUsed;
+
+  const ResourceBar({super.key, required this.inventory, this.backpackUsed});
 
   /// Immer sichtbar, auch bei 0.
   static const _baseResources = [
@@ -42,11 +46,49 @@ class ResourceBar extends StatelessWidget {
         spacing: VtSpacing.sm,
         runSpacing: VtSpacing.sm,
         children: [
+          if (backpackUsed != null) _BackpackChip(used: backpackUsed!),
           for (final resource in _baseResources)
             _ResourceChip(resource: resource, amount: inventory[resource] ?? 0),
           for (final resource in _optionalResources)
             if ((inventory[resource] ?? 0) > 0)
               _ResourceChip(resource: resource, amount: inventory[resource]!),
+        ],
+      ),
+    );
+  }
+}
+
+/// Rucksack-Füllstand (Feedback 28.11.2026: begrenzter Rucksack, der Rest
+/// gehört ins Lager). Wird rot, wenn er voll ist.
+class _BackpackChip extends StatelessWidget {
+  final int used;
+
+  const _BackpackChip({required this.used});
+
+  @override
+  Widget build(BuildContext context) {
+    final full = used >= backpackCapacity;
+    return Container(
+      key: const Key('backpack-chip'),
+      padding: const EdgeInsets.symmetric(horizontal: VtSpacing.md, vertical: VtSpacing.xs),
+      decoration: BoxDecoration(
+        color: VtColors.panelBackground,
+        borderRadius: BorderRadius.circular(VtRadii.chip),
+        border: Border.all(color: full ? VtColors.accentRed : VtColors.panelBorder),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.backpack_outlined, color: full ? VtColors.accentRed : VtColors.textSecondary, size: 15),
+          const SizedBox(width: VtSpacing.xs),
+          Text(
+            '$used/$backpackCapacity',
+            style: TextStyle(
+              color: full ? VtColors.accentRed : VtColors.textPrimary,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ],
       ),
     );

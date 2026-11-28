@@ -5,15 +5,25 @@ import 'package:void_trader/ui/objective.dart';
 void main() {
   JourneyObjectives build({
     Set<TechId> researched = const {},
+    int labLevel = 1,
     int quests = 0,
     bool food = false,
+    bool stored = false,
+    Set<BuildingType> built = const {},
+    int drones = 0,
+    int deliveries = 0,
     bool assembled = false,
     bool launched = false,
     List<TechId> ready = const [],
   }) => buildJourneyObjectives(
     researched: researched,
+    labLevel: labLevel,
     questsCompleted: quests,
     foodEverHarvested: food,
+    storedInStorage: stored,
+    built: built,
+    droneCount: drones,
+    droneDeliveries: deliveries,
     shipAssembled: assembled,
     launched: launched,
     readyToResearch: ready,
@@ -27,14 +37,22 @@ void main() {
     });
 
     test('erledigte Schritte werden abgehakt', () {
-      final journey = build(researched: {TechId.workbench}, quests: 1, food: true);
+      final journey = build(quests: 1, food: true, stored: true, built: {BuildingType.workbench});
       expect(journey.objectives.take(3).every((o) => o.isComplete), isTrue);
     });
 
-    test('nach allen Akt-1-Techs beginnt Akt 2', () {
+    test('der Akt folgt der Laborstufe, nicht der Zahl erforschter Techs', () {
       final act1 = techTree.values.where((t) => t.act == 1).map((t) => t.id).toSet();
-      expect(currentAct(act1), 2);
-      expect(build(researched: act1).title, contains('Akt 2'));
+      expect(build(researched: act1).title, contains('Akt 1'));
+      expect(currentAct(2), 2);
+      expect(build(labLevel: 2).title, contains('Akt 2'));
+      expect(build(labLevel: 3).title, contains('Akt 3'));
+    });
+
+    test('Akt 2 zählt Drohnenlieferungen', () {
+      final journey = build(labLevel: 2, drones: 1, deliveries: 7);
+      expect(journey.objectives.any((o) => o.description.contains('7/20')), isTrue);
+      expect(journey.objectives.firstWhere((o) => o.description.contains('Drohnenhub')).isComplete, isTrue);
     });
 
     test('erforschbare Tech erscheint als Hinweis', () {
@@ -42,10 +60,11 @@ void main() {
       expect(journey.objectives.last.description, contains('Werkbank'));
     });
 
-    test('nach dem Start ist die Reise geschafft', () {
+    test('nach dem Start ist die Reise geschafft, die eigene Kolonie kommt später', () {
       final journey = build(launched: true);
       expect(journey.title, 'Void Trader');
-      expect(journey.objectives.single.isComplete, isTrue);
+      expect(journey.objectives.first.isComplete, isTrue);
+      expect(journey.objectives.last.description, contains('neuen Welt'));
     });
   });
 }

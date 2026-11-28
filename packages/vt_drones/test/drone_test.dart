@@ -1,122 +1,140 @@
 import 'package:test/test.dart';
+import 'package:vt_core/vt_core.dart';
 import 'package:vt_drones/vt_drones.dart';
 
+/// Kleine Testwelt: eine Reihe Erzkacheln, ein Lager, schaltbarer Strom.
+class FakeWorld implements DroneWorld {
+  bool powered = true;
+  final Set<DroneTile> ore;
+  DroneTile? storage;
+  int storageSpace;
+  final Inventory stored = Inventory();
+
+  FakeWorld({required this.ore, this.storage = (x: 0, y: 3), this.storageSpace = 100});
+
+  @override
+  bool isHubPowered(Drone drone) => powered;
+
+  @override
+  DroneTile? findTarget(Drone drone) => ore.isEmpty ? null : ore.first;
+
+  @override
+  Map<Resource, int> work(Drone drone, DroneTile target) =>
+      ore.remove(target) ? {Resource.ore: 1} : const {};
+
+  @override
+  DroneTile? findDropOff(Drone drone) => storageSpace > 0 ? storage : null;
+
+  @override
+  int deposit(Drone drone, DroneTile at, Resource resource, int amount) {
+    final accepted = amount.clamp(0, storageSpace);
+    storageSpace -= accepted;
+    stored.add(resource, accepted);
+    return accepted;
+  }
+}
+
+Drone newDrone() => Drone(id: 1, hub: (x: 0, y: 0, z: 0), homeX: 1, homeY: 1);
+
+void run(Drone drone, DroneWorld world, double seconds, {double step = 0.1}) {
+  for (var t = 0.0; t < seconds; t += step) {
+    drone.tick(step, world);
+  }
+}
+
 void main() {
-  group('Drone.tick', () {
-    test('startet voll aufgeladen und arbeitend', () {
-      final drone = Drone();
+  group('Drone', () {
+    test('startet am Hub, voll geladen und ohne Ladung', () {
+      final drone = newDrone();
+      expect(drone.atHome, isTrue);
       expect(drone.energy, 1.0);
-      expect(drone.status, DroneStatus.working);
-      expect(drone.completedCycles, 0);
+      expect(drone.isCarrying, isFalse);
+      expect(drone.state, DroneState.idle);
     });
 
-    test('tut nichts bei dtSeconds <= 0', () {
-      final drone = Drone();
-      final yielded = drone.tick(0);
-      expect(yielded, isFalse);
-      expect(drone.energy, 1.0);
+    test('fliegt zum Erz, baut ab und bringt den Ertrag ins Lager', () {
+      final world = FakeWorld(ore: {(x: 6, y: 1), (x: 7, y: 1)});
+      final drone = newDrone();
+      drone.tick(0.1, world);
+      expect(drone.state, DroneState.toTarget);
+      expect(drone.target, (x: 6, y: 1));
+
+      run(drone, world, 30);
+      expect(world.ore, isEmpty);
+      expect(world.stored.count(Resource.ore), 2);
+      expect(drone.isCarrying, isFalse);
     });
 
-    test('Energie sinkt während der Arbeit', () {
-      final drone = Drone();
-      drone.tick(10);
-      expect(drone.energy, lessThan(1.0));
-      expect(drone.energy, greaterThan(0.9));
+    test('bewegt sich sichtbar statt zu springen', () {
+      final world = FakeWorld(ore: {(x: 11, y: 1)});
+      final drone = newDrone();
+      drone.tick(0.1, world);
+      drone.tick(1, world);
+      expect(drone.x, greaterThan(1));
+      expect(drone.x, lessThan(11.5));
     });
 
-    test('meldet einen abgeschlossenen Zyklus nach cycleDurationSeconds', () {
-      final drone = Drone();
-      final yielded = drone.tick(Drone.cycleDurationSeconds);
-      expect(yielded, isTrue);
-      expect(drone.completedCycles, 1);
-      expect(drone.cycleProgress, closeTo(0, 1e-9));
+    test('ohne Strom bleibt die Drohne am Hub und meldet das', () {
+      final world = FakeWorld(ore: {(x: 3, y: 1)})..powered = false;
+      final drone = newDrone();
+      run(drone, world, 5);
+      expect(drone.atHome, isTrue);
+      expect(drone.problem, DroneProblem.noPower);
+      expect(world.ore, hasLength(1));
     });
 
-    test('Überschuss-Fortschritt bleibt für den nächsten Zyklus erhalten', () {
-      final drone = Drone();
-      drone.tick(Drone.cycleDurationSeconds * 1.5);
-      expect(drone.completedCycles, 1);
-      expect(drone.cycleProgress, closeTo(0.5, 1e-9));
+    test('ohne Arbeit wartet sie mit Hinweis', () {
+      final world = FakeWorld(ore: {});
+      final drone = newDrone();
+      run(drone, world, 1);
+      expect(drone.problem, DroneProblem.noTarget);
+      expect(drone.state, DroneState.idle);
     });
 
-    test('mehrere kleine Ticks summieren sich zu einem Zyklus', () {
-      final drone = Drone();
-      var yields = 0;
-      // Eine Sekunde mehr als cycleDurationSeconds statt exakt genau so
-      // viele Ticks — Aufsummieren von 1/6-Schritten in Gleitkomma landet
-      // sonst durch Rundung knapp UNTER statt exakt bei 1.0.
-      for (var i = 0; i < Drone.cycleDurationSeconds + 1; i++) {
-        if (drone.tick(1.0)) yields++;
-      }
-      expect(yields, 1);
-      expect(drone.completedCycles, 1);
+    test('ohne Lager behält sie die Ladung und meldet das', () {
+      final world = FakeWorld(ore: {(x: 3, y: 1)}, storage: null);
+      final drone = newDrone();
+      run(drone, world, 10);
+      expect(drone.cargo.count(Resource.ore), 1);
+      expect(drone.problem, DroneProblem.noStorage);
+
+      world.storage = (x: 0, y: 3);
+      run(drone, world, 10);
+      expect(world.stored.count(Resource.ore), 1);
+      expect(drone.isCarrying, isFalse);
     });
 
-    test('wechselt zu lowEnergy unterhalb der Schwelle', () {
-      final drone = Drone(energy: Drone.lowEnergyThreshold + 0.001);
-      drone.tick(1.0);
-      expect(drone.status, DroneStatus.lowEnergy);
+    test('mit wenig Energie fliegt sie zum Laden heim', () {
+      final world = FakeWorld(ore: {for (var i = 0; i < 20; i++) (x: 4 + i, y: 1)});
+      final drone = newDrone()..energy = Drone.lowEnergy - 0.01;
+      run(drone, world, 40);
+      expect(drone.energy, greaterThan(Drone.lowEnergy));
+      expect(world.stored.count(Resource.ore), greaterThan(0));
     });
 
-    test('wechselt zu broken, wenn die Energie aufgebraucht ist', () {
-      final drone = Drone();
-      drone.tick(Drone.fullEnergyDurationSeconds + 10);
-      expect(drone.energy, 0);
-      expect(drone.status, DroneStatus.broken);
+    test('Auftragswechsel bricht die Arbeit ab und schickt sie heim', () {
+      final world = FakeWorld(ore: {(x: 10, y: 1)});
+      final drone = newDrone();
+      run(drone, world, 1);
+      drone.assignJob(DroneJob.lumber);
+      expect(drone.job, DroneJob.lumber);
+      expect(drone.state, DroneState.toHub);
+      expect(drone.target, isNull);
     });
 
-    test('broken-Drohnen arbeiten nicht weiter, bis repair() aufgerufen wird', () {
-      final drone = Drone()..tick(Drone.fullEnergyDurationSeconds + 10);
-      expect(drone.status, DroneStatus.broken);
-
-      final yielded = drone.tick(Drone.cycleDurationSeconds);
-      expect(yielded, isFalse);
-      expect(drone.completedCycles, 0);
-    });
-
-    test('repair() lädt auf und setzt den Arbeitsstatus zurück', () {
-      final drone = Drone()..tick(Drone.fullEnergyDurationSeconds + 10);
-      drone.repair();
-
-      expect(drone.energy, 1.0);
-      expect(drone.status, DroneStatus.working);
-
-      final yielded = drone.tick(Drone.cycleDurationSeconds);
-      expect(yielded, isTrue);
-    });
-
-    test('depleted-Drohnen arbeiten nicht weiter', () {
-      final drone = Drone()..markDepleted();
-      final yielded = drone.tick(Drone.cycleDurationSeconds);
-
-      expect(yielded, isFalse);
-      expect(drone.status, DroneStatus.depleted);
-      expect(drone.energy, 1.0); // unverändert, kein stiller Energieverbrauch
-    });
-
-    test('ist deterministisch: gleiche Tick-Folge liefert gleiches Ergebnis', () {
-      final droneA = Drone();
-      final droneB = Drone();
-      final steps = [1.0, 2.5, 0.3, 4.0, 6.0, 0.1];
-
-      for (final dt in steps) {
-        expect(droneA.tick(dt), droneB.tick(dt));
-      }
-      expect(droneA.energy, droneB.energy);
-      expect(droneA.cycleProgress, droneB.cycleProgress);
-      expect(droneA.status, droneB.status);
-      expect(droneA.completedCycles, droneB.completedCycles);
-    });
-  });
-
-  group('Drone Konstruktion', () {
-    test('wirft bei ungültiger Energie außerhalb [0,1]', () {
-      expect(() => Drone(energy: 1.5), throwsA(isA<AssertionError>()));
-      expect(() => Drone(energy: -0.1), throwsA(isA<AssertionError>()));
-    });
-
-    test('wirft bei negativem cycleProgress', () {
-      expect(() => Drone(cycleProgress: -0.1), throwsA(isA<AssertionError>()));
+    test('übersteht toJson/fromJson mit Ladung und Auftrag', () {
+      final drone = newDrone()
+        ..job = DroneJob.farm
+        ..x = 4.5
+        ..energy = 0.6
+        ..cargo.add(Resource.food, 3);
+      final restored = Drone.fromJson(drone.toJson());
+      expect(restored.id, 1);
+      expect(restored.hub, (x: 0, y: 0, z: 0));
+      expect(restored.job, DroneJob.farm);
+      expect(restored.x, 4.5);
+      expect(restored.energy, closeTo(0.6, 1e-9));
+      expect(restored.cargo.count(Resource.food), 3);
     });
   });
 }

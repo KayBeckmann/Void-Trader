@@ -74,6 +74,16 @@ class Inventory {
     }
   }
 
+  /// Wie viele Einheiten Platz brauchen — alles außer Credits (die sind
+  /// kein physisches Gut). Grundlage für Rucksack- und Lagergrößen.
+  int get bulkUnits {
+    var total = 0;
+    for (final entry in _counts.entries) {
+      if (entry.key != Resource.credits) total += entry.value;
+    }
+    return total;
+  }
+
   /// Unveränderliche Momentaufnahme aller aktuell gehaltenen Mengen.
   Map<Resource, int> get snapshot => Map.unmodifiable(_counts);
 }

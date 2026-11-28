@@ -46,6 +46,22 @@ extension VoidTraderProgression on VoidTraderGame {
     return chance.clamp(0.0, 0.95);
   }
 
+  /// Zählt einen gewonnenen Rohstoff für die Meilensteine (Spieler und
+  /// Drohnen).
+  void _recordGathered(Resource resource) {
+    recordStat(StatId.tilesMined);
+    switch (resource) {
+      case Resource.wood:
+        recordStat(StatId.woodGathered);
+      case Resource.stone:
+        recordStat(StatId.stoneMined);
+      case Resource.ore:
+        recordStat(StatId.oreMined);
+      default:
+        break;
+    }
+  }
+
   /// Würfelt eine Probe aus; liefert `true`, wenn eine gefunden wurde.
   bool _rollSample(double chance) {
     if (chance <= 0 || _random.nextDouble() >= chance) return false;
@@ -93,6 +109,11 @@ extension VoidTraderProgression on VoidTraderGame {
             .join(', ');
         feedbackMessage.value = 'Erst erforschen: $missing.';
         return false;
+      case TechStatus.needsLab:
+        feedbackMessage.value =
+            '„${tech.name}“ braucht ein besseres Labor: Stufe ${tech.labLevel} '
+            '(${labStageFor(tech.labLevel).name}). Bau das Terminal aus.';
+        return false;
       case TechStatus.needsMilestone:
         final milestone = tech.milestone;
         feedbackMessage.value =
@@ -110,12 +131,56 @@ extension VoidTraderProgression on VoidTraderGame {
     }
   }
 
+  /// Die nächste Laborstufe, oder `null`, wenn das Terminal fertig
+  /// ausgebaut ist.
+  LabStage? get nextLabStage => research.labLevel >= maxLabLevel ? null : labStageFor(research.labLevel + 1);
+
+  /// Warum das Terminal gerade nicht ausgebaut werden kann, oder `null`.
+  String? labUpgradeBlocker(({int x, int y}) terminal) {
+    final next = nextLabStage;
+    if (next == null) return 'Voll ausgebaut';
+    if (next.needsPower && !isPowered(terminal, type: BuildingType.terminal)) {
+      return 'Braucht Strom — bau einen Generator in der Nähe (Reichweite $generatorRange).';
+    }
+    final supply = supplyAt(terminal, BuildingType.terminal);
+    if (!supply.hasAll(next.upgradeCost)) return 'Es fehlt: ${missingText(next.upgradeCost, supply)}';
+    return null;
+  }
+
+  /// Baut das Forschungsterminal eine Stufe aus (Feedback 28.11.2026:
+  /// „Forschungsgebäude ausbauen“). Material aus Rucksack und Lagern in
+  /// Reichweite, ab Stufe 2 mit Strom.
+  bool upgradeLab() {
+    final terminal = _nearestBuilding(BuildingType.terminal, 3);
+    if (terminal == null) {
+      feedbackMessage.value = 'Ausbauen kannst du das Labor nur am Forschungsterminal.';
+      return false;
+    }
+    final next = nextLabStage;
+    final blocker = labUpgradeBlocker(terminal);
+    if (next == null || blocker != null) {
+      feedbackMessage.value = blocker;
+      return false;
+    }
+    supplyAt(terminal, BuildingType.terminal).take(next.upgradeCost);
+    research.labLevel = next.level;
+    feedbackMessage.value = 'Ausgebaut: ${next.name}! Techs aus Akt ${next.level} sind jetzt erforschbar.';
+    return true;
+  }
+
   /// Kurzer Satz, was eine Tech freischaltet.
   String unlockSummary(TechId id) {
     final tech = techFor(id);
     final parts = <String>[
       for (final type in tech.unlocksBuildings) buildingDefinitionFor(type).name,
       for (final recipeId in tech.unlocksRecipes) 'Rezept ${recipeById(recipeId).name}',
+      for (final effect in tech.effects)
+        ?switch (effect) {
+          TechEffect.farmDrones => 'Drohnenauftrag Feldarbeit',
+          TechEffect.haulDrones => 'Drohnenauftrag Transport',
+          TechEffect.largerHubs => '${VoidTraderDrones.largeHubCapacity} Drohnen je Hub',
+          _ => null,
+        },
     ];
     if (parts.isEmpty) return tech.description;
     return 'Neu: ${parts.join(', ')}.';
@@ -208,6 +273,24 @@ extension VoidTraderProgression on VoidTraderGame {
       if ((tile.x - here.x).abs() <= 1 && (tile.y - here.y).abs() <= 1) return component;
     }
     return null;
+  }
+
+  /// Anker des nächsten Gebäudes vom Typ [type] höchstens [range] Kacheln
+  /// vom Spieler entfernt, oder `null`.
+  ({int x, int y})? _nearestBuilding(BuildingType type, int range) {
+    final z = currentZLevel.value;
+    final here = _worldTileFor(player.position);
+    ({int x, int y})? best;
+    var bestDistance = range + 1;
+    for (final building in simulationWorld.buildingsOn(z)) {
+      if (building.type != type) continue;
+      final distance = _distanceToFootprint(here, (x: building.x, y: building.y), type);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = (x: building.x, y: building.y);
+      }
+    }
+    return best;
   }
 
   /// Ob der Spieler höchstens [range] Kacheln von einem Gebäude des Typs

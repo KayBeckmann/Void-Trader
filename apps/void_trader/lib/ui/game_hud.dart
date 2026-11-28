@@ -114,7 +114,9 @@ class GameHud extends StatelessWidget {
                     Positioned(
                       top: HudLayout.belowStatusBar,
                       left: 0,
-                      child: IgnorePointer(child: ResourceBar(inventory: state.inventory)),
+                      child: IgnorePointer(
+                        child: ResourceBar(inventory: state.inventory, backpackUsed: state.backpackUsed),
+                      ),
                     ),
                     Positioned(
                       top: HudLayout.belowStatusBar,
@@ -159,7 +161,7 @@ class GameHud extends StatelessWidget {
                         bottom: 0,
                         child: BuildMenu(
                           selected: state.selectedBuildingType,
-                          inventory: state.inventory,
+                          inventory: state.nearbySupply,
                           lockedReasons: state.lockedBuildings,
                           maxHeight: panelMaxHeight,
                           onSelect: (type) => game.selectedBuildingType.value = type,

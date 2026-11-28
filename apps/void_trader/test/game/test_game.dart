@@ -16,8 +16,10 @@ Future<VoidTraderGame> loadedGameAtOrigin({int seed = 1}) async {
   return game;
 }
 
-/// Entfernt alle Dorfgebäude und setzt die sichere Startzone auf Wiese.
+/// Entfernt alle Dorfgebäude (samt Dorflager) und setzt die sichere
+/// Startzone auf Wiese.
 void clearVillage(VoidTraderGame game) {
+  game.storages.clear();
   const z = vt_world.ZLevel.surface;
   final radius = vt_world.World.spawnSafeRadius;
   for (var y = -radius; y <= radius; y++) {

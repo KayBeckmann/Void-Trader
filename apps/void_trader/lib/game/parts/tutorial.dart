@@ -74,8 +74,8 @@ final List<TutorialStep> tutorialSteps = [
     title: 'Holz fällen',
     text:
         'Mara braucht 3 Holz. Stell dich vor einen Baum und fälle ihn. Jeder Schlag kostet '
-        'Ausdauer — der Blitz-Balken oben in der Statusleiste. Manchmal findest du dabei '
-        'eine Probe für die Forschung.',
+        'Ausdauer — der Blitz-Balken oben in der Statusleiste. Was du sammelst, landet im '
+        'Rucksack (oben links, 40 Plätze). Manchmal findest du eine Probe für die Forschung.',
     controls: 'Leertaste: abbauen in Blickrichtung · oder Werkzeug „Abbauen“ + Klick',
     target: TileTarget(-12, 6),
     isDone: _hasThreeWood,
@@ -118,7 +118,8 @@ final List<TutorialStep> tutorialSteps = [
     title: 'Stein und Erz',
     text:
         'Eine Werkbank kostet 2 Stein, 1 Erz und 2 Holz. Im Nordosten des Dorfs liegt ein '
-        'Steinbruch mit Felsen und zwei Erzadern (die mit den orangen Punkten).',
+        'Steinbruch mit Felsen und Erzadern (die mit den orangen Punkten), gleich dahinter '
+        'ein größeres Erzfeld.',
     controls: 'Leertaste vor Fels oder Erz',
     target: TileTarget(8, -11),
     isDone: _hasWorkbenchMaterial,
@@ -126,8 +127,9 @@ final List<TutorialStep> tutorialSteps = [
   const TutorialStep(
     title: 'Die erste Werkbank',
     text:
-        'Wähle das Werkzeug „Bauen“, im Baumenü die Werkbank und klick auf eine freie Stelle. '
-        'Der Infokasten unten zeigt vorher, ob es geht und was fehlt.',
+        'Wähle das Werkzeug „Bauen“, im Baumenü die Werkbank und klick auf eine freie Stelle — '
+        'am besten in der Nähe des Dorflagers östlich der Plaza. Der Infokasten unten zeigt '
+        'vorher, ob es geht und was fehlt.',
     controls: 'Werkzeug „Bauen“ oder Taste 2 · Klick auf die Karte',
     isDone: _builtWorkbench,
   ),
@@ -141,10 +143,20 @@ final List<TutorialStep> tutorialSteps = [
     isDone: _craftedComponent,
   ),
   const TutorialStep(
+    title: 'Rucksack und Lager',
+    text:
+        'Dein Rucksack ist klein. Das Dorflager ist dein Hauptlager: Bring Holz, Stein und Erz '
+        'dorthin. Werkbänke, Öfen und Baustellen im Umkreis von 12 Kacheln — das blaue Feld, '
+        'wenn das Lager offen ist — nehmen ihr Material direkt aus dem Lager.',
+    controls: 'E am Lager → „Alles einlagern“ · „Nehmen“ holt etwas zurück',
+    target: BuildingTarget(BuildingType.storage),
+    isDone: _hasDeposited,
+  ),
+  const TutorialStep(
     title: 'Felder bestellen',
     text:
         'Ohne Ernte keine Kolonie. Geh auf den Dorfacker und pflanz etwas. Pflanzen wachsen '
-        'über Nacht — nach zwei Nächten kannst du ernten. Nahrung gibt Ausdauer zurück.',
+        'über Nacht — am nächsten Morgen kannst du ernten. Nahrung gibt Ausdauer zurück.',
     controls: 'N auf dem Acker: pflanzen/ernten · Q: essen',
     target: TileTarget(-7, 0),
     isDone: _plantedSomething,
@@ -161,10 +173,11 @@ final List<TutorialStep> tutorialSteps = [
   const TutorialStep(
     title: 'Wie es weitergeht',
     text:
-        'Die Zielkarte rechts zeigt die Ziele des aktuellen Akts, das Auftragsbrett an der Plaza '
-        'alle offenen Aufträge. Erz für den Schmelzofen findest du in Höhlen — achte auf dunkle '
-        'Löcher außerhalb des Dorfs. Viel Erfolg, künftiger Void Trader!',
-    controls: 'F/G: Höhle hinab/hinauf · H: Tutorial ein-/ausblenden',
+        'Forschung hängt am Ausbau: Mit Strom vom Generator und Material wird das Terminal zum '
+        'Labor und später zum Forschungszentrum — erst dann sind die Techs des nächsten Akts '
+        'erforschbar. Ein Drohnenhub lässt Drohnen für dich abbauen, ernten und umlagern. '
+        'Die Zielkarte rechts zeigt, was als Nächstes ansteht. Viel Erfolg, künftiger Void Trader!',
+    controls: 'E am Terminal: Labor ausbauen · H: Tutorial ein-/ausblenden',
   ),
 ];
 
@@ -189,11 +202,13 @@ bool _researchedWorkbench(VoidTraderGame game) => game.research.isResearched(Tec
 
 bool _hasWorkbenchMaterial(VoidTraderGame game) =>
     game.builtBuildingTypes.contains(BuildingType.workbench) ||
-    game.inventory.hasAll(buildingDefinitionFor(BuildingType.workbench).buildCost);
+    game.supplyAtPlayer.hasAll(buildingDefinitionFor(BuildingType.workbench).buildCost);
 
 bool _builtWorkbench(VoidTraderGame game) => game.builtBuildingTypes.contains(BuildingType.workbench);
 
 bool _craftedComponent(VoidTraderGame game) => game.research.stat(StatId.componentsMade) > 0;
+
+bool _hasDeposited(VoidTraderGame game) => game.tutorial.deposited;
 
 bool _plantedSomething(VoidTraderGame game) => game.crops.isNotEmpty || game.foodEverHarvested;
 
@@ -213,6 +228,9 @@ class TutorialState {
   bool analyzed = false;
   bool openedTechTree = false;
 
+  /// Schon einmal etwas ins Lager gebracht.
+  bool deposited = false;
+
   bool get isFinished => stepIndex >= tutorialSteps.length;
   bool get isActive => !dismissed && !isFinished;
 
@@ -225,6 +243,7 @@ class TutorialState {
     'talkedTo': talkedTo.toList(),
     'analyzed': analyzed,
     'openedTechTree': openedTechTree,
+    'deposited': deposited,
   };
 
   void restoreFromJson(Map<String, dynamic> json) {
@@ -236,6 +255,7 @@ class TutorialState {
       ..addAll((json['talkedTo'] as List? ?? const []).cast<String>());
     analyzed = json['analyzed'] as bool? ?? false;
     openedTechTree = json['openedTechTree'] as bool? ?? false;
+    deposited = json['deposited'] as bool? ?? false;
   }
 }
 

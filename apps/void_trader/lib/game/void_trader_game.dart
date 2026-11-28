@@ -19,16 +19,20 @@ import 'package:vt_world/vt_world.dart' as vt_world;
 import '../ui/tile_inspector_info.dart';
 import '../ui/tool_mode.dart';
 import 'day_night_tint_component.dart';
+import 'drone_layer_component.dart';
 import 'debug_map_component.dart';
 import 'fog_of_war_component.dart';
 import 'npc_component.dart';
 import 'player_component.dart';
+import 'range_overlay_component.dart';
 import 'tile_highlight_component.dart';
 import 'tile_sprite_map_component.dart';
 import 'tutorial_marker_component.dart';
 
 part 'parts/daily_life.dart';
+part 'parts/drones.dart';
 part 'parts/interaction.dart';
+part 'parts/logistics.dart';
 part 'parts/production.dart';
 part 'parts/progression.dart';
 part 'parts/tutorial.dart';
@@ -201,31 +205,31 @@ class VoidTraderGame extends FlameGame
   static const double _visibilityTickInterval = 0.15;
   double _visibilityTickAccumulator = 0;
 
-  /// Platzierte Minendrohnen, indiziert über ihre Welt-Tile-Koordinate +
-  /// z-Ebene (Roadmap Phase 8) — jede Instanz trägt ihr eigenes Innenleben
-  /// (Energie, Abbau-Fortschritt), im Unterschied zu den übrigen
-  /// Gebäuden, die nur als Typ in [vt_world.World] existieren.
-  final Map<({int x, int y, int z}), Drone> drones = {};
+  /// Alle Arbeitsdrohnen; jede gehört zu einem Drohnenhub (siehe
+  /// [VoidTraderDrones]). Sie fliegen jeden Frame ein Stück weiter.
+  final List<Drone> drones = [];
+  int _nextDroneId = 1;
 
-  /// Sekunden zwischen zwei Drohnen-Simulationsschritten — budgetiert
-  /// statt jeden Frame, analog zu [_visibilityTickInterval]/
-  /// [_fluidTickInterval].
-  static const double _droneTickInterval = 1.0;
-  double _droneTickAccumulator = 0;
+  /// Inhalt jedes Lagers (Dorflager und eigene), indiziert über den Anker
+  /// samt Ebene (siehe [VoidTraderLogistics]).
+  final Map<({int x, int y, int z}), StorageState> storages = {};
+
+  /// Stationen im Dauerbetrieb: Anker → Rezept-ID (siehe
+  /// [VoidTraderProduction.toggleAutoProduction]).
+  final Map<({int x, int y}), String> autoProduction = {};
 
   /// Platzierte Pumpen, indiziert über ihre Welt-Tile-Koordinate + z-Ebene
-  /// (Roadmap MVP-Definition Punkt 5) — anders als [drones] ohne eigenes
-  /// Innenleben (kein Energie-/Statuskonzept in V1), nur die Position
-  /// zählt.
+  /// (Roadmap MVP-Definition Punkt 5) — nur die Position zählt, sie pumpen
+  /// im Umkreis [pumpRange].
   final Set<({int x, int y, int z})> pumps = {};
 
   /// Sekunden zwischen zwei Pumpen-Simulationsschritten — budgetiert statt
-  /// jeden Frame, analog zu [_droneTickInterval].
+  /// jeden Frame.
   static const double _pumpTickInterval = 1.0;
   double _pumpTickAccumulator = 0;
 
-  /// Wasserstand, den eine Pumpe pro Tick aus einem gefluteten Nachbar-
-  /// Tile abpumpt. Bei [_pumpTickInterval] von 1s dauert das Trockenlegen
+  /// Wasserstand, den eine Pumpe pro Tick aus einem gefluteten Tile in
+  /// Reichweite abpumpt. Bei [_pumpTickInterval] von 1s dauert das Trockenlegen
   /// eines voll gefluteten Tiles (waterLevel 1.0) rund 7 Sekunden — spürbar
   /// langsamer als die Sofortwirkung von [VoidTraderGame.sealAt], aber
   /// ohne Spielerklick.
@@ -339,6 +343,10 @@ class VoidTraderGame extends FlameGame
     // 28.11.2026) — vor allem anderen, damit Spieler und Bewohner auf den
     // fertigen Wegen stehen.
     vt_world.buildStartingVillage(simulationWorld);
+    for (final building in vt_world.villageBuildings) {
+      // Das Dorflager ist von Anfang an das Hauptlager.
+      registerBuilding(building.type, building.x, building.y, vt_world.ZLevel.surface, central: true);
+    }
     _revealVillage();
 
     final spawn = vt_world.villageSpots[vt_world.VillageSpot.playerSpawn]!;
@@ -354,6 +362,7 @@ class VoidTraderGame extends FlameGame
       zProvider: () => currentZLevel.value,
       cropStageProvider: cropStageAt,
       shipAnchorProvider: () => parkedShipAnchor,
+      labLevelProvider: () => research.labLevel,
       tileSize: tileSize,
     );
 
@@ -416,6 +425,14 @@ class VoidTraderGame extends FlameGame
       map,
       ...npcComponents,
       player,
+      DroneLayerComponent(
+        dronesProvider: () => [
+          for (final drone in drones)
+            if (drone.hub.z == currentZLevel.value) drone,
+        ],
+        tileSize: tileSize,
+      ),
+      RangeOverlayComponent(rectProvider: () => rangeHighlight, tileSize: tileSize),
       fogOfWar,
       hoverHighlight,
       tileHighlight,
@@ -478,11 +495,7 @@ class VoidTraderGame extends FlameGame
       _updateFieldOfView();
     }
 
-    _droneTickAccumulator += dt;
-    if (_droneTickAccumulator >= _droneTickInterval) {
-      _droneTickAccumulator -= _droneTickInterval;
-      _tickDrones();
-    }
+    _tickDrones(dt);
 
     _pumpTickAccumulator += dt;
     if (_pumpTickAccumulator >= _pumpTickInterval) {
@@ -608,7 +621,6 @@ class VoidTraderGame extends FlameGame
         BuildingType.wall,
         BuildingType.fence,
         BuildingType.ladder,
-        BuildingType.storage,
         BuildingType.well,
         BuildingType.pump,
       }.contains(building)) {
@@ -618,7 +630,8 @@ class VoidTraderGame extends FlameGame
       }
       switch (building) {
         case BuildingType.workbench:
-          final available = inventory.hasAll(basicComponentRecipe.input);
+          final anchor = simulationWorld.buildingAnchorAt(worldX, worldY, z)!;
+          final available = supplyAt(anchor, building).hasAll(basicComponentRecipe.input);
           actions.add(
             InspectorActionInfo(
               label: 'Craften: ${basicComponentRecipe.name}',
@@ -673,8 +686,20 @@ class VoidTraderGame extends FlameGame
               blockedReason: canUnload ? null : 'Nichts an Bord zu entladen',
             ),
           );
-        case BuildingType.wall:
         case BuildingType.storage:
+          final storage = storages[(x: worldX, y: worldY, z: z)];
+          if (storage != null) {
+            details.add(
+              '${storage.central ? 'Hauptlager' : 'Lager'}: ${storage.items.bulkUnits}/$storageCapacity · '
+              'Reichweite $storageRange',
+            );
+          }
+        case BuildingType.droneHub:
+          final anchor = simulationWorld.buildingAnchorAt(worldX, worldY, z)!;
+          final own = dronesOf((x: anchor.x, y: anchor.y, z: z));
+          details.add('Drohnen: ${own.length}/$droneHubCapacity · Reichweite $droneHubRange');
+          details.add(isPowered(anchor, type: building) ? 'Strom: ja' : 'Strom: nein');
+        case BuildingType.wall:
         case BuildingType.hut:
         case BuildingType.fence:
         case BuildingType.ladder:
@@ -688,15 +713,8 @@ class VoidTraderGame extends FlameGame
         case BuildingType.shipyard:
         case BuildingType.wreck:
           break;
-        case BuildingType.miningDrone:
-          final drone = drones[(x: worldX, y: worldY, z: z)];
-          if (drone != null) {
-            details.add('Status: ${droneStatusLabel(drone.status)}');
-            details.add('Energie: ${(drone.energy * 100).round()}%');
-          }
         case BuildingType.pump:
-          final hasTarget =
-              _findFloodedNeighbor((x: worldX, y: worldY)) != null;
+          final hasTarget = _findFloodedTileNear((x: worldX, y: worldY), z) != null;
           details.add(
             hasTarget ? 'Pumpt aktiv Wasser ab.' : 'Kein Wasser in Reichweite.',
           );
@@ -768,7 +786,7 @@ class VoidTraderGame extends FlameGame
         selectedBuildingType.value != null) {
       final type = selectedBuildingType.value!;
       final definition = buildingDefinitionFor(type);
-      final canAfford = inventory.hasAll(definition.buildCost);
+      final canAfford = supplyAt((x: worldX, y: worldY), type).hasAll(definition.buildCost);
       final unlocked = research.isBuildingUnlocked(type);
       final available = tile.isWalkable && canAfford && unlocked;
       actions.add(
@@ -780,7 +798,7 @@ class VoidTraderGame extends FlameGame
               ? 'Erforschen: ${techFor(techUnlockingBuilding(type)!).name}'
               : !tile.isWalkable
               ? 'Nicht begehbar'
-              : (canAfford ? null : 'Nicht genug Rohstoffe'),
+              : (canAfford ? null : 'Nicht genug Rohstoffe (Rucksack + Lager in Reichweite)'),
         ),
       );
     }
@@ -951,9 +969,15 @@ class VoidTraderGame extends FlameGame
   /// Leere um die Startinsel).
   void _revealVillage() {
     final radius = vt_world.World.spawnSafeRadius + 1;
+    const field = vt_world.villageOreFieldOrigin;
+    final fieldHeight = vt_world.villageOreField.length;
+    final fieldWidth = vt_world.villageOreField.first.length;
     explorationTracker.reveal([
       for (var y = -radius; y <= radius; y++)
         for (var x = -radius; x <= radius; x++) (x: x, y: y),
+      // Das Erzfeld gleich hinter dem Steinbruch kennt man vom Dorf aus.
+      for (var y = field.y - 1; y <= field.y + fieldHeight; y++)
+        for (var x = field.x - 1; x <= field.x + fieldWidth; x++) (x: x, y: y),
     ]);
   }
 
@@ -1099,39 +1123,18 @@ class VoidTraderGame extends FlameGame
     );
   }
 
-  /// Sucht das erste abbaubare Tile direkt neben [tile] auf der aktuellen
-  /// z-Ebene (Roadmap Phase 8: Minendrohnen brauchen ein Ziel in
-  /// Reichweite, bewusst ohne Pfadfindung — nur die vier Nachbarn zählen).
-  /// `null`, wenn keins gefunden wurde.
-  ({int x, int y})? _findMinableNeighbor(({int x, int y}) tile) {
-    final z = currentZLevel.value;
-    for (final neighbor in [
-      (x: tile.x + 1, y: tile.y),
-      (x: tile.x - 1, y: tile.y),
-      (x: tile.x, y: tile.y + 1),
-      (x: tile.x, y: tile.y - 1),
-    ]) {
-      if (simulationWorld.tileAt(neighbor.x, neighbor.y, z).type.isMinable) {
-        return neighbor;
-      }
-    }
-    return null;
-  }
-
-  /// Sucht das erste geflutete Tile direkt neben [tile] auf der aktuellen
-  /// z-Ebene (Roadmap MVP-Definition Punkt 5: eine Pumpe braucht ein Ziel
-  /// in Reichweite, dieselbe bewusst pfadfindungsfreie Nachbarschaftsregel
-  /// wie [_findMinableNeighbor]). `null`, wenn keins gefunden wurde.
-  ({int x, int y})? _findFloodedNeighbor(({int x, int y}) tile) {
-    final z = currentZLevel.value;
-    for (final neighbor in [
-      (x: tile.x + 1, y: tile.y),
-      (x: tile.x - 1, y: tile.y),
-      (x: tile.x, y: tile.y + 1),
-      (x: tile.x, y: tile.y - 1),
-    ]) {
-      if (simulationWorld.tileAt(neighbor.x, neighbor.y, z).waterLevel > 0) {
-        return neighbor;
+  /// Sucht das nächste geflutete Tile im Umkreis [pumpRange] um [tile] auf
+  /// Ebene [z] (Feedback 28.11.2026: Pumpen haben eine Reichweite), Ring für
+  /// Ring von innen nach außen. `null`, wenn dort alles trocken ist.
+  ({int x, int y})? _findFloodedTileNear(({int x, int y}) tile, int z) {
+    for (var ring = 0; ring <= pumpRange; ring++) {
+      for (var dy = -ring; dy <= ring; dy++) {
+        for (var dx = -ring; dx <= ring; dx++) {
+          if (math.max(dx.abs(), dy.abs()) != ring) continue;
+          if (simulationWorld.tileAt(tile.x + dx, tile.y + dy, z).waterLevel > 0) {
+            return (x: tile.x + dx, y: tile.y + dy);
+          }
+        }
       }
     }
     return null;
@@ -1300,56 +1303,19 @@ class VoidTraderGame extends FlameGame
     return dayNightCycle.isDay ? 9 : 5;
   }
 
-  /// Simuliert einen Schritt für jede platzierte Minendrohne (Roadmap
-  /// Phase 8) — periodisch statt jeden Frame, siehe [_droneTickInterval].
-  /// Ist gerade ein Abbauzyklus fertig geworden, wird direkt ein
-  /// abbaubares Nachbar-Tile gesucht und abgebaut: dieselbe
-  /// Nachbarschaftsprüfung wie bei der Platzierung ([_findMinableNeighbor])
-  /// läuft hier erneut, statt sich ein einmal gefundenes Ziel zu merken —
-  /// so findet die Drohne nach dem Abbau eines Nachbarn automatisch das
-  /// nächste, bis die lokale Umgebung erschöpft ist.
-  void _tickDrones() {
-    for (final entry in drones.entries) {
-      final position = entry.key;
-      final drone = entry.value;
-      // Minendrohnen brauchen Strom von einem Generator in der Nähe
-      // (Konzept-Neustart 28.11.2026, Tech „Energietechnik“).
-      if (!isPowered((x: position.x, y: position.y))) continue;
-      final cycleComplete = drone.tick(_droneTickInterval);
-      if (!cycleComplete) continue;
-
-      final neighbor = _findMinableNeighbor((x: position.x, y: position.y));
-      if (neighbor == null) {
-        drone.markDepleted();
-        continue;
-      }
-
-      final mined = simulationWorld.mineTileAt(
-        neighbor.x,
-        neighbor.y,
-        position.z,
-      );
-      final resource = mined == null ? null : _resourceForMinedTile(mined);
-      if (resource != null) inventory.add(resource, 1);
-    }
-  }
-
   /// Simuliert einen Schritt für jede platzierte Pumpe (Roadmap MVP-
   /// Definition Punkt 5) — periodisch statt jeden Frame, siehe
-  /// [_pumpTickInterval]. Sucht jeden Tick frisch ein geflutetes
-  /// Nachbar-Tile (dieselbe Begründung wie bei [_tickDrones]: so wandert
-  /// die Wirkung automatisch weiter, sobald ein Nachbar trockengelegt
-  /// ist) und pumpt dort [_pumpDrainPerTick] ab. Anders als eine Drohne
-  /// bleibt eine Pumpe ohne Ziel einfach untätig stehen, statt in einen
-  /// "erschöpft"-Status zu wechseln — Wasser kann jederzeit zurückfließen
-  /// (Roadmap Phase 3: Fluid-Simulation), das ist kein Endzustand.
+  /// [_pumpTickInterval]. Sucht jeden Tick frisch ein geflutetes Tile im
+  /// Umkreis [pumpRange] und pumpt dort [_pumpDrainPerTick] ab; ohne
+  /// Wasser in Reichweite bleibt die Pumpe einfach untätig — Wasser kann
+  /// jederzeit zurückfließen (Roadmap Phase 3: Fluid-Simulation).
   void _tickPumps() {
     for (final position in pumps) {
-      final neighbor = _findFloodedNeighbor((x: position.x, y: position.y));
-      if (neighbor == null) continue;
+      final flooded = _findFloodedTileNear((x: position.x, y: position.y), position.z);
+      if (flooded == null) continue;
       simulationWorld.drainWaterAt(
-        neighbor.x,
-        neighbor.y,
+        flooded.x,
+        flooded.y,
         position.z,
         _pumpDrainPerTick,
       );
@@ -1545,6 +1511,7 @@ class VoidTraderGame extends FlameGame
       feedbackMessage.value = 'Hier gibt es nichts abzubauen.';
       return false;
     }
+    if (!_canCarry(1)) return false;
     // Ausdauer (Konzept-Neustart 28.11.2026): Fällen und Abbauen kosten
     // Kraft, gehärtete Werkzeuge halbieren das.
     if (!spendStamina(
@@ -1562,17 +1529,7 @@ class VoidTraderGame extends FlameGame
       inventory.add(resource, 1);
       feedbackMessage.value = '+1 ${resourceLabel(resource)}${sample ? ' · +1 Probe' : ''}';
     }
-    recordStat(StatId.tilesMined);
-    switch (resource) {
-      case Resource.wood:
-        recordStat(StatId.woodGathered);
-      case Resource.stone:
-        recordStat(StatId.stoneMined);
-      case Resource.ore:
-        recordStat(StatId.oreMined);
-      default:
-        break;
-    }
+    if (resource != null) _recordGathered(resource);
     return true;
   }
 
@@ -1789,25 +1746,13 @@ class VoidTraderGame extends FlameGame
           'Noch nicht erforscht: „${techFor(tech).name}“ — am Forschungsterminal.';
       return false;
     }
-    if (!inventory.hasAll(definition.buildCost)) {
-      feedbackMessage.value = 'Nicht genug Rohstoffe für ${definition.name}.';
-      return false;
-    }
-
-    // Minendrohnen sind ohne abbaubares Nachbar-Tile nutzlos (Roadmap
-    // Phase 8) — lieber die Platzierung verweigern, als eine Drohne zu
-    // bauen, die von Anfang an nichts zu tun hat.
-    if (type == BuildingType.miningDrone &&
-        _findMinableNeighbor(tile) == null) {
+    // Baumaterial kommt aus dem Rucksack und aus Lagern in Reichweite der
+    // Baustelle (Feedback 28.11.2026).
+    final supply = supplyAt(tile, type);
+    if (!supply.hasAll(definition.buildCost)) {
       feedbackMessage.value =
-          'Hier ist keine abbaubare Ressource in Reichweite.';
-      return false;
-    }
-
-    // Pumpen sind ohne geflutetes Nachbar-Tile nutzlos (Roadmap MVP-
-    // Definition Punkt 5) — dieselbe Begründung wie bei der Minendrohne.
-    if (type == BuildingType.pump && _findFloodedNeighbor(tile) == null) {
-      feedbackMessage.value = 'Hier ist keine Überflutung in Reichweite.';
+          'Für ${definition.name} fehlt: ${missingText(definition.buildCost, supply)} '
+          '(Rucksack + Lager in Reichweite $storageRange).';
       return false;
     }
 
@@ -1831,17 +1776,14 @@ class VoidTraderGame extends FlameGame
       return false;
     }
 
-    inventory.removeAll(definition.buildCost);
+    supply.take(definition.buildCost);
     builtBuildingTypes.add(type);
     ownedBuildings.add((x: tile.x, y: tile.y, z: currentZLevel.value));
-    feedbackMessage.value = '${definition.name} gebaut.';
+    registerBuilding(type, tile.x, tile.y, currentZLevel.value);
+    feedbackMessage.value = type == BuildingType.droneHub
+        ? 'Drohnenhub gebaut — öffne ihn und bau die erste Drohne.'
+        : '${definition.name} gebaut.';
 
-    if (type == BuildingType.miningDrone) {
-      drones[(x: tile.x, y: tile.y, z: currentZLevel.value)] = Drone();
-    }
-    if (type == BuildingType.pump) {
-      pumps.add((x: tile.x, y: tile.y, z: currentZLevel.value));
-    }
     if (type == BuildingType.ladder) {
       _carveMountainClearingAt(tile.x, tile.y);
     }
@@ -1973,6 +1915,7 @@ class VoidTraderGame extends FlameGame
           'Nicht genug Credits für Vorräte ($totalCost benötigt).';
       return 0;
     }
+    if (!_canCarry(localBuyBundle.values.fold(0, (sum, amount) => sum + amount))) return 0;
 
     inventory.remove(Resource.credits, totalCost);
     for (final entry in localBuyBundle.entries) {
@@ -2150,18 +2093,4 @@ class VoidTraderGame extends FlameGame
     }
   }
 
-  /// Deutschsprachiges Label für den Anzeigetext im Inspector-Panel
-  /// (Roadmap Phase 8: Minendrohne).
-  static String droneStatusLabel(DroneStatus status) {
-    switch (status) {
-      case DroneStatus.working:
-        return 'Arbeitet';
-      case DroneStatus.lowEnergy:
-        return 'Energie niedrig';
-      case DroneStatus.broken:
-        return 'Defekt (Energie leer)';
-      case DroneStatus.depleted:
-        return 'Keine Ressourcen mehr in Reichweite';
-    }
-  }
 }

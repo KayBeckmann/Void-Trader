@@ -12,7 +12,8 @@ import 'void_trader_game.dart';
 /// gespeichert, sondern aus dem Seed neu erzeugt; gesichert werden nur
 /// Änderungen (Kacheltypen, eigene Gebäude) und der Spielerzustand.
 abstract final class SaveGame {
-  static const int version = 1;
+  /// 2: Lager mit Inhalt, fliegende Drohnen, Dauerbetrieb, Laborstufe.
+  static const int version = 2;
 
   static Map<String, Object?> capture(VoidTraderGame game) => {
     'version': version,
@@ -44,7 +45,15 @@ abstract final class SaveGame {
     ],
     'jobs': [
       for (final entry in game.productionJobs.entries)
-        [entry.key.x, entry.key.y, entry.value.recipe.id, entry.value.remaining],
+        [entry.key.x, entry.key.y, entry.value.recipe.id, entry.value.remaining, entry.value.awaitingPickup],
+    ],
+    'storages': [
+      for (final entry in game.storages.entries)
+        [entry.key.x, entry.key.y, entry.key.z, entry.value.central, entry.value.items.toJson()],
+    ],
+    'drones': [for (final drone in game.drones) drone.toJson()],
+    'autoProduction': [
+      for (final entry in game.autoProduction.entries) [entry.key.x, entry.key.y, entry.value],
     ],
     'explored': {
       for (final entry in game.explorationTracker.discoveredByLevel.entries)
@@ -88,8 +97,31 @@ abstract final class SaveGame {
       final x = entry[0] as int, y = entry[1] as int, z = entry[2] as int;
       if (!world.placeBuildingAt(x, y, z, type)) continue;
       game.ownedBuildings.add((x: x, y: y, z: z));
-      if (type == BuildingType.miningDrone) game.drones[(x: x, y: y, z: z)] = Drone();
-      if (type == BuildingType.pump) game.pumps.add((x: x, y: y, z: z));
+      game.registerBuilding(type, x, y, z);
+    }
+
+    for (final raw in (json['storages'] as List? ?? const [])) {
+      final entry = raw as List;
+      final storage = game.storages[(x: entry[0] as int, y: entry[1] as int, z: entry[2] as int)];
+      if (storage == null) continue;
+      storage.central = entry[3] as bool;
+      storage.items.restoreFromJson((entry[4] as Map).cast<String, dynamic>());
+    }
+
+    game.drones.clear();
+    for (final raw in (json['drones'] as List? ?? const [])) {
+      final drone = Drone.fromJson((raw as Map).cast<String, dynamic>());
+      if (world.buildingAt(drone.hub.x, drone.hub.y, drone.hub.z) != BuildingType.droneHub) continue;
+      game.drones.add(drone);
+    }
+    game.restoreDroneIds();
+
+    game.autoProduction.clear();
+    for (final raw in (json['autoProduction'] as List? ?? const [])) {
+      final entry = raw as List;
+      if (craftingRecipes.any((r) => r.id == entry[2])) {
+        game.autoProduction[(x: entry[0] as int, y: entry[1] as int)] = entry[2] as String;
+      }
     }
 
     game.crops.clear();
@@ -107,7 +139,8 @@ abstract final class SaveGame {
       final recipe = craftingRecipes.where((r) => r.id == entry[2]).firstOrNull;
       if (recipe == null) continue;
       game.productionJobs[(x: entry[0] as int, y: entry[1] as int)] = ProductionJob(recipe)
-        ..remaining = (entry[3] as num).toDouble();
+        ..remaining = (entry[3] as num).toDouble()
+        ..awaitingPickup = entry.length > 4 && entry[4] == true;
     }
 
     final explored = json['explored'] as Map? ?? const {};

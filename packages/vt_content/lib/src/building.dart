@@ -32,17 +32,16 @@ enum BuildingType {
   /// vt_world).
   ladder,
 
-  /// Erste automatische Arbeitsdrohne (Roadmap Phase 8: "Drohnenlogik und
-  /// Automatisierung"). Anders als die übrigen Gebäude hängt an einer
-  /// platzierten Minendrohne ein eigenes Innenleben (Energie,
-  /// Abbau-Fortschritt aus dem `vt_drones`-Paket) — siehe
-  /// VoidTraderGame.drones in `apps/void_trader`.
-  miningDrone,
+  /// Drohnenhub (2×2, Tech „Automatisierung“): Heimat, Ladestation und
+  /// Werkstatt für Arbeitsdrohnen. Die Drohnen fliegen im Umkreis
+  /// ([droneHubRange]) zu ihren Aufträgen und bringen den Ertrag ins Lager
+  /// (Feedback 28.11.2026: „Die Drohnen sollen sich bewegen und die
+  /// Rohstoffe ins Lager bringen“). Braucht Strom.
+  droneHub,
 
-  /// Pumpt automatisch Wasser aus einem angrenzenden gefluteten Tile ab
-  /// (Roadmap MVP-Definition Punkt 5: "Spieler kann mit Graben/Pumpe/
-  /// Abdichten reagieren"). Anders als die Minendrohne ohne eigenes
-  /// Innenleben — nur eine Weltposition, siehe VoidTraderGame.pumps in
+  /// Pumpt automatisch Wasser im Umkreis ([pumpRange]) ab (Roadmap
+  /// MVP-Definition Punkt 5: "Spieler kann mit Graben/Pumpe/Abdichten
+  /// reagieren") — nur eine Weltposition, siehe VoidTraderGame.pumps in
   /// `apps/void_trader`.
   pump,
 
@@ -145,10 +144,10 @@ const Map<BuildingType, BuildingDefinition> buildingDefinitions = {
     name: 'Lager',
     buildCost: {Resource.stone: 4},
   ),
-  BuildingType.miningDrone: BuildingDefinition(
-    type: BuildingType.miningDrone,
-    name: 'Minendrohne',
-    buildCost: {Resource.stone: 4, Resource.ore: 2, Resource.component: 3},
+  BuildingType.droneHub: BuildingDefinition(
+    type: BuildingType.droneHub,
+    name: 'Drohnenhub',
+    buildCost: {Resource.stone: 6, Resource.ingot: 3, Resource.component: 2, Resource.circuit: 1},
   ),
   BuildingType.pump: BuildingDefinition(
     type: BuildingType.pump,
@@ -199,23 +198,47 @@ const Map<BuildingType, BuildingDefinition> buildingDefinitions = {
   BuildingType.generator: BuildingDefinition(
     type: BuildingType.generator,
     name: 'Generator',
-    buildCost: {Resource.stone: 4, Resource.ingot: 4, Resource.component: 2},
+    buildCost: {Resource.stone: 4, Resource.ingot: 3, Resource.component: 2},
   ),
   BuildingType.refinery: BuildingDefinition(
     type: BuildingType.refinery,
     name: 'Bio-Raffinerie',
-    buildCost: {Resource.stone: 6, Resource.ingot: 4, Resource.component: 3},
+    buildCost: {Resource.stone: 6, Resource.ingot: 3, Resource.component: 2},
   ),
   BuildingType.shipyard: BuildingDefinition(
     type: BuildingType.shipyard,
     name: 'Werft',
     buildCost: {
-      Resource.stone: 20,
-      Resource.ingot: 10,
-      Resource.component: 8,
-      Resource.circuit: 4,
+      Resource.stone: 12,
+      Resource.ingot: 5,
+      Resource.component: 4,
+      Resource.circuit: 2,
     },
   ),
+};
+
+/// Wie viele Einheiten (ohne Credits) ein Lager fasst.
+const int storageCapacity = 150;
+
+/// Wie viele Einheiten (ohne Credits) der Spieler im Rucksack tragen kann.
+const int backpackCapacity = 40;
+
+/// Reichweiten in Kacheln, gemessen von der Grundfläche des Gebäudes
+/// (Feedback 28.11.2026: „Pumpen und Generator haben Reichweite in einem
+/// Umkreis“). Stationen und Baustellen nehmen Material aus Lagern in
+/// [storageRange]; ein Generator versorgt alles in [generatorRange].
+const int storageRange = 12;
+const int generatorRange = 10;
+const int pumpRange = 4;
+const int droneHubRange = 12;
+
+/// Reichweite eines Gebäudes, falls es eine hat (für die Anzeige).
+int? rangeOf(BuildingType type) => switch (type) {
+  BuildingType.storage => storageRange,
+  BuildingType.generator => generatorRange,
+  BuildingType.pump => pumpRange,
+  BuildingType.droneHub => droneHubRange,
+  _ => null,
 };
 
 /// Alle Gebäude, die der Spieler grundsätzlich bauen kann (ob schon
@@ -243,13 +266,13 @@ extension BuildingFootprint on BuildingType {
       case BuildingType.smelter:
       case BuildingType.generator:
       case BuildingType.refinery:
+      case BuildingType.droneHub:
         return (width: 2, height: 2);
       case BuildingType.wall:
       case BuildingType.workbench:
       case BuildingType.storage:
       case BuildingType.fence:
       case BuildingType.ladder:
-      case BuildingType.miningDrone:
       case BuildingType.pump:
       case BuildingType.well:
       case BuildingType.noticeBoard:

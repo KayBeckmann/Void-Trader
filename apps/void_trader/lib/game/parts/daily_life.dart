@@ -81,9 +81,8 @@ extension VoidTraderDailyLife on VoidTraderGame {
     if (day == _lastDayNumber) return;
     final days = day - _lastDayNumber;
     _lastDayNumber = day;
-    final stages = research.hasEffect(TechEffect.fastCrops) ? 2 : 1;
     for (final crop in crops.values) {
-      crop.growOvernight(stages * days);
+      crop.growOvernight(days);
     }
     recordStat(StatId.daysPassed, days);
   }
@@ -98,6 +97,9 @@ extension VoidTraderDailyLife on VoidTraderGame {
     feedbackMessage.value =
         'Du bist vor Erschöpfung zusammengebrochen. Tag $currentDay — schlaf nächstes Mal in deiner Hütte.';
   }
+
+  /// Nahrung je Ernte; Agrartechnik verdoppelt sie.
+  int get harvestYield => research.hasEffect(TechEffect.doubleHarvest) ? 2 : 1;
 
   /// Pflanzt, erntet oder legt einen Acker an (Taste N), je nach Tile:
   ///
@@ -134,7 +136,7 @@ extension VoidTraderDailyLife on VoidTraderGame {
     if (crop == null) {
       if (!spendStamina(plantCost, 'Pflanzen')) return 0;
       crops[key] = Crop();
-      feedbackMessage.value = 'Angepflanzt — reif in ${Crop.defaultNightsToRipen} Nächten.';
+      feedbackMessage.value = 'Angepflanzt — morgen früh reif.';
       return 0;
     }
     if (!crop.isReady) {
@@ -143,13 +145,15 @@ extension VoidTraderDailyLife on VoidTraderGame {
       return 0;
     }
 
+    final amount = harvestYield;
+    if (!_canCarry(amount)) return 0;
     if (!spendStamina(harvestCost, 'Ernten')) return 0;
     crops.remove(key);
-    inventory.add(Resource.food, 1);
+    inventory.add(Resource.food, amount);
     foodEverHarvested = true;
     final sample = _rollSample(0.2);
-    feedbackMessage.value = sample ? '1 Nahrung geerntet · +1 Probe' : '1 Nahrung geerntet.';
-    recordStat(StatId.foodHarvested);
-    return 1;
+    feedbackMessage.value = '$amount Nahrung geerntet${sample ? ' · +1 Probe' : '.'}';
+    recordStat(StatId.foodHarvested, amount);
+    return amount;
   }
 }

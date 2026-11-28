@@ -443,6 +443,20 @@
       ],
       "source": "eigen"
     },
+    "buildings/terminal_2.png": {
+      "size": [
+        32,
+        32
+      ],
+      "source": "eigen"
+    },
+    "buildings/terminal_3.png": {
+      "size": [
+        32,
+        32
+      ],
+      "source": "eigen"
+    },
     "buildings/smelter.png": {
       "size": [
         32,
@@ -471,10 +485,17 @@
       ],
       "source": "eigen"
     },
-    "buildings/mining_drone.png": {
+    "buildings/drone.png": {
       "size": [
         16,
         16
+      ],
+      "source": "eigen"
+    },
+    "buildings/drone_hub.png": {
+      "size": [
+        32,
+        32
       ],
       "source": "eigen"
     },
