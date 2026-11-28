@@ -25,11 +25,13 @@ import 'npc_component.dart';
 import 'player_component.dart';
 import 'tile_highlight_component.dart';
 import 'tile_sprite_map_component.dart';
+import 'tutorial_marker_component.dart';
 
 part 'parts/daily_life.dart';
 part 'parts/interaction.dart';
 part 'parts/production.dart';
 part 'parts/progression.dart';
+part 'parts/tutorial.dart';
 
 /// Welcher [NpcType] (Bedürfnis-Simulation aus vt_npc) zu einem
 /// Dorfbewohner passt.
@@ -164,6 +166,12 @@ class VoidTraderGame extends FlameGame
 
   /// Was ein Bewohner gerade sagt (Dialogfeld), sonst `null`.
   final ValueNotifier<DialogLine?> dialog = ValueNotifier(null);
+
+  /// Einführungs-Tutorial (siehe [VoidTraderTutorial]).
+  final TutorialState tutorial = TutorialState();
+
+  /// Erhöht sich, sobald das Tutorial einen Schritt weiter ist — fürs HUD.
+  final ValueNotifier<int> tutorialRevision = ValueNotifier(0);
   double _dialogRemaining = 0;
 
   /// Zuletzt verarbeiteter Tag (für Wachstum über Nacht, siehe
@@ -412,6 +420,10 @@ class VoidTraderGame extends FlameGame
       hoverHighlight,
       tileHighlight,
       dayNightTint,
+      TutorialMarkerComponent(
+        targetProvider: () => tutorialTargetPosition,
+        visibleRectProvider: () => camera.visibleWorldRect,
+      ),
     ]);
 
     _updateCamera();
@@ -434,6 +446,7 @@ class VoidTraderGame extends FlameGame
     _tickVillagers(dt);
     _tickProduction(dt);
     _tickDialog(dt);
+    _tickTutorial();
     _closeDistantPanels();
     _updateCamera();
 
@@ -1396,6 +1409,8 @@ class VoidTraderGame extends FlameGame
       eat();
     } else if (key == LogicalKeyboardKey.keyK) {
       toggleTechTree();
+    } else if (key == LogicalKeyboardKey.keyH) {
+      toggleTutorial();
     } else if (key == LogicalKeyboardKey.keyZ) {
       sleep();
     } else if (key == LogicalKeyboardKey.escape) {

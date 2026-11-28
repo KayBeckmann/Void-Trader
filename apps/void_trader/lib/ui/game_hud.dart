@@ -15,6 +15,7 @@ import 'widgets/objective_panel.dart';
 import 'widgets/resource_bar.dart';
 import 'widgets/system_map_panel.dart';
 import 'widgets/tech_tree_panel.dart';
+import 'widgets/tutorial_panel.dart';
 import 'widgets/toolbelt_panel.dart';
 import 'widgets/top_status_bar.dart';
 
@@ -49,6 +50,7 @@ class GameHud extends StatelessWidget {
         game.showTechTree,
         game.openBuilding,
         game.dialog,
+        game.tutorialRevision,
       ]),
       builder: (context, _) {
         final state = GameUiState.from(game);
@@ -132,6 +134,19 @@ class GameHud extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 6),
+                if (state.tutorialStep != null)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TutorialPanel(
+                      step: state.tutorialStep!,
+                      index: state.tutorialIndex,
+                      total: tutorialSteps.length,
+                      onNext: game.confirmTutorialStep,
+                      onSkip: game.skipTutorial,
+                      onHide: game.toggleTutorial,
+                    ),
+                  ),
+                if (state.tutorialStep != null && state.buildingPanel != null) const SizedBox(height: 6),
                 if (state.buildingPanel != null)
                   Align(
                     alignment: Alignment.centerLeft,
@@ -195,7 +210,7 @@ class _ControlsLegend extends StatelessWidget {
       bordered: false,
       child: Text(
         'WASD Laufen · E/Klick Benutzen & Reden · Leertaste Abbauen · '
-        'N Acker · Q Essen · Z Schlafen (Hütte) · K Tech-Tree · Esc Schließen',
+        'N Acker · Q Essen · Z Schlafen (Hütte) · K Tech-Tree · H Tutorial · Esc Schließen',
         style: TextStyle(color: VtColors.textSecondary, fontSize: 11),
         textAlign: TextAlign.center,
       ),

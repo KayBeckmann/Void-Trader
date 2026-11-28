@@ -54,6 +54,11 @@ class GameUiState {
   final BuildingPanelState? buildingPanel;
   final DialogLine? dialog;
 
+  /// Aktueller Tutorial-Schritt (`null`, wenn beendet oder ausgeblendet)
+  /// und seine Position in der Kette.
+  final TutorialStep? tutorialStep;
+  final int tutorialIndex;
+
   /// Aktuelle z-Ebene des Spielers (Roadmap MOV-03) — deutsches Label fürs
   /// HUD, siehe [VoidTraderGame.zLevelLabel].
   final String zLevelLabel;
@@ -121,6 +126,8 @@ class GameUiState {
     this.nearTerminal = false,
     this.buildingPanel,
     this.dialog,
+    this.tutorialStep,
+    this.tutorialIndex = 0,
     required this.zLevelLabel,
     required this.credits,
     required this.shipCargoCount,
@@ -171,6 +178,8 @@ class GameUiState {
       nearTerminal: game.isNearTerminal,
       buildingPanel: game.buildingPanel(),
       dialog: game.dialog.value,
+      tutorialStep: game.tutorial.hidden ? null : game.tutorial.currentStep,
+      tutorialIndex: game.tutorial.stepIndex,
       zLevelLabel: VoidTraderGame.zLevelLabel(game.currentZLevel.value),
       credits: game.inventory.count(Resource.credits),
       shipCargoCount: game.ship.cargoUsed,
