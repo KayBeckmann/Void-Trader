@@ -57,4 +57,40 @@ void main() {
     await tester.tap(find.text(buildingDefinitionFor(BuildingType.workbench).name));
     expect(selected, BuildingType.workbench);
   });
+
+  testWidgets('Schließen-Knopf ruft onClose, gesperrte Gebäude nennen die Tech', (tester) async {
+    var closed = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BuildMenu(
+            selected: null,
+            inventory: const {},
+            lockedReasons: const {BuildingType.hut: 'Erforschen: Zimmerei'},
+            onSelect: (_) {},
+            onClose: () => closed = true,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Erforschen: Zimmerei'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('build-menu-close')));
+    expect(closed, isTrue);
+  });
+
+  testWidgets('bei wenig Höhe scrollt die Liste statt überzulaufen', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.bottomLeft,
+            child: BuildMenu(selected: null, inventory: const {}, maxHeight: 200, onSelect: (_) {}),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.byType(BuildMenu)).height, lessThanOrEqualTo(200));
+  });
 }

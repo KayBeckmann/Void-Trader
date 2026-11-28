@@ -86,9 +86,13 @@ class TutorialPanel extends StatelessWidget {
                     child: Text(last ? 'Tutorial beenden' : 'Weiter'),
                   )
                 else
-                  const Text('Erledige die Aufgabe, dann geht es weiter.',
-                      style: TextStyle(color: VtColors.textMuted, fontSize: 11)),
-                const Spacer(),
+                  const Expanded(
+                    child: Text(
+                      'Erledige die Aufgabe, dann geht es weiter.',
+                      style: TextStyle(color: VtColors.textMuted, fontSize: 11),
+                    ),
+                  ),
+                if (step.needsConfirmation) const Spacer(),
                 if (!last)
                   TextButton(onPressed: onSkip, child: const Text('Überspringen')),
               ],

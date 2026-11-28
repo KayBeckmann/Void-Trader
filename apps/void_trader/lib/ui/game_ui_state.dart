@@ -59,6 +59,9 @@ class GameUiState {
   final TutorialStep? tutorialStep;
   final int tutorialIndex;
 
+  /// Noch nicht erforschte Gebäude mit Grund, fürs Baumenü.
+  final Map<BuildingType, String> lockedBuildings;
+
   /// Aktuelle z-Ebene des Spielers (Roadmap MOV-03) — deutsches Label fürs
   /// HUD, siehe [VoidTraderGame.zLevelLabel].
   final String zLevelLabel;
@@ -128,6 +131,7 @@ class GameUiState {
     this.dialog,
     this.tutorialStep,
     this.tutorialIndex = 0,
+    this.lockedBuildings = const {},
     required this.zLevelLabel,
     required this.credits,
     required this.shipCargoCount,
@@ -180,6 +184,11 @@ class GameUiState {
       dialog: game.dialog.value,
       tutorialStep: game.tutorial.hidden ? null : game.tutorial.currentStep,
       tutorialIndex: game.tutorial.stepIndex,
+      lockedBuildings: {
+        for (final type in playerBuildableTypes)
+          if (!game.research.isBuildingUnlocked(type))
+            type: 'Erforschen: ${techFor(techUnlockingBuilding(type)!).name}',
+      },
       zLevelLabel: VoidTraderGame.zLevelLabel(game.currentZLevel.value),
       credits: game.inventory.count(Resource.credits),
       shipCargoCount: game.ship.cargoUsed,

@@ -19,32 +19,77 @@ class BuildMenu extends StatelessWidget {
   final Map<Resource, int> inventory;
   final ValueChanged<BuildingType> onSelect;
 
+  /// Noch nicht erforschte Gebäude mit dem Grund („Erforschen: Zimmerei“).
+  final Map<BuildingType, String> lockedReasons;
+
+  /// Schließt das Menü (zurück zur Hand) — Kays Feedback 28.11.2026: „ich
+  /// weiß nicht, wie ich das Baumenü wieder schließe“.
+  final VoidCallback? onClose;
+
+  /// Höchste Höhe; darüber scrollt die Liste, statt andere Anzeigen zu
+  /// verschieben.
+  final double maxHeight;
+
   const BuildMenu({
     super.key,
     required this.selected,
     required this.inventory,
     required this.onSelect,
+    this.lockedReasons = const {},
+    this.onClose,
+    this.maxHeight = double.infinity,
   });
 
   @override
   Widget build(BuildContext context) {
-    return HudPanel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Text(
-            'Baumenü',
-            style: TextStyle(color: VtColors.textPrimary, fontSize: 13, fontWeight: FontWeight.bold),
-          ),
-          for (final type in playerBuildableTypes)
-            _BuildMenuEntry(
-              type: type,
-              active: type == selected,
-              affordable: _canAfford(inventory, buildingDefinitionFor(type).buildCost),
-              onTap: () => onSelect(type),
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: 360, maxHeight: maxHeight),
+      child: HudPanel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Baumenü',
+                    style: TextStyle(color: VtColors.textPrimary, fontSize: 13, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                if (onClose != null)
+                  IconButton(
+                    key: const Key('build-menu-close'),
+                    tooltip: 'Schließen (Esc)',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: onClose,
+                    icon: const Icon(Icons.close, color: VtColors.textSecondary, size: 18),
+                  ),
+              ],
             ),
-        ],
+            const Text(
+              'Gebäude wählen, dann auf die Karte klicken.',
+              style: TextStyle(color: VtColors.textMuted, fontSize: 11),
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final type in playerBuildableTypes)
+                      _BuildMenuEntry(
+                        type: type,
+                        active: type == selected,
+                        affordable: _canAfford(inventory, buildingDefinitionFor(type).buildCost),
+                        lockedReason: lockedReasons[type],
+                        onTap: () => onSelect(type),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -61,6 +106,7 @@ class _BuildMenuEntry extends StatelessWidget {
   final BuildingType type;
   final bool active;
   final bool affordable;
+  final String? lockedReason;
   final VoidCallback onTap;
 
   const _BuildMenuEntry({
@@ -68,14 +114,18 @@ class _BuildMenuEntry extends StatelessWidget {
     required this.active,
     required this.affordable,
     required this.onTap,
+    this.lockedReason,
   });
 
   @override
   Widget build(BuildContext context) {
     final definition = buildingDefinitionFor(type);
-    final costText = definition.buildCost.entries
-        .map((e) => '${VoidTraderGame.resourceLabel(e.key)} ${e.value}')
-        .join(', ');
+    final locked = lockedReason != null;
+    final costText = locked
+        ? lockedReason!
+        : definition.buildCost.entries
+            .map((e) => '${VoidTraderGame.resourceLabel(e.key)} ${e.value}')
+            .join(', ');
 
     return InkWell(
       onTap: onTap,
@@ -93,8 +143,8 @@ class _BuildMenuEntry extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              affordable ? Icons.check_circle_outline : Icons.block,
-              color: affordable ? VtColors.accentGreen : VtColors.accentRed,
+              locked ? Icons.lock_outline : (affordable ? Icons.check_circle_outline : Icons.block),
+              color: locked ? VtColors.textMuted : (affordable ? VtColors.accentGreen : VtColors.accentRed),
               size: 13,
             ),
             const SizedBox(width: VtSpacing.sm),
@@ -107,11 +157,13 @@ class _BuildMenuEntry extends StatelessWidget {
               ),
             ),
             const SizedBox(width: VtSpacing.sm),
-            Text(
-              costText,
-              style: TextStyle(
-                color: active ? Colors.black87 : VtColors.textSecondary,
-                fontSize: 11,
+            Flexible(
+              child: Text(
+                costText,
+                style: TextStyle(
+                  color: active ? Colors.black87 : (locked ? VtColors.textMuted : VtColors.textSecondary),
+                  fontSize: 11,
+                ),
               ),
             ),
           ],

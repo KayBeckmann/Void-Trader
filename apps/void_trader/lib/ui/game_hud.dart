@@ -80,118 +80,152 @@ class GameHud extends StatelessWidget {
             onClose: () => game.showTechTree.value = false,
           );
         }
+        // Feste Ankerpunkte statt einer Spalte (Kays Feedback 28.11.2026:
+        // „Die Menüs springen … Die Anzeigen sollten statisch bleiben“):
+        // Jede Anzeige hat ihren eigenen Platz und verschiebt keine andere,
+        // wenn sie erscheint oder wächst.
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Vollbreite Topbar (Roadmap HUD-11) — bewusst NICHT in der
-                // folgenden Row, damit sie über die volle Breite gestreckt
-                // wird (CrossAxisAlignment.stretch der äußeren Column)
-                // statt nur so breit wie ihr Inhalt zu sein.
-                IgnorePointer(
-                  child: TopStatusBar(
-                    isDay: state.isDay,
-                    timeLabel: state.timeLabel,
-                    weather: state.weather,
-                    zLevelLabel: state.zLevelLabel,
-                    credits: state.credits,
-                    shipCargoCount: state.shipCargoCount,
-                    shipCargoCapacity: state.shipCargoCapacity,
-                    day: state.day,
-                    stamina: state.stamina,
-                    researchPoints: state.researchPoints,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                IgnorePointer(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      ResourceBar(inventory: state.inventory),
-                      // Minimap "rechts oben unter/innerhalb der Topbar"
-                      // (Roadmap HUD-13), Zielkette direkt darunter im
-                      // selben rechten Streifen.
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          MinimapPanel(
-                            grid: state.minimapGrid,
-                            facingX: state.facingX,
-                            facingY: state.facingY,
-                          ),
-                          const SizedBox(height: 6),
-                          ObjectivePanel(
-                            objectives: state.objectives,
-                            title: state.objectivesTitle,
-                          ),
-                        ],
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final panelMaxHeight = constraints.maxHeight * 0.5;
+                return Stack(
+                  children: [
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: IgnorePointer(
+                        child: TopStatusBar(
+                          isDay: state.isDay,
+                          timeLabel: state.timeLabel,
+                          weather: state.weather,
+                          zLevelLabel: state.zLevelLabel,
+                          credits: state.credits,
+                          shipCargoCount: state.shipCargoCount,
+                          shipCargoCapacity: state.shipCargoCapacity,
+                          day: state.day,
+                          stamina: state.stamina,
+                          researchPoints: state.researchPoints,
+                        ),
                       ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 6),
-                if (state.tutorialStep != null)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TutorialPanel(
-                      step: state.tutorialStep!,
-                      index: state.tutorialIndex,
-                      total: tutorialSteps.length,
-                      onNext: game.confirmTutorialStep,
-                      onSkip: game.skipTutorial,
-                      onHide: game.toggleTutorial,
                     ),
-                  ),
-                if (state.tutorialStep != null && state.buildingPanel != null) const SizedBox(height: 6),
-                if (state.buildingPanel != null)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: BuildingPanelView(
-                      panel: state.buildingPanel!,
-                      onClose: () => game.openBuilding.value = null,
+                    Positioned(
+                      top: HudLayout.belowStatusBar,
+                      left: 0,
+                      child: IgnorePointer(child: ResourceBar(inventory: state.inventory)),
                     ),
-                  ),
-                const Spacer(),
-                IgnorePointer(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (state.dialog != null) ...[
-                        DialogPanel(line: state.dialog!),
-                        const SizedBox(height: 6),
-                      ],
-                      InspectorPanel(info: state.inspector),
-                      const SizedBox(height: 6),
-                      FeedbackToast(message: state.feedbackMessage),
-                      const SizedBox(height: 6),
-                      const _ControlsLegend(),
-                    ],
-                  ),
-                ),
-                if (state.activeTool == ToolMode.build) ...[
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: BuildMenu(
-                      selected: state.selectedBuildingType,
-                      inventory: state.inventory,
-                      onSelect: (type) =>
-                          game.selectedBuildingType.value = type,
+                    Positioned(
+                      top: HudLayout.belowStatusBar,
+                      right: 0,
+                      child: IgnorePointer(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            MinimapPanel(
+                              grid: state.minimapGrid,
+                              facingX: state.facingX,
+                              facingY: state.facingY,
+                            ),
+                            const SizedBox(height: 6),
+                            ObjectivePanel(
+                              objectives: state.objectives,
+                              title: state.objectivesTitle,
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                ],
-                Align(
-                  child: ToolbeltPanel(
-                    activeTool: state.activeTool,
-                    modes: primaryToolModes,
-                    onSelect: (mode) => game.activeTool.value = mode,
-                  ),
-                ),
-              ],
+                    if (state.tutorialStep != null)
+                      Positioned(
+                        top: HudLayout.leftColumnTop,
+                        left: 0,
+                        child: TutorialPanel(
+                          step: state.tutorialStep!,
+                          index: state.tutorialIndex,
+                          total: tutorialSteps.length,
+                          onNext: game.confirmTutorialStep,
+                          onSkip: game.skipTutorial,
+                          onHide: game.toggleTutorial,
+                        ),
+                      ),
+                    // Unten links: entweder das Baumenü oder ein Gebäudemenü,
+                    // nach oben wachsend und bei Bedarf scrollbar.
+                    if (state.activeTool == ToolMode.build)
+                      Positioned(
+                        left: 0,
+                        bottom: 0,
+                        child: BuildMenu(
+                          selected: state.selectedBuildingType,
+                          inventory: state.inventory,
+                          lockedReasons: state.lockedBuildings,
+                          maxHeight: panelMaxHeight,
+                          onSelect: (type) => game.selectedBuildingType.value = type,
+                          onClose: game.closeBuildMenu,
+                        ),
+                      )
+                    else if (state.buildingPanel != null)
+                      Positioned(
+                        left: 0,
+                        bottom: 0,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(maxHeight: panelMaxHeight),
+                          child: SingleChildScrollView(
+                            child: BuildingPanelView(
+                              panel: state.buildingPanel!,
+                              onClose: () => game.openBuilding.value = null,
+                            ),
+                          ),
+                        ),
+                      ),
+                    Positioned(
+                      right: 0,
+                      bottom: 0,
+                      child: IgnorePointer(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 300),
+                          child: InspectorPanel(info: state.inspector),
+                        ),
+                      ),
+                    ),
+                    if (state.dialog != null)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: HudLayout.dialogBottom,
+                        child: IgnorePointer(child: Center(child: DialogPanel(line: state.dialog!))),
+                      ),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: HudLayout.toastBottom,
+                      child: IgnorePointer(
+                        child: Center(child: FeedbackToast(message: state.feedbackMessage)),
+                      ),
+                    ),
+                    const Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: HudLayout.legendBottom,
+                      child: IgnorePointer(child: Center(child: _ControlsLegend())),
+                    ),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: Center(
+                        child: ToolbeltPanel(
+                          activeTool: state.activeTool,
+                          modes: primaryToolModes,
+                          onSelect: (mode) => game.activeTool.value = mode,
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         );
@@ -200,20 +234,44 @@ class GameHud extends StatelessWidget {
   }
 }
 
+/// Feste Abstände der HUD-Anker (in logischen Pixeln innerhalb des
+/// Randabstands).
+abstract final class HudLayout {
+  /// Unterkante der Statusleiste.
+  static const double belowStatusBar = 52;
+
+  /// Platz für bis zu zwei Zeilen Ressourcen-Chips.
+  static const double leftColumnTop = 128;
+
+  /// Über der Werkzeugleiste: Tastenleiste, Meldung, Dialog.
+  static const double legendBottom = 80;
+  static const double toastBottom = 132;
+  static const double dialogBottom = 176;
+
+  /// Die Tastenleiste bricht höchstens in zwei Zeilen um, damit sie dem
+  /// Infokasten rechts unten nicht in die Quere kommt.
+  static const double legendMaxWidth = 520;
+}
+
 class _ControlsLegend extends StatelessWidget {
   const _ControlsLegend();
 
   @override
   Widget build(BuildContext context) {
-    return const HudPanel(
-      color: VtColors.panelBackgroundSubtle,
-      bordered: false,
-      child: Text(
-        'WASD Laufen · E/Klick Benutzen & Reden · Leertaste Abbauen · '
-        'N Acker · Q Essen · Z Schlafen (Hütte) · K Tech-Tree · H Tutorial · Esc Schließen',
-        style: TextStyle(color: VtColors.textSecondary, fontSize: 11),
-        textAlign: TextAlign.center,
-      ),
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: HudLayout.legendMaxWidth),
+      child: _legendPanel,
     );
   }
+
+  static const _legendPanel = HudPanel(
+    color: VtColors.panelBackgroundSubtle,
+    bordered: false,
+    child: Text(
+      'WASD Laufen · E/Klick Benutzen & Reden · Leertaste Abbauen · '
+      'N Acker · Q Essen · Z Schlafen (Hütte) · K Tech-Tree · H Tutorial · Esc Schließen',
+      style: TextStyle(color: VtColors.textSecondary, fontSize: 11),
+      textAlign: TextAlign.center,
+    ),
+  );
 }
