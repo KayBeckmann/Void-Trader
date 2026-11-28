@@ -40,11 +40,15 @@ class TileSpriteMapComponent extends PositionComponent {
   /// Wachstumsstufe (0–3) einer Pflanze auf der Kachel oder `null`.
   final int? Function(int x, int y, int z)? cropStageProvider;
 
+  /// Anker des eigenen Landepads, auf dem das fertige Schiff steht.
+  final ({int x, int y})? Function()? shipAnchorProvider;
+
   TileSpriteMapComponent({
     required this.gameWorld,
     required this.visibleTilesProvider,
     required this.zProvider,
     this.cropStageProvider,
+    this.shipAnchorProvider,
     this.tileSize = 32,
   });
 
@@ -122,6 +126,7 @@ class TileSpriteMapComponent extends PositionComponent {
     'buildings/landing_pad.png',
     'buildings/shipyard.png',
     'buildings/wreck.png',
+    'buildings/ship.png',
   ];
 
   /// Untergrund je Tile-Typ und Ebene. Unter Tage (z < 0) sind begehbare
@@ -358,6 +363,11 @@ class TileSpriteMapComponent extends PositionComponent {
         w: footprint.width.toDouble(),
         h: footprint.height.toDouble(),
       );
+    }
+
+    final ship = shipAnchorProvider?.call();
+    if (ship != null) {
+      _draw(canvas, 'buildings/ship.png', ship.x * tileSize, ship.y * tileSize, w: 3, h: 3);
     }
   }
 

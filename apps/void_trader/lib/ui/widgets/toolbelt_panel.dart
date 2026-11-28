@@ -17,7 +17,17 @@ class ToolbeltPanel extends StatelessWidget {
   final ToolMode activeTool;
   final ValueChanged<ToolMode> onSelect;
 
-  const ToolbeltPanel({super.key, required this.activeTool, required this.onSelect});
+  /// Angezeigte Werkzeuge. Seit dem Konzept-Neustart (28.11.2026) laufen
+  /// Gebäudeaktionen über das Gebäudemenü (Hand/E), deshalb zeigt das Spiel
+  /// nur noch [primaryToolModes]; Tastenkürzel gelten weiter für alle.
+  final List<ToolMode> modes;
+
+  const ToolbeltPanel({
+    super.key,
+    required this.activeTool,
+    required this.onSelect,
+    this.modes = ToolMode.values,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +40,7 @@ class ToolbeltPanel extends StatelessWidget {
         runSpacing: VtSpacing.sm,
         alignment: WrapAlignment.center,
         children: [
-          for (final mode in ToolMode.values)
+          for (final mode in modes)
             _ToolButton(mode: mode, active: mode == activeTool, onTap: () => onSelect(mode)),
         ],
       ),

@@ -14,22 +14,41 @@ class ResourceBar extends StatelessWidget {
 
   const ResourceBar({super.key, required this.inventory});
 
-  static const _displayedResources = [
+  /// Immer sichtbar, auch bei 0.
+  static const _baseResources = [
     Resource.stone,
     Resource.ore,
     Resource.wood,
     Resource.component,
   ];
 
+  /// Nur sichtbar, sobald man welche hat (Konzept-Neustart 28.11.2026).
+  static const _optionalResources = [
+    Resource.food,
+    Resource.sample,
+    Resource.ingot,
+    Resource.circuit,
+    Resource.fuel,
+    Resource.hullPlate,
+    Resource.thruster,
+    Resource.navCore,
+  ];
+
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: VtSpacing.sm,
-      runSpacing: VtSpacing.sm,
-      children: [
-        for (final resource in _displayedResources)
-          _ResourceChip(resource: resource, amount: inventory[resource] ?? 0),
-      ],
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 520),
+      child: Wrap(
+        spacing: VtSpacing.sm,
+        runSpacing: VtSpacing.sm,
+        children: [
+          for (final resource in _baseResources)
+            _ResourceChip(resource: resource, amount: inventory[resource] ?? 0),
+          for (final resource in _optionalResources)
+            if ((inventory[resource] ?? 0) > 0)
+              _ResourceChip(resource: resource, amount: inventory[resource]!),
+        ],
+      ),
     );
   }
 }

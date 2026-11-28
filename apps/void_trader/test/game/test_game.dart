@@ -10,6 +10,9 @@ Future<VoidTraderGame> loadedGameAtOrigin({int seed = 1}) async {
   await game.onLoad();
   clearVillage(game);
   game.player.position = Vector2.all(VoidTraderGame.tileSize / 2);
+  // Mechanik-Tests prüfen Bauen/Herstellen, nicht den Tech-Tree; der hat
+  // eigene Tests.
+  game.research.unlockAll();
   return game;
 }
 

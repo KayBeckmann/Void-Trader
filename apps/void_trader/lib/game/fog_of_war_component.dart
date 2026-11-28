@@ -31,7 +31,7 @@ class FogOfWarComponent extends PositionComponent {
   });
 
   static const Color unseenColor = Color(0xF20E1320);
-  static const Color rememberedSurfaceColor = Color(0x400E1320);
+  static const Color rememberedSurfaceColor = Color(0x2E0E1320);
   static const Color rememberedUndergroundColor = Color(0xA00E1320);
 
   final Paint _unseenPaint = Paint()..color = unseenColor;

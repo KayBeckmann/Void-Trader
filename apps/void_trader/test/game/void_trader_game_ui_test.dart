@@ -104,9 +104,10 @@ void main() {
       final info = game.inspectTile(tile.x, tile.y);
 
       expect(info.title, 'Werkbank');
-      expect(info.actions, hasLength(1));
-      expect(info.actions.first.available, isFalse);
-      expect(info.actions.first.blockedReason, contains('Rohstoffe'));
+      final craft = info.actions.firstWhere((a) => a.label.startsWith('Craften'));
+      expect(craft.available, isFalse);
+      expect(craft.blockedReason, contains('Rohstoffe'));
+      expect(info.actions.any((a) => a.label == 'Benutzen'), isTrue);
     });
 
     test('zeigt Bauvorschau im build-Modus mit gewähltem Gebäude', () async {

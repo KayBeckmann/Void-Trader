@@ -26,6 +26,11 @@ import 'player_component.dart';
 import 'tile_highlight_component.dart';
 import 'tile_sprite_map_component.dart';
 
+part 'parts/daily_life.dart';
+part 'parts/interaction.dart';
+part 'parts/production.dart';
+part 'parts/progression.dart';
+
 /// Welcher [NpcType] (Bedürfnis-Simulation aus vt_npc) zu einem
 /// Dorfbewohner passt.
 NpcType _npcTypeFor(vt_world.Villager villager) {
@@ -69,7 +74,8 @@ class VoidTraderGame extends FlameGame
     with HasKeyboardHandlerComponents, TapCallbacks, PointerMoveCallbacks {
   VoidTraderGame({int seed = 1})
     : simulationWorld = vt_world.World(seed),
-      weather = WeatherSystem(seed: seed) {
+      weather = WeatherSystem(seed: seed),
+      _random = math.Random(seed) {
     // In der Initializer-Liste kann fluidBridge noch nicht auf
     // simulationWorld verweisen (Felder dürfen sich dort nicht gegenseitig
     // referenzieren) — daher hier im Konstruktor-Body zugewiesen, wo
@@ -108,7 +114,50 @@ class VoidTraderGame extends FlameGame
   final vt_world.World simulationWorld;
   final Inventory inventory = Inventory();
   final Ship ship = Ship();
-  final DayNightCycle dayNightCycle = DayNightCycle();
+  /// 24 Spielstunden dauern 15 Minuten; wach ist man von 6 bis 2 Uhr,
+  /// also gut 12 Minuten pro Tag (Konzept-Neustart 28.11.2026).
+  final DayNightCycle dayNightCycle = DayNightCycle(dayLengthSeconds: 900);
+
+  /// Forschungsstand: Punkte, Meilensteine, erforschte Techs.
+  ResearchState research = ResearchState();
+
+  /// Aufträge der Dorfbewohner.
+  final QuestLog quests = QuestLog();
+
+  /// Ausdauer des Spielers (Harvest-Moon-Tage).
+  final Stamina stamina = Stamina();
+
+  /// Zufall für Probenfunde — mit dem Welt-Seed, damit Läufe
+  /// reproduzierbar bleiben.
+  final math.Random _random;
+
+  /// Laufende Produktionsaufträge (Schmelzofen, Raffinerie) je
+  /// Gebäude-Anker.
+  final Map<({int x, int y}), ProductionJob> productionJobs = {};
+
+  /// Anker der Gebäude, die der Spieler selbst gebaut hat (das Dorf-Landepad
+  /// gehört der Siedlung, das eigene Schiff startet vom eigenen).
+  final Set<({int x, int y, int z})> ownedBuildings = {};
+
+  /// Das eigene Schiff ist in der Werft montiert (Akt 3).
+  bool shipAssembled = false;
+
+  /// Das Schiff ist gestartet — Ende von Akt 3, ab hier Systemkarte.
+  bool launched = false;
+
+  /// Ob der Tech-Tree als Vollbild angezeigt wird (Taste K oder Terminal).
+  final ValueNotifier<bool> showTechTree = ValueNotifier(false);
+
+  /// Gebäude, dessen Aktionsmenü gerade offen ist (Anker), sonst `null`.
+  final ValueNotifier<({int x, int y})?> openBuilding = ValueNotifier(null);
+
+  /// Was ein Bewohner gerade sagt (Dialogfeld), sonst `null`.
+  final ValueNotifier<DialogLine?> dialog = ValueNotifier(null);
+  double _dialogRemaining = 0;
+
+  /// Zuletzt verarbeiteter Tag (für Wachstum über Nacht, siehe
+  /// [VoidTraderDailyLife]).
+  int _lastDayNumber = 0;
   final WeatherSystem weather;
   final List<Npc> npcs = [];
   late final WorldFluidBridge fluidBridge;
@@ -168,11 +217,6 @@ class VoidTraderGame extends FlameGame
   /// [pumps]: Acker-Tiles selbst bleiben in vt_world unverändert, der
   /// Anbau-Zustand lebt separat in der Spielschicht.
   final Map<({int x, int y, int z}), Crop> crops = {};
-
-  /// Sekunden zwischen zwei Wachstums-Simulationsschritten — budgetiert
-  /// statt jeden Frame, analog zu [_droneTickInterval]/[_pumpTickInterval].
-  static const double _cropTickInterval = 1.0;
-  double _cropTickAccumulator = 0;
 
   double _fluidTickAccumulator = 0;
   double _hudTickAccumulator = 0;
@@ -290,6 +334,7 @@ class VoidTraderGame extends FlameGame
       visibleTilesProvider: visibleTileRect,
       zProvider: () => currentZLevel.value,
       cropStageProvider: cropStageAt,
+      shipAnchorProvider: () => parkedShipAnchor,
       tileSize: tileSize,
     );
 
@@ -373,7 +418,12 @@ class VoidTraderGame extends FlameGame
     _checkTileTransitions();
 
     dayNightCycle.update(dt);
+    _checkDayRollover();
+    _checkPassOut();
     _tickVillagers(dt);
+    _tickProduction(dt);
+    _tickDialog(dt);
+    _closeDistantPanels();
     _updateCamera();
     weather.update(dt);
     for (final npc in npcs) {
@@ -408,14 +458,6 @@ class VoidTraderGame extends FlameGame
     if (_pumpTickAccumulator >= _pumpTickInterval) {
       _pumpTickAccumulator -= _pumpTickInterval;
       _tickPumps();
-    }
-
-    _cropTickAccumulator += dt;
-    if (_cropTickAccumulator >= _cropTickInterval) {
-      _cropTickAccumulator -= _cropTickInterval;
-      for (final crop in crops.values) {
-        crop.tick(_cropTickInterval);
-      }
     }
 
     _forestGrowthTickAccumulator += dt;
@@ -477,7 +519,7 @@ class VoidTraderGame extends FlameGame
   void performActionAt(Vector2 worldPosition) {
     switch (activeTool.value) {
       case ToolMode.inspect:
-        break;
+        interactAt(worldPosition);
       case ToolMode.dig:
         digAt(worldPosition);
       case ToolMode.build:
@@ -532,6 +574,18 @@ class VoidTraderGame extends FlameGame
     if (building != null) {
       final definition = buildingDefinitionFor(building);
       title = definition.name;
+      if (!const {
+        BuildingType.wall,
+        BuildingType.fence,
+        BuildingType.ladder,
+        BuildingType.storage,
+        BuildingType.well,
+        BuildingType.pump,
+      }.contains(building)) {
+        actions.add(
+          const InspectorActionInfo(label: 'Benutzen', keyHint: 'E / Klick', available: true),
+        );
+      }
       switch (building) {
         case BuildingType.workbench:
           final available = inventory.hasAll(basicComponentRecipe.input);
@@ -672,8 +726,8 @@ class VoidTraderGame extends FlameGame
               const InspectorActionInfo(label: 'Ernten', keyHint: 'N', available: true),
             );
           } else {
-            final remaining = ((1 - crop.growthProgress) * Crop.growthDurationSeconds).ceil();
-            details.add('Wächst noch — etwa ${remaining}s bis zur Ernte.');
+            final nights = crop.nightsToRipen - crop.nightsGrown;
+            details.add('Wächst noch — reif in $nights ${nights == 1 ? 'Nacht' : 'Nächten'}.');
           }
         }
       }
@@ -685,13 +739,16 @@ class VoidTraderGame extends FlameGame
       final type = selectedBuildingType.value!;
       final definition = buildingDefinitionFor(type);
       final canAfford = inventory.hasAll(definition.buildCost);
-      final available = tile.isWalkable && canAfford;
+      final unlocked = research.isBuildingUnlocked(type);
+      final available = tile.isWalkable && canAfford && unlocked;
       actions.add(
         InspectorActionInfo(
           label: 'Bauen: ${definition.name}',
           keyHint: 'Klick',
           available: available,
-          blockedReason: !tile.isWalkable
+          blockedReason: !unlocked
+              ? 'Erforschen: ${techFor(techUnlockingBuilding(type)!).name}'
+              : !tile.isWalkable
               ? 'Nicht begehbar'
               : (canAfford ? null : 'Nicht genug Rohstoffe'),
         ),
@@ -992,8 +1049,7 @@ class VoidTraderGame extends FlameGame
     if (crop == null) return null;
     if (crop.isReady) return 3;
     if (crop.growthProgress >= 0.5) return 2;
-    if (crop.growthProgress > 0) return 1;
-    return 0;
+    return crop.nightsGrown > 0 ? 1 : 0;
   }
 
   /// Pixel-Position der Mitte des Welt-Tiles (worldX, worldY) im
@@ -1170,6 +1226,7 @@ class VoidTraderGame extends FlameGame
     }
 
     currentZLevel.value = targetZ;
+    if (down) recordStat(StatId.cavesEntered);
     feedbackMessage.value = down
         ? 'Du steigst hinab — jetzt in ${VoidTraderGame.zLevelLabel(targetZ)}.'
         : 'Du steigst hinauf — jetzt in ${VoidTraderGame.zLevelLabel(targetZ)}.';
@@ -1201,7 +1258,9 @@ class VoidTraderGame extends FlameGame
   /// kürzer, unter Tage eng (Konzept-Neustart 28.11.2026: kein schwarzer
   /// Rautenausschnitt mehr bei Tag).
   int get sightRadius {
-    if (currentZLevel.value < vt_world.ZLevel.surface) return 6;
+    if (currentZLevel.value < vt_world.ZLevel.surface) {
+      return research.hasEffect(TechEffect.caveExpertise) ? 9 : 6;
+    }
     return dayNightCycle.isDay ? 15 : 9;
   }
 
@@ -1223,6 +1282,9 @@ class VoidTraderGame extends FlameGame
     for (final entry in drones.entries) {
       final position = entry.key;
       final drone = entry.value;
+      // Minendrohnen brauchen Strom von einem Generator in der Nähe
+      // (Konzept-Neustart 28.11.2026, Tech „Energietechnik“).
+      if (!isPowered((x: position.x, y: position.y))) continue;
       final cycleComplete = drone.tick(_droneTickInterval);
       if (!cycleComplete) continue;
 
@@ -1297,11 +1359,32 @@ class VoidTraderGame extends FlameGame
   /// UI-Buttons dieselbe Aktion aus, statt zwei parallele, unterschiedlich
   /// funktionierende Bauwege zu pflegen.
   void _handleAction(LogicalKeyboardKey key, Vector2 position) {
-    if (key == LogicalKeyboardKey.space || key == LogicalKeyboardKey.keyE) {
+    if (key == LogicalKeyboardKey.keyE) {
+      // E: erst Bewohner/Gebäude in der Nähe benutzen, sonst wie die
+      // Leertaste abbauen (Konzept-Neustart 28.11.2026).
+      if (!interactNearby()) {
+        final faced = _worldTileFor(_facedTilePosition());
+        if (simulationWorld.tileAt(faced.x, faced.y, currentZLevel.value).type.isMinable) {
+          digAt(_facedTilePosition());
+        } else {
+          feedbackMessage.value = 'Nichts in Reichweite — stell dich vor ein Gebäude oder einen Bewohner.';
+        }
+      }
+    } else if (key == LogicalKeyboardKey.space) {
       // Bewusst NICHT `position` (== Spielerstandort): abbaubare Tiles
       // blockieren die Bewegung, der Spieler kann dort also nie selbst
       // stehen. Siehe [_facedTilePosition].
       digAt(_facedTilePosition());
+    } else if (key == LogicalKeyboardKey.keyQ) {
+      eat();
+    } else if (key == LogicalKeyboardKey.keyK) {
+      toggleTechTree();
+    } else if (key == LogicalKeyboardKey.keyZ) {
+      sleep();
+    } else if (key == LogicalKeyboardKey.escape) {
+      openBuilding.value = null;
+      showTechTree.value = false;
+      dialog.value = null;
     } else if (key == LogicalKeyboardKey.digit1) {
       _selectBuildTool(BuildingType.wall);
     } else if (key == LogicalKeyboardKey.digit2) {
@@ -1333,7 +1416,12 @@ class VoidTraderGame extends FlameGame
     } else if (key == LogicalKeyboardKey.keyB) {
       buyLocalSuppliesAt(position);
     } else if (key == LogicalKeyboardKey.keyN) {
-      tendFarmlandAt(position);
+      // Auf dem eigenen Tile pflanzen/ernten, sonst das Tile davor
+      // umgraben/bestellen.
+      final here = _worldTileFor(position);
+      final onField =
+          simulationWorld.tileAt(here.x, here.y, currentZLevel.value).type == vt_world.TileType.farmland;
+      tendFarmlandAt(onField ? position : _facedTilePosition());
     } else if (key == LogicalKeyboardKey.f1) {
       map.enabled = !map.enabled;
     }
@@ -1359,9 +1447,9 @@ class VoidTraderGame extends FlameGame
       showSystemMap.value = false;
       return;
     }
-    if (!builtBuildingTypes.contains(BuildingType.landingPad)) {
+    if (!launched) {
       feedbackMessage.value =
-          'Baue zuerst ein Landepad, um ins All zu starten.';
+          'Ins All kommst du erst mit eigenem Schiff — Ziel von Akt 3.';
       return;
     }
     showSystemMap.value = true;
@@ -1374,21 +1462,39 @@ class VoidTraderGame extends FlameGame
   /// Rohstoffe ins Inventar gelegt.
   bool digAt(Vector2 worldPosition) {
     final tile = _worldTileFor(worldPosition);
-    final mined = simulationWorld.mineTileAt(
-      tile.x,
-      tile.y,
-      currentZLevel.value,
-    );
-    if (mined == null) {
+    final z = currentZLevel.value;
+    final type = simulationWorld.tileAt(tile.x, tile.y, z).type;
+    if (!type.isMinable) {
       feedbackMessage.value = 'Hier gibt es nichts abzubauen.';
       return false;
     }
+    // Ausdauer (Konzept-Neustart 28.11.2026): Fällen und Abbauen kosten
+    // Kraft, gehärtete Werkzeuge halbieren das.
+    if (!spendStamina(
+      miningCostFor(type),
+      type == vt_world.TileType.forest ? 'Fällen' : 'Abbauen',
+    )) {
+      return false;
+    }
+    final mined = simulationWorld.mineTileAt(tile.x, tile.y, z)!;
 
     minedResourceCount++;
     final resource = _resourceForMinedTile(mined);
+    final sample = _rollSample(sampleChanceFor(mined, z));
     if (resource != null) {
       inventory.add(resource, 1);
-      feedbackMessage.value = '+1 ${resourceLabel(resource)}';
+      feedbackMessage.value = '+1 ${resourceLabel(resource)}${sample ? ' · +1 Probe' : ''}';
+    }
+    recordStat(StatId.tilesMined);
+    switch (resource) {
+      case Resource.wood:
+        recordStat(StatId.woodGathered);
+      case Resource.stone:
+        recordStat(StatId.stoneMined);
+      case Resource.ore:
+        recordStat(StatId.oreMined);
+      default:
+        break;
     }
     return true;
   }
@@ -1594,6 +1700,18 @@ class VoidTraderGame extends FlameGame
   bool buildAt(Vector2 worldPosition, BuildingType type) {
     final tile = _worldTileFor(worldPosition);
     final definition = buildingDefinitionFor(type);
+    if (!definition.playerBuildable) {
+      feedbackMessage.value = '${definition.name} kann man nicht selbst bauen.';
+      return false;
+    }
+    // Tech-Tree (Konzept-Neustart 28.11.2026): viele Gebäude müssen erst
+    // am Forschungsterminal freigeschaltet werden.
+    if (!research.isBuildingUnlocked(type)) {
+      final tech = techUnlockingBuilding(type)!;
+      feedbackMessage.value =
+          'Noch nicht erforscht: „${techFor(tech).name}“ — am Forschungsterminal.';
+      return false;
+    }
     if (!inventory.hasAll(definition.buildCost)) {
       feedbackMessage.value = 'Nicht genug Rohstoffe für ${definition.name}.';
       return false;
@@ -1638,6 +1756,7 @@ class VoidTraderGame extends FlameGame
 
     inventory.removeAll(definition.buildCost);
     builtBuildingTypes.add(type);
+    ownedBuildings.add((x: tile.x, y: tile.y, z: currentZLevel.value));
     feedbackMessage.value = '${definition.name} gebaut.';
 
     if (type == BuildingType.miningDrone) {
@@ -1679,31 +1798,8 @@ class VoidTraderGame extends FlameGame
   /// Craftet [basicComponentRecipe], falls unter [worldPosition] eine
   /// Werkbank steht und genug Rohstoffe vorhanden sind — die erste
   /// vollständige "Sammeln → Verarbeiten"-Stufe der Produktionskette.
-  bool craftAt(Vector2 worldPosition) {
-    final tile = _worldTileFor(worldPosition);
-    final building = simulationWorld.buildingAt(
-      tile.x,
-      tile.y,
-      currentZLevel.value,
-    );
-    if (building != BuildingType.workbench) {
-      feedbackMessage.value = 'Hier steht keine Werkbank.';
-      return false;
-    }
-    if (!inventory.hasAll(basicComponentRecipe.input)) {
-      feedbackMessage.value = 'Nicht genug Rohstoffe zum Craften.';
-      return false;
-    }
-
-    inventory.craft(
-      basicComponentRecipe.input,
-      basicComponentRecipe.output,
-      outputAmount: basicComponentRecipe.outputAmount,
-    );
-    totalCrafted += basicComponentRecipe.outputAmount;
-    feedbackMessage.value = '${basicComponentRecipe.name} gecraftet.';
-    return true;
-  }
+  bool craftAt(Vector2 worldPosition, {String recipeId = 'component'}) =>
+      craftRecipeAt(worldPosition, recipeId);
 
   /// Verdient [workshopWagePerShift] Credits durch eine Schicht in der
   /// Werkstatt (Kays Feedback: "eine Werkstatt, in der man für Credits
@@ -1728,6 +1824,7 @@ class VoidTraderGame extends FlameGame
           'Noch ${_workCooldownRemaining.ceil()}s bis zur nächsten Schicht.';
       return 0;
     }
+    if (!spendStamina(VoidTraderDailyLife.shiftCost, 'Arbeiten')) return 0;
 
     inventory.add(Resource.credits, workshopWagePerShift);
     _workCooldownRemaining = workshopCooldownSeconds;
@@ -1807,42 +1904,6 @@ class VoidTraderGame extends FlameGame
 
     feedbackMessage.value = 'Vorräte für $totalCost Credits gekauft.';
     return totalCost;
-  }
-
-  /// Pflanzt oder erntet auf einem Acker-Tile (Roadmap Phase 1: "Feld
-  /// vorbereiten", Leitentscheidung: Harvest-Moon-Identität) — eine
-  /// einzelne Taste deckt beide Schritte ab, je nach Zustand: ohne
-  /// Pflanze wird gepflanzt, mit erntereifer Pflanze geerntet (liefert
-  /// [Resource.food]), mit noch wachsender Pflanze gibt es nur Feedback
-  /// zur verbleibenden Wachstumszeit. Bewusst kostenlos zu pflanzen (kein
-  /// Saatgut-System in V1, siehe [Crop]-Doc). Gibt die geerntete Menge
-  /// zurück (0 ohne Ernte in diesem Aufruf).
-  int tendFarmlandAt(Vector2 worldPosition) {
-    final tile = _worldTileFor(worldPosition);
-    final z = currentZLevel.value;
-    if (simulationWorld.tileAt(tile.x, tile.y, z).type != vt_world.TileType.farmland) {
-      feedbackMessage.value = 'Hier ist kein Acker.';
-      return 0;
-    }
-
-    final key = (x: tile.x, y: tile.y, z: z);
-    final crop = crops[key];
-    if (crop == null) {
-      crops[key] = Crop();
-      feedbackMessage.value = 'Angepflanzt.';
-      return 0;
-    }
-    if (!crop.isReady) {
-      final remaining = ((1 - crop.growthProgress) * Crop.growthDurationSeconds).ceil();
-      feedbackMessage.value = 'Wächst noch — etwa ${remaining}s bis zur Ernte.';
-      return 0;
-    }
-
-    crops.remove(key);
-    inventory.add(Resource.food, 1);
-    foodEverHarvested = true;
-    feedbackMessage.value = '1 Nahrung geerntet.';
-    return 1;
   }
 
   /// Ob [resource] als "Fracht" zwischen Planet und Schiff über Landepad

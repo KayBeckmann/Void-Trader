@@ -63,30 +63,28 @@ void main() {
       expect(game.currentSystem.bodies, isNotEmpty);
     });
 
-    test(
-      'Taste M öffnet/schließt die Systemkarte, sobald ein Landepad gebaut ist (Roadmap V7)',
-      () async {
-        final game = await loadedGameAtOrigin(seed: 1);
-        game.inventory.add(Resource.stone, 8);
-        game.inventory.add(Resource.ore, 4);
-        game.inventory.add(Resource.component, 2);
-        game.buildAt(game.player.position, BuildingType.landingPad);
-
-        game.player.onAction?.call(LogicalKeyboardKey.keyM, game.player.position);
-        expect(game.showSystemMap.value, isTrue);
-
-        game.player.onAction?.call(LogicalKeyboardKey.keyM, game.player.position);
-        expect(game.showSystemMap.value, isFalse);
-      },
-    );
-
-    test('Taste M öffnet die Systemkarte nicht ohne gebautes Landepad (Roadmap V7)', () async {
+    test('Taste M öffnet/schließt die Systemkarte nach dem Start des eigenen Schiffs', () async {
       final game = await loadedGameAtOrigin(seed: 1);
+      game.launched = true;
+
+      game.player.onAction?.call(LogicalKeyboardKey.keyM, game.player.position);
+      expect(game.showSystemMap.value, isTrue);
+
+      game.player.onAction?.call(LogicalKeyboardKey.keyM, game.player.position);
+      expect(game.showSystemMap.value, isFalse);
+    });
+
+    test('Taste M öffnet die Systemkarte nicht vor dem Start (Ziel von Akt 3)', () async {
+      final game = await loadedGameAtOrigin(seed: 1);
+      game.inventory.add(Resource.stone, 8);
+      game.inventory.add(Resource.ore, 4);
+      game.inventory.add(Resource.component, 2);
+      game.buildAt(game.player.position, BuildingType.landingPad);
 
       game.player.onAction?.call(LogicalKeyboardKey.keyM, game.player.position);
 
       expect(game.showSystemMap.value, isFalse);
-      expect(game.feedbackMessage.value, contains('Landepad'));
+      expect(game.feedbackMessage.value, contains('Schiff'));
     });
 
     test('Schiff startet am Heimatplaneten', () async {
@@ -965,6 +963,8 @@ void main() {
         const vt_world.Tile(vt_world.TileType.stone),
       );
       game.buildAt(buildPosition, BuildingType.miningDrone);
+      // Drohnen brauchen Strom (Konzept-Neustart 28.11.2026).
+      game.simulationWorld.placeBuildingAt(-6, -6, vt_world.ZLevel.surface, BuildingType.generator);
       return game;
     }
 
@@ -1540,13 +1540,10 @@ void main() {
       );
       game.player.position = Vector2.zero();
       game.tendFarmlandAt(game.player.position);
-      // Acker-Tick-Intervall ist 1s je update()-Aufruf (kein akkumulierender
-      // While-Loop, siehe "Drohnen-Tick"-Tests oben) — ein Aufruf pro
-      // Sekunde Wachstumsdauer plus Sicherheitsmarge gegen Fließkomma-
-      // Summierung.
-      for (var i = 0; i < Crop.growthDurationSeconds.ceil() + 1; i++) {
-        game.update(1.0);
-      }
+      // Pflanzen wachsen über Nacht (Konzept-Neustart 28.11.2026): zwei
+      // Tage vorspulen, update() verarbeitet den Tageswechsel.
+      game.dayNightCycle.update(game.dayNightCycle.dayLengthSeconds * 2);
+      game.update(0.016);
 
       final harvested = game.tendFarmlandAt(game.player.position);
 
@@ -1562,7 +1559,7 @@ void main() {
         0,
         0,
         vt_world.ZLevel.surface,
-        const vt_world.Tile(vt_world.TileType.grass),
+        const vt_world.Tile(vt_world.TileType.path),
       );
       game.player.position = Vector2.zero();
 
@@ -1572,24 +1569,51 @@ void main() {
       expect(game.feedbackMessage.value, contains('kein Acker'));
       expect(game.crops, isEmpty);
     });
+
+    test('gräbt Wiese mit erforschtem Feldbau zu Acker um', () async {
+      final game = await loadedGameAtOrigin(seed: 1);
+      game.player.position = Vector2.zero();
+
+      game.tendFarmlandAt(game.player.position);
+
+      expect(
+        game.simulationWorld.tileAt(0, 0, vt_world.ZLevel.surface).type,
+        vt_world.TileType.farmland,
+      );
+      expect(game.stamina.value, Stamina.max - VoidTraderDailyLife.tillCost);
+    });
+
+    test('ohne Feldbau bleibt Wiese Wiese, mit Hinweis auf die Tech', () async {
+      final game = VoidTraderGame(seed: 1);
+      await game.onLoad();
+      clearVillage(game);
+      game.player.position = Vector2.zero();
+
+      game.tendFarmlandAt(game.player.position);
+
+      expect(
+        game.simulationWorld.tileAt(0, 0, vt_world.ZLevel.surface).type,
+        vt_world.TileType.grass,
+      );
+      expect(game.feedbackMessage.value, contains('Feldbau'));
+    });
   });
 
   group('VoidTraderGame.workAt', () {
     test('verdient Credits an einer Werkstatt, ohne Rohstoffe zu verbrauchen', () async {
       final game = await loadedGameAtOrigin(seed: 1);
-      final cost = buildingDefinitionFor(BuildingType.workshop).buildCost;
-      cost.forEach((resource, amount) => game.inventory.add(resource, amount));
-      game.buildAt(game.player.position, BuildingType.workshop);
+      // Die Werkstatt gehört dem Dorf und ist nicht selbst baubar.
+      game.simulationWorld.placeBuildingAt(0, 0, vt_world.ZLevel.surface, BuildingType.workshop);
+      game.inventory.add(Resource.stone, 2);
 
       final earned = game.workAt(game.player.position);
 
       expect(earned, workshopWagePerShift);
       expect(game.inventory.count(Resource.credits), workshopWagePerShift);
       expect(game.workedAtWorkshopEver, isTrue);
-      // Baukosten bleiben unberührt — Arbeiten verbraucht keine Rohstoffe.
-      cost.forEach((resource, amount) {
-        expect(game.inventory.count(resource), 0);
-      });
+      // Arbeiten verbraucht keine Rohstoffe, aber Ausdauer.
+      expect(game.inventory.count(Resource.stone), 2);
+      expect(game.stamina.value, Stamina.max - VoidTraderDailyLife.shiftCost);
     });
 
     test('liefert 0 ohne Werkstatt an der Position', () async {
@@ -1604,9 +1628,7 @@ void main() {
 
     test('zweite Schicht direkt danach scheitert an der Abklingzeit', () async {
       final game = await loadedGameAtOrigin(seed: 1);
-      final cost = buildingDefinitionFor(BuildingType.workshop).buildCost;
-      cost.forEach((resource, amount) => game.inventory.add(resource, amount));
-      game.buildAt(game.player.position, BuildingType.workshop);
+      game.simulationWorld.placeBuildingAt(0, 0, vt_world.ZLevel.surface, BuildingType.workshop);
       game.workAt(game.player.position);
 
       final secondEarned = game.workAt(game.player.position);
@@ -1618,9 +1640,7 @@ void main() {
 
     test('nach Ablauf der Abklingzeit ist eine neue Schicht möglich', () async {
       final game = await loadedGameAtOrigin(seed: 1);
-      final cost = buildingDefinitionFor(BuildingType.workshop).buildCost;
-      cost.forEach((resource, amount) => game.inventory.add(resource, amount));
-      game.buildAt(game.player.position, BuildingType.workshop);
+      game.simulationWorld.placeBuildingAt(0, 0, vt_world.ZLevel.surface, BuildingType.workshop);
       game.workAt(game.player.position);
 
       game.update(workshopCooldownSeconds + 0.1);
