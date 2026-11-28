@@ -139,7 +139,7 @@ class DebugMapComponent extends PositionComponent {
         return const Color(0xFFA1887F);
       case BuildingType.ladder:
         return const Color(0xFFBCAAA4);
-      case BuildingType.miningDrone:
+      case BuildingType.droneHub:
         return const Color(0xFF00E5FF);
       case BuildingType.pump:
         return const Color(0xFF1565C0);

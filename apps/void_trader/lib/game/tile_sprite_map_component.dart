@@ -43,12 +43,16 @@ class TileSpriteMapComponent extends PositionComponent {
   /// Anker des eigenen Landepads, auf dem das fertige Schiff steht.
   final ({int x, int y})? Function()? shipAnchorProvider;
 
+  /// Ausbaustufe des Forschungsterminals (eigenes Sprite je Stufe).
+  final int Function()? labLevelProvider;
+
   TileSpriteMapComponent({
     required this.gameWorld,
     required this.visibleTilesProvider,
     required this.zProvider,
     this.cropStageProvider,
     this.shipAnchorProvider,
+    this.labLevelProvider,
     this.tileSize = 32,
   });
 
@@ -109,6 +113,8 @@ class TileSpriteMapComponent extends PositionComponent {
     'buildings/hut.png',
     'buildings/market.png',
     'buildings/terminal.png',
+    'buildings/terminal_2.png',
+    'buildings/terminal_3.png',
     'buildings/well.png',
     'buildings/notice_board.png',
     'buildings/ladder.png',
@@ -122,7 +128,8 @@ class TileSpriteMapComponent extends PositionComponent {
     'buildings/generator.png',
     'buildings/refinery.png',
     'buildings/pump.png',
-    'buildings/mining_drone.png',
+    'buildings/drone_hub.png',
+    'buildings/drone.png',
     'buildings/landing_pad.png',
     'buildings/shipyard.png',
     'buildings/wreck.png',
@@ -209,6 +216,7 @@ class TileSpriteMapComponent extends PositionComponent {
     int variant = 0,
     bool fenceHorizontal = false,
     bool fenceVertical = false,
+    int labLevel = 1,
   }) {
     switch (type) {
       case BuildingType.house:
@@ -220,7 +228,11 @@ class TileSpriteMapComponent extends PositionComponent {
       case BuildingType.market:
         return 'buildings/market.png';
       case BuildingType.terminal:
-        return 'buildings/terminal.png';
+        return switch (labLevel) {
+          >= 3 => 'buildings/terminal_3.png',
+          2 => 'buildings/terminal_2.png',
+          _ => 'buildings/terminal.png',
+        };
       case BuildingType.well:
         return 'buildings/well.png';
       case BuildingType.noticeBoard:
@@ -245,8 +257,8 @@ class TileSpriteMapComponent extends PositionComponent {
         return 'buildings/refinery.png';
       case BuildingType.pump:
         return 'buildings/pump.png';
-      case BuildingType.miningDrone:
-        return 'buildings/mining_drone.png';
+      case BuildingType.droneHub:
+        return 'buildings/drone_hub.png';
       case BuildingType.landingPad:
         return 'buildings/landing_pad.png';
       case BuildingType.shipyard:
@@ -354,7 +366,11 @@ class TileSpriteMapComponent extends PositionComponent {
               fenceHorizontal: _isFence(building.x - 1, building.y, z) || _isFence(building.x + 1, building.y, z),
               fenceVertical: _isFence(building.x, building.y - 1, z) || _isFence(building.x, building.y + 1, z),
             )
-          : buildingFileFor(building.type, variant: (building.x < 0) == (building.y < 0) ? 0 : 1);
+          : buildingFileFor(
+              building.type,
+              variant: (building.x < 0) == (building.y < 0) ? 0 : 1,
+              labLevel: labLevelProvider?.call() ?? 1,
+            );
       _draw(
         canvas,
         file,

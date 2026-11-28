@@ -57,7 +57,11 @@ class TechTreePanel extends StatelessWidget {
     required this.onClose,
   });
 
-  static const _actTitles = {1: 'Akt 1 · Ankommen', 2: 'Akt 2 · Aufbauen', 3: 'Akt 3 · Abheben'};
+  static const _actTitles = {
+    1: 'Akt 1 · Ankommen · Terminal',
+    2: 'Akt 2 · Aufbauen · Labor',
+    3: 'Akt 3 · Abheben · Forschungszentrum',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -189,6 +193,7 @@ class _TechCard extends StatelessWidget {
     TechStatus.ready => VtColors.accentAmber,
     TechStatus.needsPoints => VtColors.accentCyan,
     TechStatus.needsMilestone => VtColors.textSecondary,
+    TechStatus.needsLab => VtColors.accentRed,
     TechStatus.locked => VtColors.textMuted,
   };
 
@@ -197,6 +202,7 @@ class _TechCard extends StatelessWidget {
     TechStatus.ready => 'Bereit',
     TechStatus.needsPoints => 'Punkte fehlen',
     TechStatus.needsMilestone => 'Meilenstein offen',
+    TechStatus.needsLab => 'Labor ausbauen',
     TechStatus.locked => 'Gesperrt',
   };
 

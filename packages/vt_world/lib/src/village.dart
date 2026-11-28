@@ -78,6 +78,22 @@ const List<({BuildingType type, int x, int y})> villageBuildings = [
   (type: BuildingType.wreck, x: 4, y: 9),
 ];
 
+/// Erzfeld knapp östlich des Steinbruchs, außerhalb des Dorfs (Feedback
+/// 28.11.2026: das Startdorf soll in unter einer Stunde zu schaffen sein —
+/// genug Erz an der Oberfläche, damit ein Drohnenhub sich lohnt). Zeile 0 =
+/// y −11, Spalte 0 = x 14. `O` Erz, `R` Fels, `.` Wiese.
+const List<String> villageOreField = [
+  '.RROR.',
+  'ROOORR',
+  '.OROOR',
+  'ROOOOR',
+  '.RORO.',
+  '..RR..',
+];
+
+/// Obere linke Ecke von [villageOreField].
+const ({int x, int y}) villageOreFieldOrigin = (x: 14, y: -11);
+
 /// Zaun rund um die Dorffelder, mit Tor zum Weg auf der Ostseite.
 List<({int x, int y})> get villageFence => [
   for (var x = -12; x <= -3; x++) (x: x, y: -3),
@@ -129,6 +145,21 @@ void buildStartingVillage(World world) {
       };
       if (type != null) world.setTileAt(col - half, row - half, z, Tile(type));
     }
+  }
+  for (var row = 0; row < villageOreField.length; row++) {
+    final line = villageOreField[row];
+    for (var col = 0; col < line.length; col++) {
+      final type = switch (line[col]) {
+        'O' => TileType.ore,
+        'R' => TileType.stone,
+        _ => TileType.grass,
+      };
+      world.setTileAt(villageOreFieldOrigin.x + col, villageOreFieldOrigin.y + row, z, Tile(type));
+    }
+  }
+  // Ein Durchgang vom Dorf zum Erzfeld.
+  for (var y = -8; y <= -6; y++) {
+    world.setTileAt(13, y, z, const Tile(TileType.grass));
   }
   for (final building in villageBuildings) {
     world.placeBuildingAt(building.x, building.y, z, building.type);

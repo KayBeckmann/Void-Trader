@@ -17,22 +17,21 @@ class JourneyObjectives {
   const JourneyObjectives({required this.title, required this.objectives});
 }
 
-/// Aktueller Akt: der erste mit noch nicht erforschten Techs; nach allen
-/// Techs bleibt Akt 3, bis das Schiff gestartet ist.
-int currentAct(Set<TechId> researched) {
-  for (final act in [1, 2, 3]) {
-    final techs = techTree.values.where((t) => t.act == act);
-    if (!techs.every((t) => researched.contains(t.id))) return act;
-  }
-  return 3;
-}
+/// Aktueller Akt = Ausbaustufe des Forschungsterminals (Feedback
+/// 28.11.2026: Forschung hängt an der Infrastruktur).
+int currentAct(int labLevel) => labLevel.clamp(1, 3);
 
 /// Baut die Ziele des aktuellen Akts aus dem Spielstand. Reine Funktion
 /// ohne Abhängigkeit vom Spiel — testbar mit Beispielwerten.
 JourneyObjectives buildJourneyObjectives({
   required Set<TechId> researched,
+  required int labLevel,
   required int questsCompleted,
   required bool foodEverHarvested,
+  required bool storedInStorage,
+  required Set<BuildingType> built,
+  required int droneCount,
+  required int droneDeliveries,
   required bool shipAssembled,
   required bool launched,
   required List<TechId> readyToResearch,
@@ -42,11 +41,12 @@ JourneyObjectives buildJourneyObjectives({
       title: 'Void Trader',
       objectives: [
         ObjectiveStatus(description: 'Abgehoben — das All wartet (M: Systemkarte)', isComplete: true),
+        ObjectiveStatus(description: 'Deine eigene Kolonie entsteht auf einer neuen Welt (kommt bald)', isComplete: false),
       ],
     );
   }
 
-  final act = currentAct(researched);
+  final act = currentAct(labLevel);
   final actTechs = techTree.values.where((t) => t.act == act).toList();
   final doneInAct = actTechs.where((t) => researched.contains(t.id)).length;
   final ready = readyToResearch.isEmpty
@@ -67,34 +67,33 @@ JourneyObjectives buildJourneyObjectives({
           isComplete: questsCompleted >= 1,
         ),
         ObjectiveStatus(
-          description: 'Erforsche die Werkbank am Terminal',
-          isComplete: researched.contains(TechId.workbench),
+          description: 'Bau eine Werkbank und bring Material ins Lager',
+          isComplete: built.contains(BuildingType.workbench) && storedInStorage,
         ),
         ObjectiveStatus(description: 'Ernte auf dem Dorfacker', isComplete: foodEverHarvested),
         ObjectiveStatus(
-          description: 'Techs aus Akt 1: $doneInAct/${actTechs.length}',
-          isComplete: doneInAct == actTechs.length,
+          description: 'Schmelzofen und Generator bauen',
+          isComplete: built.contains(BuildingType.smelter) && built.contains(BuildingType.generator),
         ),
+        ObjectiveStatus(description: 'Terminal zum Labor ausbauen (Strom + Material)', isComplete: labLevel >= 2),
       ];
     case 2:
       title = 'Akt 2 · Aufbauen';
       objectives = [
         ObjectiveStatus(
-          description: 'Schmelze Metall (Tech: Schmelzofen)',
-          isComplete: researched.contains(TechId.smelting),
-        ),
-        ObjectiveStatus(
-          description: 'Bring Strom ins Dorf (Tech: Energietechnik)',
-          isComplete: researched.contains(TechId.energy),
-        ),
-        ObjectiveStatus(
           description: 'Baue Schaltkreise (Tech: Elektronik)',
           isComplete: researched.contains(TechId.electronics),
+        ),
+        ObjectiveStatus(description: 'Drohnenhub bauen und eine Drohne starten', isComplete: droneCount > 0),
+        ObjectiveStatus(
+          description: 'Drohnen liefern ins Lager: ${droneDeliveries.clamp(0, 20)}/20',
+          isComplete: droneDeliveries >= 20,
         ),
         ObjectiveStatus(
           description: 'Techs aus Akt 2: $doneInAct/${actTechs.length}',
           isComplete: doneInAct == actTechs.length,
         ),
+        ObjectiveStatus(description: 'Labor zum Forschungszentrum ausbauen', isComplete: labLevel >= 3),
       ];
     default:
       title = 'Akt 3 · Abheben';

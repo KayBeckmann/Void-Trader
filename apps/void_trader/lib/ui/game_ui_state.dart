@@ -26,6 +26,12 @@ const int _minimapRadiusTiles = 24;
 /// Beispielzustand ohne echtes Spiel testen lassen (siehe UI-02-Tests).
 class GameUiState {
   final Map<Resource, int> inventory;
+
+  /// Belegte Rucksackplätze (ohne Credits).
+  final int backpackUsed;
+
+  /// Rucksack plus Lager in Reichweite des Spielers — fürs Baumenü.
+  final Map<Resource, int> nearbySupply;
   final bool isDay;
   final String timeLabel;
   final Weather weather;
@@ -111,6 +117,8 @@ class GameUiState {
 
   const GameUiState({
     required this.inventory,
+    this.backpackUsed = 0,
+    this.nearbySupply = const {},
     required this.isDay,
     required this.timeLabel,
     required this.weather,
@@ -149,8 +157,13 @@ class GameUiState {
     final tile = game.inspectedTile;
     final journey = buildJourneyObjectives(
       researched: game.research.researched,
+      labLevel: game.research.labLevel,
       questsCompleted: game.quests.completedCount,
       foodEverHarvested: game.foodEverHarvested,
+      storedInStorage: game.tutorial.deposited,
+      built: game.builtBuildingTypes,
+      droneCount: game.drones.length,
+      droneDeliveries: game.research.stat(StatId.droneDeliveries),
       shipAssembled: game.shipAssembled,
       launched: game.launched,
       readyToResearch: [
@@ -164,6 +177,8 @@ class GameUiState {
     );
     return GameUiState(
       inventory: game.inventory.snapshot,
+      backpackUsed: game.inventory.bulkUnits,
+      nearbySupply: game.supplyAtPlayer.totals,
       isDay: game.dayNightCycle.isDay,
       timeLabel: _timeLabel(game.dayNightCycle),
       weather: game.weather.current,

@@ -44,7 +44,7 @@ void main() {
 
   testWidgets('zeigt Akte, Techs und Forschungspunkte', (tester) async {
     await pump(tester, nearTerminal: true, onResearch: (_) {});
-    expect(find.text('Akt 1 · Ankommen'), findsOneWidget);
+    expect(find.text('Akt 1 · Ankommen · Terminal'), findsOneWidget);
     expect(find.text('Werkbank'), findsOneWidget);
     expect(find.text('Schmelzofen'), findsOneWidget);
     expect(find.text('Forschungspunkte: 7'), findsOneWidget);

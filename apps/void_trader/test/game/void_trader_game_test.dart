@@ -788,56 +788,37 @@ void main() {
       expect(game.inventory.count(Resource.stone), stoneAfterFirst);
     });
 
-    test('Minendrohne scheitert ohne abbaubares Nachbar-Tile (Roadmap Phase 8)', () async {
+    test('nimmt Baumaterial auch aus einem Lager in Reichweite', () async {
       final game = await loadedGameAtOrigin(seed: 1);
-      game.inventory.add(Resource.stone, 20);
-      game.inventory.add(Resource.ore, 20);
-      game.inventory.add(Resource.component, 20);
+      game.simulationWorld.placeBuildingAt(5, 0, vt_world.ZLevel.surface, BuildingType.storage);
+      game.registerBuilding(BuildingType.storage, 5, 0, vt_world.ZLevel.surface);
+      final storage = game.storages[(x: 5, y: 0, z: vt_world.ZLevel.surface)]!;
+      storage.items.add(Resource.stone, 5);
 
-      // Spawn-Sicherheitszone ist immer Wiese — garantiert kein
-      // abbaubares Nachbar-Tile.
-      final success = game.buildAt(game.player.position, BuildingType.miningDrone);
-
-      expect(success, isFalse);
-      expect(game.feedbackMessage.value, contains('keine abbaubare Ressource'));
-      expect(game.inventory.count(Resource.stone), 20); // Kosten nicht abgezogen
-    });
-
-    test('Minendrohne wird mit abbaubarem Nachbar-Tile platziert', () async {
-      final game = await loadedGameAtOrigin(seed: 1);
-      game.inventory.add(Resource.stone, 20);
-      game.inventory.add(Resource.ore, 20);
-      game.inventory.add(Resource.component, 20);
-
-      final buildPosition = Vector2(3 * VoidTraderGame.tileSize, 3 * VoidTraderGame.tileSize);
-      game.simulationWorld.setTileAt(
-        4,
-        3,
-        vt_world.ZLevel.surface,
-        const vt_world.Tile(vt_world.TileType.stone),
-      );
-
-      final success = game.buildAt(buildPosition, BuildingType.miningDrone);
+      final success = game.buildAt(game.player.position, BuildingType.wall);
 
       expect(success, isTrue);
-      expect(
-        game.simulationWorld.buildingAt(3, 3, vt_world.ZLevel.surface),
-        BuildingType.miningDrone,
-      );
+      expect(storage.items.count(Resource.stone), 2);
     });
 
-    test('Pumpe scheitert ohne geflutetes Nachbar-Tile (Roadmap MVP)', () async {
+    test('ein Lager außer Reichweite zählt nicht', () async {
+      final game = await loadedGameAtOrigin(seed: 1);
+      game.simulationWorld.placeBuildingAt(storageRange + 2, 0, vt_world.ZLevel.surface, BuildingType.storage);
+      game.registerBuilding(BuildingType.storage, storageRange + 2, 0, vt_world.ZLevel.surface);
+      game.storages.values.single.items.add(Resource.stone, 5);
+
+      final success = game.buildAt(game.player.position, BuildingType.wall);
+
+      expect(success, isFalse);
+      expect(game.feedbackMessage.value, contains('Lager in Reichweite'));
+    });
+
+    test('Pumpe lässt sich auch ohne Wasser in der Nähe bauen', () async {
       final game = await loadedGameAtOrigin(seed: 1);
       game.inventory.add(Resource.stone, 20);
       game.inventory.add(Resource.component, 20);
 
-      // Spawn-Sicherheitszone ist immer trockene Wiese — garantiert kein
-      // geflutetes Nachbar-Tile.
-      final success = game.buildAt(game.player.position, BuildingType.pump);
-
-      expect(success, isFalse);
-      expect(game.feedbackMessage.value, contains('keine Überflutung'));
-      expect(game.inventory.count(Resource.stone), 20); // Kosten nicht abgezogen
+      expect(game.buildAt(game.player.position, BuildingType.pump), isTrue);
     });
 
     test('Pumpe wird mit geflutetem Nachbar-Tile platziert', () async {
@@ -874,17 +855,19 @@ void main() {
       game.inventory.add(Resource.stone, 20);
       game.inventory.add(Resource.component, 20);
       final buildPosition = Vector2(500 * VoidTraderGame.tileSize, 300 * VoidTraderGame.tileSize);
-      // Anders als bei der Minendrohne (immer in der garantiert begehbaren
-      // Spawn-Sicherheitszone getestet) liegt dieser Standort weit weg vom
-      // Ursprung — die eigentliche Bau-Kachel muss daher explizit begehbar
-      // gemacht werden, statt sich auf echte prozedurale Generierung zu
-      // verlassen.
-      game.simulationWorld.setTileAt(
-        500,
-        300,
-        vt_world.ZLevel.surface,
-        const vt_world.Tile(vt_world.TileType.grass),
-      );
+      // Der Standort liegt weit weg vom Ursprung — die Umgebung im
+      // Pumpenradius wird deshalb explizit trockengelegt, statt sich auf
+      // echte prozedurale Generierung zu verlassen.
+      for (var dy = -pumpRange; dy <= pumpRange; dy++) {
+        for (var dx = -pumpRange; dx <= pumpRange; dx++) {
+          game.simulationWorld.setTileAt(
+            500 + dx,
+            300 + dy,
+            vt_world.ZLevel.surface,
+            const vt_world.Tile(vt_world.TileType.grass),
+          );
+        }
+      }
       game.simulationWorld.setTileAt(
         501,
         300,
@@ -946,73 +929,108 @@ void main() {
     });
   });
 
-  group('VoidTraderGame Drohnen-Tick (Roadmap Phase 8)', () {
-    // Baut an Position (3,3) mit exakt einem abbaubaren Nachbar-Tile bei
-    // (4,3) — dieselbe Ausgangslage wie im Platzierungstest oben, damit
-    // beide Tests dasselbe, bekannt-faire Setup teilen.
-    Future<VoidTraderGame> buildGameWithOneMinableNeighbor() async {
+  group('VoidTraderGame Drohnen (Feedback 28.11.2026)', () {
+    // Hub bei (0, 2), Lager bei (4, 0), Fels bei (6, 3), Generator in
+    // Reichweite — eine Drohne hat genau eine Aufgabe.
+    Future<VoidTraderGame> gameWithHub({bool powered = true}) async {
       final game = await loadedGameAtOrigin(seed: 1);
-      game.inventory.add(Resource.stone, 20);
-      game.inventory.add(Resource.ore, 20);
-      game.inventory.add(Resource.component, 20);
-      final buildPosition = Vector2(3 * VoidTraderGame.tileSize, 3 * VoidTraderGame.tileSize);
-      game.simulationWorld.setTileAt(
-        4,
-        3,
-        vt_world.ZLevel.surface,
-        const vt_world.Tile(vt_world.TileType.stone),
-      );
-      game.buildAt(buildPosition, BuildingType.miningDrone);
-      // Drohnen brauchen Strom (Konzept-Neustart 28.11.2026).
-      game.simulationWorld.placeBuildingAt(-6, -6, vt_world.ZLevel.surface, BuildingType.generator);
+      const z = vt_world.ZLevel.surface;
+      game.inventory
+        ..add(Resource.stone, 20)
+        ..add(Resource.ingot, 20)
+        ..add(Resource.component, 20)
+        ..add(Resource.circuit, 10);
+      game.simulationWorld.placeBuildingAt(4, 0, z, BuildingType.storage);
+      game.registerBuilding(BuildingType.storage, 4, 0, z);
+      if (powered) game.simulationWorld.placeBuildingAt(-6, -6, z, BuildingType.generator);
+      expect(game.buildAt(Vector2(0.5, 2.5) * VoidTraderGame.tileSize, BuildingType.droneHub), isTrue);
+      game.simulationWorld.setTileAt(6, 3, z, const vt_world.Tile(vt_world.TileType.stone));
       return game;
     }
 
-    // Zyklusdauer ist 6s, Drohnen-Tick-Intervall ist 1s je update()-Aufruf
-    // (kein akkumulierender While-Loop) — sieben 1s-Ticks garantieren einen
-    // abgeschlossenen Zyklus trotz Fließkomma-Summierung von 1/6, analog zur
-    // Begründung in packages/vt_drones/test/drone_test.dart.
-    const oneCycleTicks = 7;
-
-    test('vollendeter Abbauzyklus baut das Nachbar-Tile ab und füllt das Inventar', () async {
-      final game = await buildGameWithOneMinableNeighbor();
-      final oreBefore = game.inventory.count(Resource.stone);
-
-      for (var i = 0; i < oneCycleTicks; i++) {
-        game.update(1.0);
+    void runFor(VoidTraderGame game, double seconds) {
+      for (var t = 0.0; t < seconds; t += 0.1) {
+        game.update(0.1);
       }
+    }
 
-      expect(game.inventory.count(Resource.stone), oreBefore + 1);
-      expect(
-        game.simulationWorld.tileAt(4, 3, vt_world.ZLevel.surface).type.isMinable,
-        isFalse,
-      );
-      final drone = game.drones[(x: 3, y: 3, z: vt_world.ZLevel.surface)];
-      expect(drone, isNotNull);
-      expect(drone!.status, DroneStatus.working);
+    test('eine neue Drohne fliegt zum Fels, baut ab und bringt den Stein ins Lager', () async {
+      final game = await gameWithHub();
+      const hub = (x: 0, y: 2, z: vt_world.ZLevel.surface);
+      expect(game.buildDroneAt(hub), isTrue);
+      final storage = game.storages[(x: 4, y: 0, z: vt_world.ZLevel.surface)]!;
+      final backpackStone = game.inventory.count(Resource.stone);
+
+      runFor(game, 3);
+      final drone = game.drones.single;
+      expect(drone.atHome, isFalse, reason: 'Die Drohne fliegt sichtbar los.');
+
+      runFor(game, 20);
+      expect(game.simulationWorld.tileAt(6, 3, vt_world.ZLevel.surface).type.isMinable, isFalse);
+      expect(storage.items.count(Resource.stone), 1);
+      expect(game.inventory.count(Resource.stone), backpackStone);
+      expect(game.research.stat(StatId.droneDeliveries), 1);
     });
 
-    test('Drohne wird erschöpft, sobald keine abbaubaren Nachbarn mehr übrig sind', () async {
-      final game = await buildGameWithOneMinableNeighbor();
+    test('ohne Strom bleibt die Drohne am Hub und meldet das', () async {
+      final game = await gameWithHub(powered: false);
+      game.buildDroneAt((x: 0, y: 2, z: vt_world.ZLevel.surface));
 
-      // Erster Zyklus baut den einzigen Nachbarn ab, zweiter Zyklus findet
-      // keinen mehr.
-      for (var i = 0; i < oneCycleTicks * 2; i++) {
-        game.update(1.0);
-      }
+      runFor(game, 5);
 
-      final drone = game.drones[(x: 3, y: 3, z: vt_world.ZLevel.surface)];
-      expect(drone, isNotNull);
-      expect(drone!.status, DroneStatus.depleted);
+      final drone = game.drones.single;
+      expect(drone.atHome, isTrue);
+      expect(drone.problem, DroneProblem.noPower);
+      expect(game.simulationWorld.tileAt(6, 3, vt_world.ZLevel.surface).type.isMinable, isTrue);
     });
 
-    test('Inspector zeigt Status und Energie einer platzierten Drohne', () async {
-      final game = await buildGameWithOneMinableNeighbor();
+    test('Feldarbeit pflanzt leere Äcker und erntet reife Pflanzen', () async {
+      final game = await gameWithHub();
+      const z = vt_world.ZLevel.surface;
+      game.simulationWorld.setTileAt(6, 3, z, const vt_world.Tile(vt_world.TileType.grass));
+      for (final x in [2, 3]) {
+        game.simulationWorld.setTileAt(x, 5, z, const vt_world.Tile(vt_world.TileType.farmland));
+      }
+      game.crops[(x: 2, y: 5, z: z)] = Crop()..growOvernight();
+      game.buildDroneAt((x: 0, y: 2, z: z));
+      game.cycleDroneJob(game.drones.single); // Holz
+      game.cycleDroneJob(game.drones.single); // Feldarbeit
+      expect(game.drones.single.job, DroneJob.farm);
 
-      final info = game.inspectTile(3, 3);
+      runFor(game, 20);
 
-      expect(info.details.any((line) => line.contains('Arbeitet')), isTrue);
-      expect(info.details.any((line) => line.contains('Energie')), isTrue);
+      final storage = game.storages[(x: 4, y: 0, z: z)]!;
+      expect(storage.items.count(Resource.food), game.harvestYield);
+      expect(game.crops.containsKey((x: 3, y: 5, z: z)), isTrue, reason: 'leerer Acker wurde bepflanzt');
+    });
+
+    test('Transportdrohnen bringen Nebenlager ins Hauptlager', () async {
+      final game = await gameWithHub();
+      const z = vt_world.ZLevel.surface;
+      game.simulationWorld.placeBuildingAt(-4, 4, z, BuildingType.storage);
+      game.registerBuilding(BuildingType.storage, -4, 4, z);
+      final central = game.storages[(x: 4, y: 0, z: z)]!;
+      final side = game.storages[(x: -4, y: 4, z: z)]!;
+      expect(central.central, isTrue);
+      expect(side.central, isFalse);
+      side.items.add(Resource.ore, 6);
+      game.buildDroneAt((x: 0, y: 2, z: z));
+      game.drones.single.assignJob(DroneJob.haul);
+
+      runFor(game, 20);
+
+      expect(side.items.count(Resource.ore), 0);
+      expect(central.items.count(Resource.ore), 6);
+    });
+
+    test('der Hub fasst nur begrenzt viele Drohnen', () async {
+      final game = await gameWithHub();
+      const hub = (x: 0, y: 2, z: vt_world.ZLevel.surface);
+      for (var i = 0; i < game.droneHubCapacity; i++) {
+        expect(game.buildDroneAt(hub), isTrue);
+      }
+      expect(game.buildDroneAt(hub), isFalse);
+      expect(game.feedbackMessage.value, contains('voll'));
     });
   });
 
@@ -1470,7 +1488,7 @@ void main() {
       final game = await loadedGameAtOrigin(seed: 1);
 
       game.buildAt(game.player.position, BuildingType.wall);
-      expect(game.feedbackMessage.value, contains('Nicht genug'));
+      expect(game.feedbackMessage.value, contains('fehlt'));
 
       game.inventory.add(Resource.stone, 3);
       game.buildAt(game.player.position, BuildingType.wall);
@@ -1547,8 +1565,8 @@ void main() {
 
       final harvested = game.tendFarmlandAt(game.player.position);
 
-      expect(harvested, 1);
-      expect(game.inventory.count(Resource.food), 1);
+      expect(harvested, game.harvestYield);
+      expect(game.inventory.count(Resource.food), game.harvestYield);
       expect(game.foodEverHarvested, isTrue);
       expect(game.crops, isEmpty);
     });

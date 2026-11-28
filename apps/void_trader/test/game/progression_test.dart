@@ -27,6 +27,39 @@ void main() {
     game.player.position = tileCenter(tile.x, tile.y);
   }
 
+  group('Labor ausbauen (Feedback 28.11.2026)', () {
+    test('braucht Strom und Material, danach sind Techs aus Akt 2 erforschbar', () async {
+      final game = await freshGame();
+      standAt(game, vt_world.VillageSpot.terminal);
+      final terminal = vt_world.villageBuildings.firstWhere((b) => b.type == BuildingType.terminal);
+      for (final stat in StatId.values) {
+        game.research.record(stat, 99);
+      }
+      game.research.points = 99;
+      for (final id in [TechId.workbench, TechId.stonework, TechId.smelting]) {
+        expect(game.researchTech(id), isTrue, reason: game.feedbackMessage.value);
+      }
+      expect(game.researchTech(TechId.metalwork), isFalse);
+      expect(game.feedbackMessage.value, contains('Labor'));
+
+      expect(game.upgradeLab(), isFalse);
+      expect(game.feedbackMessage.value, contains('Strom'));
+
+      game.simulationWorld.placeBuildingAt(terminal.x - 3, terminal.y, z, BuildingType.generator);
+      expect(game.upgradeLab(), isFalse);
+      expect(game.feedbackMessage.value, contains('fehlt'));
+
+      // Material liegt im Dorflager, das in Reichweite des Terminals steht.
+      final storage = vt_world.villageBuildings.firstWhere((b) => b.type == BuildingType.storage);
+      final items = game.storages[(x: storage.x, y: storage.y, z: z)]!.items;
+      labStageFor(2).upgradeCost.forEach(items.add);
+      expect(game.upgradeLab(), isTrue, reason: game.feedbackMessage.value);
+      expect(game.research.labLevel, 2);
+      expect(items.bulkUnits, 0);
+      expect(game.researchTech(TechId.metalwork), isTrue, reason: game.feedbackMessage.value);
+    });
+  });
+
   group('Tech-Tree im Spiel', () {
     test('ohne Forschung lässt sich keine Werkbank bauen', () async {
       final game = await freshGame();
@@ -226,9 +259,33 @@ void main() {
       for (var i = 0; i < 11; i++) {
         game.update(1.0);
       }
-      expect(game.inventory.count(Resource.ingot), 1);
-      expect(game.research.stat(StatId.ingotsMade), 1);
+      // Kein Lager in Reichweite: die Barren warten im Ofen aufs Abholen.
+      expect(game.research.stat(StatId.ingotsMade), 2);
+      expect(game.productionJobs.values.single.awaitingPickup, isTrue);
+      expect(game.collectProduction((x: 2, y: 0)), isTrue);
+      expect(game.inventory.count(Resource.ingot), 2);
       expect(game.productionJobs, isEmpty);
+    });
+
+    test('fertige Ware landet im Lager in Reichweite, Dauerbetrieb nimmt nur aus Lagern', () async {
+      final game = await loadedGameAtOrigin();
+      game.simulationWorld.placeBuildingAt(2, 0, z, BuildingType.smelter);
+      game.simulationWorld.placeBuildingAt(5, 0, z, BuildingType.storage);
+      game.registerBuilding(BuildingType.storage, 5, 0, z);
+      final storage = game.storages[(x: 5, y: 0, z: z)]!;
+      storage.items
+        ..add(Resource.ore, 4)
+        ..add(Resource.wood, 2);
+      game.inventory.add(Resource.ore, 10);
+      game.toggleAutoProduction((x: 2, y: 0), 'ingot');
+
+      for (var i = 0; i < 25; i++) {
+        game.update(1.0);
+      }
+
+      expect(storage.items.count(Resource.ingot), 4);
+      expect(storage.items.count(Resource.ore), 0);
+      expect(game.inventory.count(Resource.ore), 10, reason: 'Dauerbetrieb lässt den Rucksack in Ruhe');
     });
 
     test('mit Generator läuft die Produktion doppelt so schnell', () async {
@@ -242,7 +299,7 @@ void main() {
       for (var i = 0; i < 6; i++) {
         game.update(1.0);
       }
-      expect(game.inventory.count(Resource.ingot), 1);
+      expect(game.productionJobs.values.single.awaitingPickup, isTrue);
     });
 
     test('Werft ohne Strom stellt nichts her', () async {

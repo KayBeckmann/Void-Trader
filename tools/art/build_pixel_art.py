@@ -364,20 +364,33 @@ def build_buildings() -> None:
     dr.line((5, 26, 26, 26), fill=DIRT_DARK)
     save(outline(img), "buildings/market.png", "eigen")
 
-    # Forschungsterminal (2×2): Konsole mit leuchtendem Bildschirm und Antenne.
-    img = new(2 * T, 2 * T)
-    dr = ImageDraw.Draw(img)
-    sci_panel(img, (3, 9, 28, 30))
-    dr.rectangle((6, 12, 25, 22), fill=NAVY)
-    dr.rectangle((7, 13, 24, 21), fill=TEAL_DARK)
-    for i, h in enumerate((3, 6, 4, 7, 5, 2)):
-        dr.rectangle((9 + i * 3, 20 - h, 10 + i * 3, 20), fill=TEAL)
-    dr.rectangle((8, 25, 11, 27), fill=RED)
-    dr.rectangle((14, 25, 17, 27), fill=YELLOW)
-    dr.rectangle((20, 25, 23, 27), fill=TEAL)
-    dr.line((24, 9, 24, 2), fill=STONE_DARK)
-    dr.ellipse((22, 0, 26, 4), fill=BLUE_LIGHT)
-    save(outline(img), "buildings/terminal.png", "eigen")
+    # Forschungsterminal (2×2) in drei Ausbaustufen: Konsole mit Bildschirm
+    # und Antenne; das Labor bekommt ein Kabel und Kolben, das
+    # Forschungszentrum zusätzlich eine Parabolantenne.
+    for level, name in ((1, "terminal"), (2, "terminal_2"), (3, "terminal_3")):
+        img = new(2 * T, 2 * T)
+        dr = ImageDraw.Draw(img)
+        sci_panel(img, (3, 9, 28, 30), fill=STONE if level == 1 else STONE_LIGHT)
+        dr.rectangle((6, 12, 25, 22), fill=NAVY)
+        dr.rectangle((7, 13, 24, 21), fill=TEAL_DARK if level < 3 else BLUE_DEEP)
+        for i, h in enumerate((3, 6, 4, 7, 5, 2)):
+            dr.rectangle((9 + i * 3, 20 - h, 10 + i * 3, 20), fill=TEAL if level < 3 else BLUE_LIGHT)
+        dr.rectangle((8, 25, 11, 27), fill=RED)
+        dr.rectangle((14, 25, 17, 27), fill=YELLOW)
+        dr.rectangle((20, 25, 23, 27), fill=TEAL)
+        dr.line((24, 9, 24, 2), fill=STONE_DARK)
+        dr.ellipse((22, 0, 26, 4), fill=BLUE_LIGHT)
+        if level >= 2:
+            # Kolben links oben und ein Stromkabel nach unten.
+            dr.rectangle((5, 4, 7, 9), fill=STONE_LIGHT)
+            dr.ellipse((3, 2, 9, 7), fill=GRASS_MID)
+            dr.line((29, 14, 31, 14), fill=YELLOW)
+            dr.line((31, 14, 31, 30), fill=YELLOW)
+        if level >= 3:
+            dr.chord((10, 0, 20, 8), 180, 360, fill=STONE_LIGHT)
+            dr.line((15, 4, 15, 9), fill=STONE_DARK)
+            dr.point((15, 2), fill=RED)
+        save(outline(img), f"buildings/{name}.png", "eigen")
 
     # Schmelzofen (2×2): Steinofen mit Glut und Schornstein.
     img = new(2 * T, 2 * T)
@@ -429,16 +442,35 @@ def build_buildings() -> None:
     dr.rectangle((4, 9, 6, 10), fill=BLUE_LIGHT)
     save(outline(img), "buildings/pump.png", "eigen")
 
-    # Minendrohne (1×1): Schwebekörper mit Bohrer.
+    # Arbeitsdrohne (1×1, fliegt frei über der Karte): Schwebekörper mit
+    # zwei Rotoren und Greifer.
     img = new(T, T)
     dr = ImageDraw.Draw(img)
-    dr.ellipse((2, 3, 13, 11), fill=YELLOW)
-    dr.rectangle((5, 5, 10, 7), fill=NAVY)
-    dr.point((7, 6), fill=TEAL)
-    dr.polygon([(6, 11), (9, 11), (7, 15)], fill=STONE)
-    dr.line((1, 2, 4, 4), fill=STONE_DARK)
-    dr.line((14, 2, 11, 4), fill=STONE_DARK)
-    save(outline(img), "buildings/mining_drone.png", "eigen")
+    dr.line((1, 3, 5, 3), fill=STONE_DARK)
+    dr.line((10, 3, 14, 3), fill=STONE_DARK)
+    dr.line((3, 3, 5, 6), fill=STONE_DARK)
+    dr.line((12, 3, 10, 6), fill=STONE_DARK)
+    dr.ellipse((3, 5, 12, 12), fill=YELLOW)
+    dr.rectangle((5, 7, 10, 9), fill=NAVY)
+    dr.point((7, 8), fill=TEAL)
+    dr.point((8, 8), fill=TEAL)
+    dr.line((5, 12, 4, 14), fill=STONE)
+    dr.line((10, 12, 11, 14), fill=STONE)
+    save(outline(img), "buildings/drone.png", "eigen")
+
+    # Drohnenhub (2×2): Landeplattform mit Ladespulen und Antennenmast.
+    img = new(2 * T, 2 * T)
+    dr = ImageDraw.Draw(img)
+    sci_panel(img, (1, 6, 30, 30), fill=STONE, shade=STONE_DARK)
+    dr.ellipse((6, 11, 25, 28), fill=STONE_DARK)
+    dr.ellipse((9, 14, 22, 25), fill=NAVY)
+    dr.line((11, 19, 20, 19), fill=YELLOW)
+    dr.line((15, 16, 15, 23), fill=YELLOW)
+    for x, y in ((3, 8), (27, 8), (3, 27), (27, 27)):
+        dr.rectangle((x, y, x + 1, y + 1), fill=TEAL)
+    dr.rectangle((27, 0, 28, 7), fill=STONE_DARK)
+    dr.rectangle((26, 0, 29, 1), fill=RED)
+    save(outline(img), "buildings/drone_hub.png", "eigen")
 
     # Landepad (3×3): Betonfläche mit H-Markierung und Positionslichtern.
     img = new(3 * T, 3 * T)

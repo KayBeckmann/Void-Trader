@@ -98,17 +98,22 @@ void main() {
       game.player.position = tile(5, 4);
       expect(game.craftAt(tile(6, 4)), isTrue, reason: game.feedbackMessage.value);
       tick(game);
-      // 11: pflanzen
+      // 11: einlagern
+      expect(stepTitle(game), 'Rucksack und Lager');
+      final storage = vt_world.villageBuildings.firstWhere((b) => b.type == BuildingType.storage);
+      expect(game.depositToStorage((x: storage.x, y: storage.y, z: z)), greaterThan(0));
+      tick(game);
+      // 12: pflanzen
       expect(stepTitle(game), 'Felder bestellen');
       game.tendFarmlandAt(tile(-7, 0));
       tick(game);
-      // 12: schlafen
+      // 13: schlafen
       expect(stepTitle(game), 'Schlafen');
       final door = vt_world.villageSpots[vt_world.VillageSpot.playerHomeDoor]!;
       game.player.position = tile(door.x, door.y);
       expect(game.sleep(), isTrue);
       tick(game);
-      // 13: Abschluss mit „Weiter“
+      // 14: Abschluss mit „Weiter“
       expect(stepTitle(game), 'Wie es weitergeht');
       game.confirmTutorialStep();
       expect(game.tutorial.isFinished, isTrue);

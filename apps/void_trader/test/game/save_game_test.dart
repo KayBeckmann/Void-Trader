@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vt_content/vt_content.dart';
 import 'package:vt_core/vt_core.dart';
+import 'package:vt_drones/vt_drones.dart';
 import 'package:vt_world/vt_world.dart' as vt_world;
 import 'package:void_trader/app/void_trader_app.dart';
 import 'package:void_trader/game/save_game.dart';
@@ -71,6 +72,45 @@ void main() {
       expect(loaded.player.position, Vector2(100, 120));
       expect(loaded.explorationTracker.stateAt(40, 40), isNot(vt_world.VisibilityState.unseen));
       expect(loaded.shipAssembled, isTrue);
+    });
+
+    test('Lager, Drohnen, Dauerbetrieb und Laborstufe überstehen Speichern und Laden', () async {
+      final game = VoidTraderGame(seed: 1);
+      await game.onLoad();
+      game.research.unlockAll();
+      game.research.labLevel = 2;
+      final villageStorage = vt_world.villageBuildings.firstWhere((b) => b.type == BuildingType.storage);
+      game.storages[(x: villageStorage.x, y: villageStorage.y, z: z)]!.items.add(Resource.ore, 12);
+      game.inventory
+        ..add(Resource.stone, 20)
+        ..add(Resource.ingot, 10)
+        ..add(Resource.component, 10)
+        ..add(Resource.circuit, 5);
+      expect(game.buildAt(Vector2(8.5, 5.5) * VoidTraderGame.tileSize, BuildingType.droneHub), isTrue);
+      expect(game.buildDroneAt((x: 8, y: 5, z: z)), isTrue);
+      game.drones.single
+        ..assignJob(DroneJob.farm)
+        ..cargo.add(Resource.food, 2);
+      game.simulationWorld.placeBuildingAt(-8, 8, z, BuildingType.smelter);
+      game.toggleAutoProduction((x: -8, y: 8), 'ingot');
+      game.tutorial.deposited = true;
+
+      final json = jsonDecode(jsonEncode(SaveGame.capture(game))) as Map<String, dynamic>;
+      final loaded = VoidTraderGame(seed: 1);
+      await loaded.onLoad();
+      SaveGame.restore(loaded, json);
+
+      expect(loaded.research.labLevel, 2);
+      expect(loaded.storages[(x: villageStorage.x, y: villageStorage.y, z: z)]!.items.count(Resource.ore), 12);
+      expect(loaded.storages[(x: villageStorage.x, y: villageStorage.y, z: z)]!.central, isTrue);
+      final drone = loaded.drones.single;
+      expect(drone.job, DroneJob.farm);
+      expect(drone.cargo.count(Resource.food), 2);
+      expect(loaded.autoProduction[(x: -8, y: 8)], 'ingot');
+      expect(loaded.tutorial.deposited, isTrue);
+      // Neue Drohnen bekommen eine neue Nummer.
+      loaded.buildDroneAt((x: 8, y: 5, z: z));
+      expect(loaded.drones.last.id, greaterThan(drone.id));
     });
 
     test('Laden lässt Pflanzen nicht nachwachsen', () async {
