@@ -109,5 +109,14 @@ void main() {
         isEmpty,
       );
     });
+
+    test('Typänderungen werden für den Spielstand protokolliert, Wasserstände nicht', () {
+      final world = World(1);
+      world.setTileAt(30, 30, ZLevel.surface, const Tile(TileType.farmland));
+      final before = world.tileAt(31, 30, ZLevel.surface);
+      world.setTileAt(31, 30, ZLevel.surface, before.copyWith(waterLevel: before.isSolid ? 0 : 0.5));
+      expect(world.tileTypeChanges[(x: 30, y: 30, z: ZLevel.surface)], TileType.farmland);
+      expect(world.tileTypeChanges.containsKey((x: 31, y: 30, z: ZLevel.surface)), isFalse);
+    });
   });
 }

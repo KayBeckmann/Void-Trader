@@ -58,6 +58,22 @@ class Inventory {
     add(output, outputAmount);
   }
 
+  /// Spielstand: Mengen nach Ressourcenname.
+  Map<String, int> toJson() => {
+    for (final entry in _counts.entries)
+      if (entry.value > 0) entry.key.name: entry.value,
+  };
+
+  /// Ersetzt den Inhalt durch einen gespeicherten Stand; unbekannte Namen
+  /// werden übersprungen.
+  void restoreFromJson(Map<String, dynamic> json) {
+    _counts.clear();
+    for (final entry in json.entries) {
+      final resource = Resource.values.where((r) => r.name == entry.key).firstOrNull;
+      if (resource != null) _counts[resource] = (entry.value as num).toInt();
+    }
+  }
+
   /// Unveränderliche Momentaufnahme aller aktuell gehaltenen Mengen.
   Map<Resource, int> get snapshot => Map.unmodifiable(_counts);
 }

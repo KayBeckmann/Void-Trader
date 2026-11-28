@@ -72,7 +72,7 @@ NpcType _npcTypeFor(vt_world.Villager villager) {
 /// (Phase 5).
 class VoidTraderGame extends FlameGame
     with HasKeyboardHandlerComponents, TapCallbacks, PointerMoveCallbacks {
-  VoidTraderGame({int seed = 1})
+  VoidTraderGame({this.seed = 1})
     : simulationWorld = vt_world.World(seed),
       weather = WeatherSystem(seed: seed),
       _random = math.Random(seed) {
@@ -111,7 +111,18 @@ class VoidTraderGame extends FlameGame
   /// gemeinsam genutzt, damit beide exakt dasselbe Fenster zeigen.
   static const double tileSize = 32;
 
+  /// Welt-Seed — gehört zum Spielstand.
+  final int seed;
+
   final vt_world.World simulationWorld;
+
+  /// Wird regelmäßig und nach dem Schlafen aufgerufen, damit die App den
+  /// Spielstand sichert (siehe SaveGame).
+  void Function()? onAutosave;
+
+  /// Sekunden zwischen zwei automatischen Speicherungen.
+  static const double autosaveInterval = 120;
+  double _autosaveAccumulator = 0;
   final Inventory inventory = Inventory();
   final Ship ship = Ship();
   /// 24 Spielstunden dauern 15 Minuten; wach ist man von 6 bis 2 Uhr,
@@ -122,7 +133,7 @@ class VoidTraderGame extends FlameGame
   ResearchState research = ResearchState();
 
   /// Aufträge der Dorfbewohner.
-  final QuestLog quests = QuestLog();
+  QuestLog quests = QuestLog();
 
   /// Ausdauer des Spielers (Harvest-Moon-Tage).
   final Stamina stamina = Stamina();
@@ -425,6 +436,12 @@ class VoidTraderGame extends FlameGame
     _tickDialog(dt);
     _closeDistantPanels();
     _updateCamera();
+
+    _autosaveAccumulator += dt;
+    if (_autosaveAccumulator >= autosaveInterval) {
+      _autosaveAccumulator = 0;
+      onAutosave?.call();
+    }
     weather.update(dt);
     for (final npc in npcs) {
       npc.tick(dt, isDaytime: dayNightCycle.isDay);
@@ -1431,6 +1448,27 @@ class VoidTraderGame extends FlameGame
     } else if (key == LogicalKeyboardKey.f3) {
       enableDeveloperMode();
     }
+  }
+
+  /// Übernimmt einen geladenen Auftragsstand (Spielstand).
+  void restoreQuests(QuestLog log) => quests = log;
+
+  /// Stellt Tag und Uhrzeit eines Spielstands ein ([clock] = Tag +
+  /// Tageszeit). Pflanzen wachsen dabei nicht nach, Bewohner gehen direkt
+  /// an ihren Platz laut Tagesablauf.
+  void restoreClock(double clock) {
+    final now = dayNightCycle.dayNumber + dayNightCycle.timeOfDay;
+    if (clock > now) dayNightCycle.update((clock - now) * dayNightCycle.dayLengthSeconds);
+    _lastDayNumber = dayNightCycle.dayNumber;
+    for (final component in npcComponents) {
+      final villager = component.villager;
+      if (villager == null) continue;
+      final spot = vt_world.villageSpots[scheduledVillagerSpot(villager)]!;
+      component.position = _pixelForWorldTile(spot.x, spot.y);
+      component.path = [];
+      component.pathTarget = null;
+    }
+    _updateFieldOfView();
   }
 
   /// Entwicklermodus (Taste F3): alle Techs erforscht und von allem genug

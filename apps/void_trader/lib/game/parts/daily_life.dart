@@ -59,7 +59,8 @@ extension VoidTraderDailyLife on VoidTraderGame {
     }
     _advanceTo(6);
     stamina.refill();
-    feedbackMessage.value = 'Tag $currentDay beginnt. Du bist ausgeruht.';
+    feedbackMessage.value = 'Tag $currentDay beginnt. Du bist ausgeruht. Spielstand gesichert.';
+    onAutosave?.call();
     return true;
   }
 

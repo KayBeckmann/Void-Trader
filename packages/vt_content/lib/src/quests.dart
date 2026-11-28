@@ -338,4 +338,22 @@ class QuestLog {
   }
 
   int completedFor(String giverId) => _nextIndex[giverId] ?? 0;
+
+  /// Spielstand.
+  Map<String, Object> toJson() => {
+    'next': Map<String, int>.of(_nextIndex),
+    'availableFrom': Map<String, int>.of(_availableFromDay),
+    'completed': completedCount,
+    'reputation': reputation,
+  };
+
+  static QuestLog fromJson(Map<String, dynamic> json) {
+    final log = QuestLog()
+      ..completedCount = (json['completed'] as num?)?.toInt() ?? 0
+      ..reputation = (json['reputation'] as num?)?.toInt() ?? 0;
+    (json['next'] as Map? ?? const {}).forEach((key, value) => log._nextIndex[key as String] = (value as num).toInt());
+    (json['availableFrom'] as Map? ?? const {})
+        .forEach((key, value) => log._availableFromDay[key as String] = (value as num).toInt());
+    return log;
+  }
 }

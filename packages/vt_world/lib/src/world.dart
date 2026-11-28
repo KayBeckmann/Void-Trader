@@ -163,8 +163,19 @@ class World {
     final chunk = getOrCreateChunk(coord);
     final localX = _localCoord(worldX);
     final localY = _localCoord(worldY);
-    chunk.layerAt(z).setTile(localX, localY, tile);
+    final layer = chunk.layerAt(z);
+    if (layer.tileAt(localX, localY).type != tile.type) {
+      _tileTypeChanges[(x: worldX, y: worldY, z: z)] = tile.type;
+    }
+    layer.setTile(localX, localY, tile);
   }
+
+  /// Alle Kacheln, deren Typ sich gegenüber der Generierung geändert hat
+  /// (Abbau, Acker, Dorf) — Grundlage des Spielstands. Wasserstände zählen
+  /// nicht, die Fluid-Simulation stellt sie selbst wieder her.
+  final Map<({int x, int y, int z}), TileType> _tileTypeChanges = {};
+
+  Map<({int x, int y, int z}), TileType> get tileTypeChanges => Map.unmodifiable(_tileTypeChanges);
 
   /// Baut das Tile an den Welt-Tile-Koordinaten ab, falls es abbaubar ist
   /// (siehe [TileMining.isMinable]). Gibt den ursprünglichen [TileType]

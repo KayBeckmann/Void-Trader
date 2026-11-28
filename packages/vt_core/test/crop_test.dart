@@ -50,4 +50,16 @@ void main() {
       expect(stamina.fraction, 1.0);
     });
   });
+
+  group('Inventory Spielstand', () {
+    test('toJson/restoreFromJson ergeben denselben Inhalt', () {
+      final inventory = Inventory()
+        ..add(Resource.stone, 3)
+        ..add(Resource.sample, 2);
+      final restored = Inventory()
+        ..add(Resource.wood, 9)
+        ..restoreFromJson(inventory.toJson());
+      expect(restored.snapshot, inventory.snapshot);
+    });
+  });
 }

@@ -1,5 +1,6 @@
 import 'package:test/test.dart';
 import 'package:vt_content/vt_content.dart';
+import 'package:vt_core/vt_core.dart';
 
 void main() {
   group('Tech-Tree', () {
@@ -93,6 +94,29 @@ void main() {
       expect(recipeById('ingot').station, BuildingType.smelter);
       expect(recipeById('ingot').durationSeconds, greaterThan(0));
       expect(recipesFor(BuildingType.shipyard).map((r) => r.id), ['hullPlate', 'thruster', 'navCore']);
+    });
+  });
+
+  group('Spielstand', () {
+    test('ResearchState übersteht toJson/fromJson', () {
+      final state = ResearchState()..record(StatId.woodGathered, 7);
+      state.points = 4;
+      state.research(TechId.workbench);
+      final restored = ResearchState.fromJson(state.toJson());
+      expect(restored.points, state.points);
+      expect(restored.isResearched(TechId.workbench), isTrue);
+      expect(restored.stat(StatId.woodGathered), 7);
+      // Bereits gemeldete Meilensteine werden nicht erneut belohnt.
+      expect(restored.record(StatId.woodGathered), isEmpty);
+    });
+
+    test('QuestLog übersteht toJson/fromJson', () {
+      final log = QuestLog();
+      log.turnIn('mara', 0, Inventory()..add(Resource.wood, 3));
+      final restored = QuestLog.fromJson(log.toJson());
+      expect(restored.completedCount, 1);
+      expect(restored.currentFor('mara', 0), isNull);
+      expect(restored.currentFor('mara', 1)?.id, 'mara_2');
     });
   });
 }

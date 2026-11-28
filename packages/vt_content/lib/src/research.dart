@@ -100,6 +100,34 @@ class ResearchState {
   bool hasEffect(TechEffect effect) =>
       _researched.any((id) => techFor(id).effects.contains(effect));
 
+  /// Spielstand: Punkte, erforschte Techs, Zähler und gemeldete Meilensteine.
+  Map<String, Object> toJson() => {
+    'points': points,
+    'researched': [for (final id in _researched) id.name],
+    'stats': {for (final entry in _stats.entries) entry.key.name: entry.value},
+    'announced': [for (final id in _announcedMilestones) id.name],
+  };
+
+  /// Gegenstück zu [toJson]; unbekannte Namen (ältere Spielstände) werden
+  /// übersprungen.
+  static ResearchState fromJson(Map<String, dynamic> json) {
+    final state = ResearchState()..points = (json['points'] as num?)?.toInt() ?? 0;
+    for (final name in (json['researched'] as List? ?? const [])) {
+      final id = TechId.values.where((t) => t.name == name).firstOrNull;
+      if (id != null) state._researched.add(id);
+    }
+    for (final name in (json['announced'] as List? ?? const [])) {
+      final id = TechId.values.where((t) => t.name == name).firstOrNull;
+      if (id != null) state._announcedMilestones.add(id);
+    }
+    final stats = json['stats'] as Map? ?? const {};
+    for (final entry in stats.entries) {
+      final id = StatId.values.where((s) => s.name == entry.key).firstOrNull;
+      if (id != null) state._stats[id] = (entry.value as num).toInt();
+    }
+    return state;
+  }
+
   /// Schaltet alles frei — für Tests und den Entwicklermodus.
   void unlockAll() => _researched.addAll(TechId.values);
 }

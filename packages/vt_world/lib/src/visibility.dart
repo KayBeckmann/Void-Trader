@@ -70,6 +70,11 @@ class ExplorationTracker {
     return VisibilityState.unseen;
   }
 
+  /// Alle entdeckten Kacheln je Ebene — für den Spielstand.
+  Map<int, Set<({int x, int y})>> get discoveredByLevel => {
+    for (final entry in _discoveredByZ.entries) entry.key: Set.unmodifiable(entry.value),
+  };
+
   /// Anzahl entdeckter Tiles auf Ebene [z] (Default: Oberfläche).
   int discoveredCountAt({int z = ZLevel.surface}) =>
       (_discoveredByZ[z] ?? const {}).length;
