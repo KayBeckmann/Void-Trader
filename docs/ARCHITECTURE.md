@@ -38,6 +38,23 @@ plus Meilensteine), Harvest-Moon-Tage mit Ausdauer und Schlaf, Produktion
 (Schmelzofen, Generator, Raffinerie, Werft). Akt 3 endet mit dem Start des
 eigenen Schiffs vom eigenen Landepad; erst danach ist die Systemkarte frei.
 
+Seit dem ersten Durchspielen (Feedback 28.11.2026) ist das Startdorf die
+Lernphase (Ziel: unter einer Stunde); die eigentliche Kolonie entsteht
+später auf einem anderen Planeten.
+
+- **Lager** (`parts/logistics.dart`): Rucksack mit 40 Plätzen, jedes Lager
+  hat eigenen Inhalt. Stationen, Baustellen und Labor nehmen Material aus
+  Rucksack plus Lagern in Reichweite (`MaterialSupply`); Öfen liefern ins
+  nächste Lager, optional im Dauerbetrieb.
+- **Drohnen** (`vt_drones` + `parts/drones.dart`): Zustandsautomat je Drohne
+  (Hub → Ziel → Lager → Laden), die Spielschicht liefert Ziele und Wirkung
+  über `DroneWorld`. Aufträge: Abbau, Holz, Feldarbeit, Transport ins
+  Hauptlager. `DroneLayerComponent` zeichnet sie jeden Frame.
+- **Labor**: Das Forschungsterminal hat drei Stufen (`labStages`); eine Tech
+  braucht die Stufe ihres Akts. Ausbau kostet Material und Strom.
+- **Reichweiten** (`rangeOf`): Lager 12, Generator 10, Pumpe 4, Drohnenhub
+  12 — als blaues Feld beim Bauen und bei offenem Menü.
+
 Spielstand: `lib/game/save_game.dart` sichert Änderungen gegenüber der aus
 dem Seed erzeugten Welt plus Spielerzustand (Autosave alle zwei Minuten und
 nach dem Schlafen, `shared_preferences`, im Web LocalStorage).
