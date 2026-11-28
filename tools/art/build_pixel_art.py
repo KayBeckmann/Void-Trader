@@ -563,6 +563,22 @@ def build_buildings() -> None:
     dr.rectangle((5, 10, 10, 11), fill=ORANGE)
     save(outline(img), "buildings/elevator.png", "eigen")
 
+    # Stromkabel (1×1, begehbar): Leitung am Boden, waagerecht, senkrecht
+    # und als Verteiler.
+    for name, horizontal, vertical in (("cable_h", True, False), ("cable_v", False, True), ("cable_x", True, True)):
+        img = new(T, T)
+        dr = ImageDraw.Draw(img)
+        if horizontal:
+            dr.rectangle((0, 7, 15, 8), fill=NAVY)
+            dr.line((0, 7, 15, 7), fill=ORANGE)
+        if vertical:
+            dr.rectangle((7, 0, 8, 15), fill=NAVY)
+            dr.line((7, 0, 7, 15), fill=ORANGE)
+        if horizontal and vertical:
+            dr.rectangle((5, 5, 10, 10), fill=STONE_DARK)
+            dr.rectangle((6, 6, 9, 9), fill=YELLOW)
+        save(img, f"buildings/{name}.png", "eigen")
+
     # Landepad (3×3): Betonfläche mit H-Markierung und Positionslichtern.
     img = new(3 * T, 3 * T)
     dr = ImageDraw.Draw(img)

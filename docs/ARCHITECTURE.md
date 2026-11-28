@@ -54,13 +54,15 @@ später auf einem anderen Planeten.
   braucht die Stufe ihres Akts. Ausbau kostet Material und Strom.
 - **Reichweiten** (`rangeOf`): Lager 12, Generator 10, Pumpe 4, Drohnenhub
   12 — als blaues Feld beim Bauen und bei offenem Menü.
-- **Strom** (`parts/power.dart`, `vt_content/power.dart`): ein Netz für die
-  ganze Kolonie. Kraftwerke liefern Leistung (Generator mit Holz/Kohle/
+- **Strom** (`parts/power.dart`, `vt_content/power.dart`): getrennte Netze,
+  jedes mit eigener Bilanz und eigenen Akkus. Ein Netz bilden Gebäude im
+  Umkreis 10 eines Kraftwerks oder Akkus, Stromkabel (begehbar, verbinden
+  direkte Nachbarn) und der Schacht eines Förderaufzugs (`_rebuildPowerNetworks`,
+  Union-Find je Netzschritt). Kraftwerke liefern Leistung (Generator mit Holz/Kohle/
   Treibstoff, Solarzelle bei Tag, Windrad je Wetter, Wasserkraftwerk am
   Wasser), Verbraucher brauchen sie (Öfen, Werft, Hub, Labor, Aufzug) und
-  arbeiten anteilig zur Deckung (`PowerBalance`). Angeschlossen ist, wer
-  höchstens 10 Kacheln von einem Kraftwerk oder Akku entfernt steht; Akkus
-  puffern Überschuss.
+  arbeiten anteilig zur Deckung ihres Netzes (`PowerBalance`). Die
+  Statusleiste zeigt das Netz am Standort und warnt vor Mangel anderswo.
 - **Förderaufzug**: steht neben einem Höhleneingang, hebt Material aus Lagern
   der unteren Ebenen am Schacht ins nächste Lager oben und schließt Gebäude
   unten im Umkreis des Schachts ans Netz an. Kohle kommt aus Höhlenflözen

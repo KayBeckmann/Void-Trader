@@ -15,11 +15,38 @@ class GeneratorState {
   GeneratorState({this.fuelSeconds = 0, this.burnFuel = false, this.burning});
 }
 
-/// Stromnetz (Feedback 28.11.2026: „Leistung und Verbrauch“, „Generatoren
-/// brauchen Brennstoffe“, PV, Wind, Wasser, Akkus). Alle Kraftwerke speisen
-/// ein gemeinsames Netz; ein Verbraucher ist angeschlossen, wenn ein
-/// Kraftwerk oder Akku höchstens [generatorRange] Kacheln entfernt steht —
-/// oder er unter einem Förderaufzug in Reichweite des Schachts liegt.
+/// Ein zusammenhängendes Stromnetz mit eigener Bilanz (Feedback 28.11.2026:
+/// „Überschuss am einen Ende kann durch Entfernung einen Mangel am anderen
+/// Ende erzeugen“).
+class PowerNetwork {
+  /// Gebäude (Anker samt Ebene) und Kabelkacheln dieses Netzes.
+  final List<({int x, int y, int z})> members = [];
+
+  double supply = 0;
+  double demand = 0;
+  double satisfaction = 1;
+  double batteryStored = 0;
+  double batteryCapacity = 0;
+
+  /// Ob das Netz überhaupt etwas liefern kann (Kraftwerk oder Akku).
+  bool get live => supply > 0 || batteryStored > 0;
+
+  /// Ob der Bedarf gerade nicht gedeckt ist.
+  bool get short => demand > 0 && (!live || satisfaction < 0.999);
+
+  /// „6/15 · 80 %“ — Bedarf, Leistung, Akkustand.
+  String get label {
+    final battery = batteryCapacity <= 0 ? '' : ' · ${(batteryStored / batteryCapacity * 100).round()} %';
+    return '${demand.round()}/${supply.round()}$battery';
+  }
+}
+
+/// Stromnetze (Feedback 28.11.2026: „Leistung und Verbrauch“, Brennstoffe,
+/// PV, Wind, Wasser, Akkus, Stromkabel). Gebäude gehören zum selben Netz,
+/// wenn ein Kraftwerk oder Akku höchstens [generatorRange] Kacheln von ihnen
+/// entfernt steht, wenn ein Stromkabel sie verbindet oder wenn sie unter
+/// einem Förderaufzug in Reichweite seines Schachts liegen. Jedes Netz hat
+/// seine eigene Bilanz.
 extension VoidTraderPower on VoidTraderGame {
   static const Set<BuildingType> _gridNodes = {
     BuildingType.generator,
@@ -35,46 +62,112 @@ extension VoidTraderPower on VoidTraderGame {
   /// Einheiten, die ein voll versorgter Förderaufzug pro Sekunde hebt.
   static const double elevatorUnitsPerSecond = 2;
 
-  /// Gesamtladung und -kapazität aller Akkus.
-  double get batteryStored => batteries.values.fold(0.0, (sum, charge) => sum + charge);
-  double get batteryCapacityTotal => batteries.length * batteryCapacity;
+  /// Längste Kabelstrecke, die sich in einem Zug legen lässt.
+  static const int maxCableLength = 40;
+
+  /// Gebäude, die zu einem Stromnetz gehören können.
+  static bool _isPowerNode(BuildingType type) =>
+      _gridNodes.contains(type) || powerDemand.containsKey(type) || type == BuildingType.cable;
+
+  /// Das Netz des Gebäudes mit Anker [anchor] auf Ebene [z], oder `null`.
+  PowerNetwork? networkAt(({int x, int y}) anchor, {int? z}) {
+    final index = _networkIndex[(x: anchor.x, y: anchor.y, z: z ?? currentZLevel.value)];
+    return index == null ? null : powerNetworks[index];
+  }
 
   /// Wie gut ein Gebäude gerade versorgt ist: 0 = kein Strom, 1 = voll.
   double powerFactor(({int x, int y}) anchor, {int? z, BuildingType? type}) {
-    final level = z ?? currentZLevel.value;
-    final footprintType = type ?? simulationWorld.buildingAt(anchor.x, anchor.y, level);
-    if (footprintType == null || !_isConnected(anchor, footprintType, level)) return 0;
-    final balance = powerBalance;
-    if (balance.supply <= 0 && batteryStored <= 0) return 0;
-    return balance.satisfaction;
+    final network = networkAt(anchor, z: z);
+    if (network == null || !network.live) return 0;
+    return network.satisfaction;
   }
 
   /// Ob ein Gebäude Strom hat (irgendetwas davon).
   bool isPowered(({int x, int y}) anchor, {int? z, BuildingType? type}) => powerFactor(anchor, z: z, type: type) > 0;
 
-  /// Ob ein Gebäude ans Netz angeschlossen ist (unabhängig davon, ob gerade
-  /// genug Strom fließt).
-  bool _isConnected(({int x, int y}) anchor, BuildingType type, int z) {
-    for (final building in simulationWorld.buildingsOn(z)) {
-      if (!_gridNodes.contains(building.type)) continue;
-      if (_footprintGap((x: building.x, y: building.y), building.type, anchor, type) <= generatorRange) return true;
+  /// Teilt alle Stromgebäude und Kabel in zusammenhängende Netze auf.
+  void _rebuildPowerNetworks() {
+    final nodes = <({({int x, int y, int z}) key, BuildingType type})>[];
+    final indexOf = <({int x, int y, int z}), int>{};
+    for (final z in vt_world.ZLevel.all) {
+      for (final building in simulationWorld.buildingsOn(z)) {
+        if (!_isPowerNode(building.type)) continue;
+        final key = (x: building.x, y: building.y, z: z);
+        indexOf[key] = nodes.length;
+        nodes.add((key: key, type: building.type));
+      }
     }
-    // Unter Tage: Strom kommt über den Schacht eines Förderaufzugs.
-    for (final entry in elevators.entries) {
-      final elevatorZ = entry.key.z;
-      if (z >= elevatorZ || !VoidTraderGame._caveShaftLevels.contains(z)) continue;
-      if (_distanceToFootprint(entry.value, anchor, type) > storageRange) continue;
-      if (_isConnectedOnLevel((x: entry.key.x, y: entry.key.y), BuildingType.elevator, elevatorZ)) return true;
+    final parent = List<int>.generate(nodes.length, (i) => i);
+    int find(int i) {
+      while (parent[i] != i) {
+        parent[i] = parent[parent[i]];
+        i = parent[i];
+      }
+      return i;
     }
-    return false;
-  }
 
-  bool _isConnectedOnLevel(({int x, int y}) anchor, BuildingType type, int z) {
-    for (final building in simulationWorld.buildingsOn(z)) {
-      if (!_gridNodes.contains(building.type)) continue;
-      if (_footprintGap((x: building.x, y: building.y), building.type, anchor, type) <= generatorRange) return true;
+    void union(int a, int b) => parent[find(a)] = find(b);
+
+    for (var i = 0; i < nodes.length; i++) {
+      final node = nodes[i];
+      final anchor = (x: node.key.x, y: node.key.y);
+      if (_gridNodes.contains(node.type)) {
+        // Kraftwerke und Akkus versorgen alles im Umkreis.
+        for (var j = 0; j < nodes.length; j++) {
+          final other = nodes[j];
+          if (i == j || other.key.z != node.key.z || other.type == BuildingType.cable) continue;
+          if (_footprintGap(anchor, node.type, (x: other.key.x, y: other.key.y), other.type) <= generatorRange) {
+            union(i, j);
+          }
+        }
+      } else if (node.type == BuildingType.cable) {
+        // Kabel verbinden sich mit Kabeln und Gebäuden direkt daneben.
+        for (final (dx, dy) in const [(1, 0), (-1, 0), (0, 1), (0, -1)]) {
+          final neighbor = simulationWorld.buildingAnchorAt(node.key.x + dx, node.key.y + dy, node.key.z);
+          if (neighbor == null) continue;
+          final j = indexOf[(x: neighbor.x, y: neighbor.y, z: node.key.z)];
+          if (j != null) union(i, j);
+        }
+      } else if (node.type == BuildingType.elevator) {
+        // Der Förderaufzug führt Strom den Schacht hinunter.
+        final shaft = elevators[node.key];
+        if (shaft == null) continue;
+        for (var j = 0; j < nodes.length; j++) {
+          final other = nodes[j];
+          if (other.key.z >= node.key.z || !VoidTraderGame._caveShaftLevels.contains(other.key.z)) continue;
+          if (_distanceToFootprint(shaft, (x: other.key.x, y: other.key.y), other.type) <= storageRange) union(i, j);
+        }
+      }
     }
-    return false;
+
+    final byRoot = <int, int>{};
+    final networks = <PowerNetwork>[];
+    _networkIndex.clear();
+    for (var i = 0; i < nodes.length; i++) {
+      final root = find(i);
+      final index = byRoot.putIfAbsent(root, () {
+        networks.add(PowerNetwork());
+        return networks.length - 1;
+      });
+      networks[index].members.add(nodes[i].key);
+      _networkIndex[nodes[i].key] = index;
+    }
+    // Bilanz aus dem letzten Schritt übernehmen, bis neu gerechnet ist.
+    for (final network in networks) {
+      final previous = powerNetworks.where((p) => p.members.contains(network.members.first)).firstOrNull;
+      if (previous == null) continue;
+      network
+        ..supply = previous.supply
+        ..demand = previous.demand
+        ..satisfaction = previous.satisfaction;
+    }
+    for (final network in networks) {
+      final ownBatteries = network.members.where(batteries.containsKey);
+      network
+        ..batteryStored = ownBatteries.fold(0.0, (sum, key) => sum + batteries[key]!)
+        ..batteryCapacity = ownBatteries.length * batteryCapacity;
+    }
+    powerNetworks = networks;
   }
 
   /// Was ein Kraftwerk ohne Brennstoff gerade liefert: Sonne nur bei Tag
@@ -129,58 +222,58 @@ extension VoidTraderPower on VoidTraderGame {
     }
   }
 
-  /// Ein Netzschritt: Bedarf zählen, Sonne/Wind/Wasser, Generatoren nach
-  /// Bedarf anwerfen (Brennstoff aus Lagern in Reichweite), Akkus laden oder
-  /// leeren, dann Förderaufzüge heben lassen.
+  /// Ein Netzschritt: Netze bilden, je Netz Bedarf zählen, Sonne/Wind/
+  /// Wasser, Generatoren nach Bedarf (Brennstoff aus Lagern in Reichweite),
+  /// Akkus laden oder leeren — dann Förderaufzüge heben lassen.
   void _tickPower(double dt) {
-    var demand = 0.0;
-    var renewable = 0.0;
-    final generatorAnchors = <({int x, int y, int z})>[];
-    for (final z in vt_world.ZLevel.all) {
-      for (final building in simulationWorld.buildingsOn(z)) {
-        final anchor = (x: building.x, y: building.y);
-        if (building.type == BuildingType.generator) {
-          generatorAnchors.add((x: building.x, y: building.y, z: z));
+    _rebuildPowerNetworks();
+    for (final network in powerNetworks) {
+      var demand = 0.0;
+      var renewable = 0.0;
+      final ready = <({({int x, int y, int z}) key, GeneratorState state})>[];
+      for (final key in network.members) {
+        final type = simulationWorld.buildingAt(key.x, key.y, key.z);
+        if (type == null) continue;
+        final anchor = (x: key.x, y: key.y);
+        if (type == BuildingType.generator) {
+          final state = generators.putIfAbsent(key, GeneratorState.new);
+          if (state.fuelSeconds > 0 || _hasFuelNear(key, state)) ready.add((key: key, state: state));
           continue;
         }
-        renewable += renewableOutput(building.type, anchor, z);
-        if (powerDemand.containsKey(building.type) && _isConnected(anchor, building.type, z)) {
-          demand += _demandOf(building.type, anchor, z);
+        renewable += renewableOutput(type, anchor, key.z);
+        demand += _demandOf(type, anchor, key.z);
+      }
+
+      // Generatoren mit Brennstoff stellen ihre volle Leistung bereit,
+      // verbrennen aber nur anteilig, so viel wie Sonne, Wind und Wasser
+      // nicht decken — solange Akkus im Netz Platz haben, laufen sie voll.
+      final batteryRoom = network.batteryCapacity - network.batteryStored;
+      final generatorCapacity = ready.length * powerOutput[BuildingType.generator]!;
+      final load = generatorCapacity <= 0
+          ? 0.0
+          : batteryRoom > 0
+          ? 1.0
+          : ((demand - renewable) / generatorCapacity).clamp(0.0, 1.0);
+      if (load > 0) {
+        for (final generator in ready) {
+          if (generator.state.fuelSeconds <= 0 && !_refuel(generator.key, generator.state)) continue;
+          generator.state.fuelSeconds -= dt * load;
         }
       }
-    }
 
-    // Generatoren mit Brennstoff stellen ihre volle Leistung bereit, verbrennen
-    // aber nur anteilig, so viel wie Sonne, Wind und Wasser nicht decken —
-    // solange Akkus Platz haben, laufen sie voll.
-    final batteryRoom = batteryCapacityTotal - batteryStored;
-    final ready = <({({int x, int y, int z}) key, GeneratorState state})>[];
-    for (final key in generatorAnchors) {
-      final state = generators.putIfAbsent(key, GeneratorState.new);
-      if (state.fuelSeconds > 0 || _hasFuelNear(key, state)) ready.add((key: key, state: state));
+      final balance = PowerBalance.compute(
+        supply: renewable + generatorCapacity,
+        demand: demand,
+        batteryStored: network.batteryStored,
+        batteryRoom: batteryRoom,
+        dt: dt,
+      );
+      network
+        ..supply = balance.supply
+        ..demand = balance.demand
+        ..satisfaction = balance.satisfaction;
+      _applyBatteryDelta(network, balance.batteryDelta);
     }
-    final generatorCapacity = ready.length * powerOutput[BuildingType.generator]!;
-    final load = generatorCapacity <= 0
-        ? 0.0
-        : batteryRoom > 0
-        ? 1.0
-        : ((demand - renewable) / generatorCapacity).clamp(0.0, 1.0);
-    if (load > 0) {
-      for (final generator in ready) {
-        if (generator.state.fuelSeconds <= 0 && !_refuel(generator.key, generator.state)) continue;
-        generator.state.fuelSeconds -= dt * load;
-      }
-    }
-    final supply = renewable + generatorCapacity;
-
-    powerBalance = PowerBalance.compute(
-      supply: supply,
-      demand: demand,
-      batteryStored: batteryStored,
-      batteryRoom: batteryRoom,
-      dt: dt,
-    );
-    _applyBatteryDelta(powerBalance.batteryDelta);
     _tickElevators(dt);
   }
 
@@ -223,16 +316,18 @@ extension VoidTraderPower on VoidTraderGame {
     return false;
   }
 
-  void _applyBatteryDelta(double delta) {
-    if (delta == 0 || batteries.isEmpty) return;
+  void _applyBatteryDelta(PowerNetwork network, double delta) {
+    if (delta == 0) return;
     var left = delta;
-    for (final key in batteries.keys.toList()) {
-      final charge = batteries[key]!;
+    for (final key in network.members) {
+      final charge = batteries[key];
+      if (charge == null) continue;
       final next = (charge + left).clamp(0.0, batteryCapacity);
       left -= next - charge;
       batteries[key] = next;
       if (left.abs() < 1e-9) break;
     }
+    network.batteryStored = (network.batteryStored + delta - left).clamp(0.0, network.batteryCapacity);
   }
 
   /// Sucht neben ([x], [y]) auf Ebene [z] einen Höhleneingang, der weiter
@@ -290,23 +385,139 @@ extension VoidTraderPower on VoidTraderGame {
     }
   }
 
-  /// Ob es irgendein Kraftwerk oder einen Akku gibt.
-  bool get hasPowerGrid =>
-      generators.isNotEmpty ||
-      batteries.isNotEmpty ||
-      vt_world.ZLevel.all.any((z) => simulationWorld.buildingsOn(z).any((b) => _gridNodes.contains(b.type)));
+  /// Ob es irgendein Stromnetz gibt.
+  bool get hasPowerGrid => powerNetworks.any((n) => n.members.any((key) {
+    final type = simulationWorld.buildingAt(key.x, key.y, key.z);
+    return type != null && _gridNodes.contains(type);
+  }));
 
-  /// „6/10 · 80 %“ — Bedarf, Leistung, Akkustand — für die Statusleiste.
-  String get powerShortLabel {
-    final balance = powerBalance;
-    final battery = batteries.isEmpty ? '' : ' · ${(batteryStored / batteryCapacityTotal * 100).round()} %';
-    return '${balance.demand.round()}/${balance.supply.round()}$battery';
+  /// Das Netz, in dem der Spieler gerade steht: das eines Kraftwerks, Akkus
+  /// oder Kabels in Reichweite.
+  PowerNetwork? get networkNearPlayer {
+    final here = _worldTileFor(player.position);
+    final z = currentZLevel.value;
+    PowerNetwork? best;
+    var bestDistance = generatorRange + 1;
+    for (final network in powerNetworks) {
+      for (final key in network.members) {
+        if (key.z != z) continue;
+        final type = simulationWorld.buildingAt(key.x, key.y, z);
+        if (type == null) continue;
+        final reach = _gridNodes.contains(type) ? generatorRange : 1;
+        final distance = _distanceToFootprint(here, (x: key.x, y: key.y), type);
+        if (distance <= reach && distance < bestDistance) {
+          bestDistance = distance;
+          best = network;
+        }
+      }
+    }
+    return best;
   }
 
-  /// „Strom 14/20“ als kurzer Text fürs HUD.
-  String get powerSummary {
-    final balance = powerBalance;
-    final battery = batteries.isEmpty ? '' : ' · Akku ${(batteryStored / batteryCapacityTotal * 100).round()} %';
-    return 'Strom ${balance.demand.round()}/${balance.supply.round()}$battery';
+  /// Statusleiste: das Netz am Standort, dazu ein Hinweis auf Mangel in
+  /// anderen Netzen.
+  String get powerStatusLabel {
+    final local = networkNearPlayer;
+    final shortElsewhere = powerNetworks.where((n) => n != local && n.short && _hasProducerOrConsumer(n)).length;
+    final warning = shortElsewhere == 0 ? '' : ' · $shortElsewhere ${shortElsewhere == 1 ? 'Netz' : 'Netze'} mit Mangel';
+    if (local == null) {
+      final count = powerNetworks.where(_hasProducerOrConsumer).length;
+      return '$count ${count == 1 ? 'Netz' : 'Netze'}$warning';
+    }
+    return '${local.label}$warning';
+  }
+
+  /// Ob irgendein Netz zu wenig Strom hat.
+  bool get anyNetworkShort => powerNetworks.any((n) => n.short);
+
+  bool _hasProducerOrConsumer(PowerNetwork network) => network.members.any((key) {
+    final type = simulationWorld.buildingAt(key.x, key.y, key.z);
+    return type != null && type != BuildingType.cable;
+  });
+
+  /// „Netz: Strom 6/15 · Akku 80 %“ für das Netz eines Gebäudes.
+  String networkSummary(({int x, int y}) anchor, {int? z}) {
+    final network = networkAt(anchor, z: z);
+    if (network == null) return 'Nicht am Stromnetz.';
+    final battery = network.batteryCapacity <= 0
+        ? ''
+        : ' · Akku ${(network.batteryStored / network.batteryCapacity * 100).round()} %';
+    final others = powerNetworks.length > 1 ? ' (eines von ${powerNetworks.length} Netzen)' : '';
+    return 'Netz: Bedarf ${network.demand.round()}, Leistung ${network.supply.round()}$battery$others';
+  }
+
+  /// Die Kacheln einer Kabelstrecke von [from] nach [to]: erst waagerecht,
+  /// dann senkrecht.
+  List<({int x, int y})> cablePath(({int x, int y}) from, ({int x, int y}) to) {
+    final path = <({int x, int y})>[];
+    final stepX = to.x >= from.x ? 1 : -1;
+    for (var x = from.x; x != to.x + stepX; x += stepX) {
+      path.add((x: x, y: from.y));
+    }
+    final stepY = to.y >= from.y ? 1 : -1;
+    for (var y = from.y + stepY; to.y != from.y && y != to.y + stepY; y += stepY) {
+      path.add((x: to.x, y: y));
+    }
+    return path;
+  }
+
+  /// Vorschau der Kabelstrecke vom gesetzten Startpunkt zur Maus.
+  List<({int x, int y})> get cablePreview {
+    final start = cableStart;
+    final end = hoveredTile.value;
+    if (start == null || end == null || selectedBuildingType.value != BuildingType.cable) return const [];
+    return cablePath(start, end);
+  }
+
+  /// Kabel legen (Werkzeug Bauen, Stromkabel): erster Klick setzt den
+  /// Startpunkt, der zweite legt die Strecke. Kosten je neuer Kachel, aus
+  /// Rucksack und Lagern in Reichweite des Spielers.
+  bool layCableAt(Vector2 worldPosition) {
+    final tile = _worldTileFor(worldPosition);
+    final start = cableStart;
+    if (start == null) {
+      if (!research.isBuildingUnlocked(BuildingType.cable)) return buildAt(worldPosition, BuildingType.cable);
+      cableStart = tile;
+      feedbackMessage.value = 'Kabel: Startpunkt gesetzt — jetzt auf den Endpunkt klicken (Esc bricht ab).';
+      return false;
+    }
+    cableStart = null;
+    final z = currentZLevel.value;
+    final path = cablePath(start, tile);
+    if (path.length > maxCableLength) {
+      feedbackMessage.value = 'Zu lang: höchstens $maxCableLength Kacheln am Stück.';
+      return false;
+    }
+    final fresh = <({int x, int y})>[];
+    for (final step in path) {
+      final existing = simulationWorld.buildingAt(step.x, step.y, z);
+      if (existing == BuildingType.cable) continue;
+      if (existing != null || !simulationWorld.tileAt(step.x, step.y, z).isWalkable) {
+        feedbackMessage.value = 'Die Strecke ist bei (${step.x}, ${step.y}) blockiert.';
+        return false;
+      }
+      fresh.add(step);
+    }
+    if (fresh.isEmpty) {
+      feedbackMessage.value = 'Hier liegt schon Kabel.';
+      return false;
+    }
+    final cost = {
+      for (final entry in buildingDefinitionFor(BuildingType.cable).buildCost.entries) entry.key: entry.value * fresh.length,
+    };
+    final supply = supplyAtPlayer;
+    if (!supply.hasAll(cost)) {
+      feedbackMessage.value = 'Für ${fresh.length} Kabel fehlt: ${missingText(cost, supply)}.';
+      return false;
+    }
+    supply.take(cost);
+    for (final step in fresh) {
+      simulationWorld.placeBuildingAt(step.x, step.y, z, BuildingType.cable);
+      ownedBuildings.add((x: step.x, y: step.y, z: z));
+    }
+    builtBuildingTypes.add(BuildingType.cable);
+    _rebuildPowerNetworks();
+    feedbackMessage.value = '${fresh.length} Kabel verlegt.';
+    return true;
   }
 }

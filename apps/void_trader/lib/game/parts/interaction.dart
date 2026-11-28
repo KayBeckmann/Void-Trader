@@ -332,7 +332,7 @@ extension VoidTraderInteraction on VoidTraderGame {
               _ => 'Gleichmäßig, solange Wasser daneben fließt.',
             },
             'Verbindet Gebäude im Umkreis von $generatorRange Kacheln mit dem Netz.',
-            powerSummary,
+            networkSummary(anchor, z: z),
           ],
         );
       case BuildingType.battery:
@@ -342,7 +342,7 @@ extension VoidTraderInteraction on VoidTraderGame {
           info: [
             'Ladung: ${(charge / batteryCapacity * 100).round()} %',
             'Speichert Überschuss und gibt ihn ab, wenn die Kraftwerke nicht reichen.',
-            powerSummary,
+            networkSummary(anchor, z: z),
           ],
         );
       case BuildingType.elevator:
@@ -368,6 +368,14 @@ extension VoidTraderInteraction on VoidTraderGame {
           info: [
             'Pumpt Wasser im Umkreis von $pumpRange Kacheln ab.',
             _findFloodedTileNear(anchor, z) != null ? 'Pumpt gerade.' : 'Alles trocken.',
+          ],
+        );
+      case BuildingType.cable:
+        return BuildingPanelState(
+          title: title,
+          info: [
+            networkSummary(anchor, z: z),
+            'Verbindet Gebäude und Kabel direkt daneben mit diesem Netz.',
           ],
         );
       case BuildingType.well:
@@ -473,7 +481,7 @@ extension VoidTraderInteraction on VoidTraderGame {
             '${state.burnFuel ? ', ${stock(Resource.fuel)}' : ''}',
         'Holz brennt ${fuelBurnSeconds[Resource.wood]!.round()} s, Kohle ${fuelBurnSeconds[Resource.coal]!.round()} s, '
             'Treibstoff ${fuelBurnSeconds[Resource.fuel]!.round()} s · läuft nur bei Bedarf.',
-        powerSummary,
+        networkSummary(anchor, z: z),
       ],
       actions: [
         BuildingAction(label: 'Nachlegen', detail: 'Eine Einheit aus dem Rucksack', run: () => feedGenerator(key)),

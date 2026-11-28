@@ -48,17 +48,18 @@ void main() {
   });
 
   group('BuildingMovement', () {
-    test('jedes Gebäude blockiert die Bewegung, außer der Leiter (Roadmap MOV-01)', () {
+    test('jedes Gebäude blockiert die Bewegung, außer Leiter und Stromkabel (Roadmap MOV-01)', () {
       for (final type in BuildingType.values) {
-        if (type == BuildingType.ladder) continue;
+        if (type == BuildingType.ladder || type == BuildingType.cable) continue;
         expect(type.blocksMovement, isTrue, reason: '$type sollte blockieren');
       }
     });
 
     test(
-      'Leiter blockiert bewusst nicht (Roadmap: Klettermechanik Hügel↔Berge)',
+      'Leiter und Kabel blockieren bewusst nicht (Klettermechanik, begehbare Leitungen)',
       () {
         expect(BuildingType.ladder.blocksMovement, isFalse);
+        expect(BuildingType.cable.blocksMovement, isFalse);
       },
     );
   });
