@@ -8,19 +8,51 @@ Stack: Flutter + Flame + Dart-Core. Entwicklung ausschließlich containerisiert
 ```
 apps/
   void_trader/        Flutter-App + Flame-Szenen
+    lib/game/         VoidTraderGame + Komponenten (Karte, Figuren, Nebel)
+    lib/game/parts/   Spielsysteme als part-Dateien: Forschung/Aufträge,
+                      Tagesablauf, Produktion/Schiff, Gebäudemenüs
+    lib/ui/           HUD-Widgets (Statusleiste, Tech-Tree, Gebäudemenü, …)
 packages/
-  vt_core/             reine Dart-Simulation
-  vt_world/            Weltgeneration, Tiles, Ebenen, Biome
+  vt_core/             reine Dart-Simulation (Inventar, Ausdauer, Pflanzen)
+  vt_world/            Weltgeneration, Tiles, Ebenen, Biome, Gebäude-
+                       Grundflächen, Wegfindung, Startdorf und Bewohner
   vt_physics/          Oberfläche: Fluid/Druck/Temperatur/Solid-State
-  vt_npc/              NPC-Zustände, Bedürfnisse, Arbeit, Tagesabläufe
-  vt_drones/           Drohnenlogik: Tasks, Autonomie, Steuerung, Flotten
-  vt_content/          Startdaten/Balancing
+  vt_npc/              NPC-Zustände, Bedürfnisse
+  vt_drones/           Drohnenlogik
+  vt_system/           Sternsystem, Himmelskörper
+  vt_content/          Startdaten/Balancing: Gebäude, Rezepte, Markt,
+                       Tech-Tree, Forschungsstand, Aufträge
 assets/
-  pixel-art/
+  pixel-art/           kanonische Sprites (erzeugt, siehe unten)
+tools/
+  art/                 build_pixel_art.py + Kenney-Packs (CC0) unter vendor/
 docs/
   design/              Stitch-Mockups als UI-Vorlage (siehe DESIGN.md)
 ```
 
+## Spielablauf (Konzept-Neustart 28.11.2026)
+
+„Vom gestrandeten Siedler zum Void Trader“: Startdorf mit acht Bewohnern und
+Aufträgen, Tech-Tree mit 17 Techs in drei Akten (Forschungspunkte aus Proben
+plus Meilensteine), Harvest-Moon-Tage mit Ausdauer und Schlaf, Produktion
+(Schmelzofen, Generator, Raffinerie, Werft). Akt 3 endet mit dem Start des
+eigenen Schiffs vom eigenen Landepad; erst danach ist die Systemkarte frei.
+
+## Grafik
+
+Alle Sprites erzeugt `python3 tools/art/build_pixel_art.py`: Kenney
+„Tiny Town“/„Tiny Dungeon“ (CC0) plus eigene Sprites in derselben Palette.
+16 px je Kachel, ganzzahlig skaliert. Das Skript spiegelt `assets/pixel-art/`
+nach `apps/void_trader/assets/pixel-art/`.
+
+## Tasten
+
+WASD laufen · E/Klick benutzen und reden · Leertaste abbauen · N Acker ·
+Q essen · Z schlafen (an der Hütte) · K Tech-Tree · M Systemkarte (nach dem
+Start) · Esc schließen · F1 Debug-Karte · F2 drei Stunden vorspulen ·
+F3 Entwicklermodus (alles freigeschaltet).
+
 Details zur Rollenverteilung: siehe Vault-Notizen
-Framework_Vermerk_Dart_Flutter_Flame_2026-08-04 und
-Roadmap_Reboot_Planetenoberflaeche_2026-08-04.
+Framework_Vermerk_Dart_Flutter_Flame_2026-08-04,
+Roadmap_Reboot_Planetenoberflaeche_2026-08-04 und
+Konzept_Neustart_Kolonie_2026-11-28.
