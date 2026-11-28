@@ -38,6 +38,10 @@ plus Meilensteine), Harvest-Moon-Tage mit Ausdauer und Schlaf, Produktion
 (Schmelzofen, Generator, Raffinerie, Werft). Akt 3 endet mit dem Start des
 eigenen Schiffs vom eigenen Landepad; erst danach ist die Systemkarte frei.
 
+Spielstand: `lib/game/save_game.dart` sichert Änderungen gegenüber der aus
+dem Seed erzeugten Welt plus Spielerzustand (Autosave alle zwei Minuten und
+nach dem Schlafen, `shared_preferences`, im Web LocalStorage).
+
 ## Grafik
 
 Alle Sprites erzeugt `python3 tools/art/build_pixel_art.py`: Kenney
