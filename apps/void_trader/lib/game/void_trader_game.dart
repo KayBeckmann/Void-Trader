@@ -1417,6 +1417,7 @@ class VoidTraderGame extends FlameGame
       openBuilding.value = null;
       showTechTree.value = false;
       dialog.value = null;
+      if (activeTool.value == ToolMode.build) closeBuildMenu();
     } else if (key == LogicalKeyboardKey.digit1) {
       _selectBuildTool(BuildingType.wall);
     } else if (key == LogicalKeyboardKey.digit2) {
@@ -1495,6 +1496,12 @@ class VoidTraderGame extends FlameGame
     }
     stamina.refill();
     feedbackMessage.value = 'Entwicklermodus: alle Techs erforscht, Material aufgefüllt.';
+  }
+
+  /// Schließt das Baumenü: zurück zur Hand, keine Bauauswahl mehr.
+  void closeBuildMenu() {
+    activeTool.value = ToolMode.inspect;
+    selectedBuildingType.value = null;
   }
 
   /// Setzt Werkzeug auf Bauen + wählt [type] — dieselbe Wirkung wie ein Tap
