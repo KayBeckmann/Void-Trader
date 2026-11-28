@@ -37,7 +37,7 @@ void main() {
       game.storages[(x: 3, y: 5, z: z)]!.items.add(Resource.wood, 3);
       runFor(game, 1);
       expect(game.isPowered((x: 4, y: 2), type: BuildingType.smelter), isTrue);
-      expect(game.powerBalance.supply, powerOutput[BuildingType.generator]);
+      expect(game.networkAt((x: 0, y: 2))!.supply, powerOutput[BuildingType.generator]);
     });
 
     test('verbrennt nur bei Bedarf und nimmt Kohle vor Holz', () async {
@@ -98,14 +98,14 @@ void main() {
       place(game, BuildingType.solarPanel, 2, 2);
       place(game, BuildingType.battery, 3, 2);
       runFor(game, 30);
-      expect(game.powerBalance.supply, powerOutput[BuildingType.solarPanel]);
+      expect(game.networkAt((x: 2, y: 2))!.supply, powerOutput[BuildingType.solarPanel]);
       expect(game.batteries.values.single, greaterThan(0));
 
       game.dayNightCycle.update(game.dayNightCycle.dayLengthSeconds * 0.55);
       expect(game.dayNightCycle.isDay, isFalse);
       place(game, BuildingType.droneHub, 5, 2);
       runFor(game, 1);
-      expect(game.powerBalance.supply, 0);
+      expect(game.networkAt((x: 2, y: 2))!.supply, 0);
       expect(game.isPowered((x: 5, y: 2), type: BuildingType.droneHub), isTrue, reason: 'Akku liefert');
     });
 
@@ -121,7 +121,66 @@ void main() {
       game.simulationWorld.setTileAt(4, 2, z, const vt_world.Tile(vt_world.TileType.water, waterLevel: 1));
       expect(game.buildAt(tileCenter(2, 2), BuildingType.waterWheel), isTrue, reason: game.feedbackMessage.value);
       runFor(game, 1);
-      expect(game.powerBalance.supply, powerOutput[BuildingType.waterWheel]);
+      expect(game.networkAt((x: 2, y: 2))!.supply, powerOutput[BuildingType.waterWheel]);
+    });
+  });
+
+  group('Stromkabel und getrennte Netze', () {
+    test('ein entferntes Gebäude ist erst mit Kabel am Netz', () async {
+      final game = await loadedGameAtOrigin();
+      placeFueledGenerator(game, 0, 2);
+      place(game, BuildingType.smelter, 30, 2);
+      runFor(game, 1);
+      expect(game.isPowered((x: 30, y: 2), type: BuildingType.smelter), isFalse);
+      expect(game.networkAt((x: 30, y: 2)), isNot(same(game.networkAt((x: 0, y: 2)))));
+
+      game.inventory.add(Resource.ore, 40);
+      game.selectedBuildingType.value = BuildingType.cable;
+      expect(game.layCableAt(tileCenter(2, 2)), isFalse, reason: 'erster Klick setzt nur den Startpunkt');
+      expect(game.cableStart, (x: 2, y: 2));
+      expect(game.layCableAt(tileCenter(29, 2)), isTrue, reason: game.feedbackMessage.value);
+      expect(game.inventory.count(Resource.ore), 40 - 28);
+      expect(game.simulationWorld.tileAt(10, 2, z).isWalkable, isTrue);
+      expect(game.simulationWorld.canEnter(10, 2, z), isTrue, reason: 'Kabel sind begehbar');
+
+      runFor(game, 1);
+      expect(game.networkAt((x: 30, y: 2)), same(game.networkAt((x: 0, y: 2))));
+      expect(game.isPowered((x: 30, y: 2), type: BuildingType.smelter), isTrue);
+    });
+
+    test('blockierte Strecke legt nichts und kostet nichts', () async {
+      final game = await loadedGameAtOrigin();
+      game.inventory.add(Resource.ore, 40);
+      game.simulationWorld.setTileAt(5, 2, z, const vt_world.Tile(vt_world.TileType.stone));
+      game.cableStart = (x: 2, y: 2);
+      expect(game.layCableAt(tileCenter(9, 2)), isFalse);
+      expect(game.feedbackMessage.value, contains('blockiert'));
+      expect(game.inventory.count(Resource.ore), 40);
+      expect(game.simulationWorld.buildingAt(3, 2, z), isNull);
+    });
+
+    test('Überschuss in einem Netz hilft dem anderen nicht; die Statusleiste warnt', () async {
+      final game = await loadedGameAtOrigin();
+      // Netz A: Generator, kaum Bedarf.
+      placeFueledGenerator(game, 0, 2);
+      // Netz B weit weg: Solarzelle, aber viel Bedarf.
+      place(game, BuildingType.solarPanel, 40, 2);
+      place(game, BuildingType.smelter, 42, 2);
+      place(game, BuildingType.smelter, 42, 5);
+      place(game, BuildingType.storage, 45, 2);
+      game.storages[(x: 45, y: 2, z: z)]!.items
+        ..add(Resource.ore, 4)
+        ..add(Resource.wood, 4);
+      game.toggleAutoProduction((x: 42, y: 2), 'ingot');
+      game.toggleAutoProduction((x: 42, y: 5), 'ingot');
+      runFor(game, 2);
+
+      final far = game.networkAt((x: 42, y: 2))!;
+      expect(far.short, isTrue);
+      expect(far.satisfaction, closeTo(0.5, 0.01));
+      expect(game.networkAt((x: 0, y: 2))!.short, isFalse);
+      expect(game.powerStatusLabel, contains('1 Netz mit Mangel'));
+      expect(game.anyNetworkShort, isTrue);
     });
   });
 

@@ -137,6 +137,9 @@ class TileSpriteMapComponent extends PositionComponent {
     'buildings/water_wheel.png',
     'buildings/battery.png',
     'buildings/elevator.png',
+    'buildings/cable_h.png',
+    'buildings/cable_v.png',
+    'buildings/cable_x.png',
     'buildings/landing_pad.png',
     'buildings/shipyard.png',
     'buildings/wreck.png',
@@ -282,6 +285,10 @@ class TileSpriteMapComponent extends PositionComponent {
         return 'buildings/battery.png';
       case BuildingType.elevator:
         return 'buildings/elevator.png';
+      case BuildingType.cable:
+        if (fenceHorizontal && fenceVertical) return 'buildings/cable_x.png';
+        if (fenceVertical) return 'buildings/cable_v.png';
+        return 'buildings/cable_h.png';
       case BuildingType.landingPad:
         return 'buildings/landing_pad.png';
       case BuildingType.shipyard:
@@ -389,6 +396,12 @@ class TileSpriteMapComponent extends PositionComponent {
               fenceHorizontal: _isFence(building.x - 1, building.y, z) || _isFence(building.x + 1, building.y, z),
               fenceVertical: _isFence(building.x, building.y - 1, z) || _isFence(building.x, building.y + 1, z),
             )
+          : building.type == BuildingType.cable
+          ? buildingFileFor(
+              BuildingType.cable,
+              fenceHorizontal: _isCableLink(building.x - 1, building.y, z) || _isCableLink(building.x + 1, building.y, z),
+              fenceVertical: _isCableLink(building.x, building.y - 1, z) || _isCableLink(building.x, building.y + 1, z),
+            )
           : buildingFileFor(
               building.type,
               variant: (building.x < 0) == (building.y < 0) ? 0 : 1,
@@ -411,6 +424,16 @@ class TileSpriteMapComponent extends PositionComponent {
   }
 
   bool _isFence(int x, int y, int z) => gameWorld.buildingAt(x, y, z) == BuildingType.fence;
+
+  /// Ob ein Kabel zur Nachbarkachel hin weiterläuft: zu Kabeln und zu
+  /// Gebäuden, die Strom liefern, speichern oder brauchen.
+  bool _isCableLink(int x, int y, int z) {
+    final type = gameWorld.buildingAt(x, y, z);
+    return type == BuildingType.cable ||
+        type == BuildingType.battery ||
+        powerOutput.containsKey(type) ||
+        powerDemand.containsKey(type);
+  }
 
   void _drawGround(Canvas canvas, GroundStyle style, double px, double py, int variant, int waterFrame) {
     switch (style) {

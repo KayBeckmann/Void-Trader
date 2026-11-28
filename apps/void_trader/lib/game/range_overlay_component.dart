@@ -7,9 +7,14 @@ import 'package:flame/components.dart';
 /// Umkreis“) — beim Bauen um die Vorschau, sonst um das offene Gebäude.
 class RangeOverlayComponent extends Component {
   final ({int minX, int minY, int maxX, int maxY})? Function() rectProvider;
+
+  /// Einzelne Kacheln, etwa die Vorschau einer Kabelstrecke.
+  final List<({int x, int y})> Function()? tilesProvider;
   final double tileSize;
 
-  RangeOverlayComponent({required this.rectProvider, required this.tileSize});
+  RangeOverlayComponent({required this.rectProvider, this.tilesProvider, required this.tileSize});
+
+  final Paint _tilePaint = Paint()..color = const Color(0x66FDBE53);
 
   final Paint _fill = Paint()..color = const Color(0x1F76E4FF);
   final Paint _stroke = Paint()
@@ -19,6 +24,9 @@ class RangeOverlayComponent extends Component {
 
   @override
   void render(Canvas canvas) {
+    for (final tile in tilesProvider?.call() ?? const <({int x, int y})>[]) {
+      canvas.drawRect(Rect.fromLTWH(tile.x * tileSize, tile.y * tileSize, tileSize, tileSize).deflate(4), _tilePaint);
+    }
     final area = rectProvider();
     if (area == null) return;
     final rect = Rect.fromLTRB(

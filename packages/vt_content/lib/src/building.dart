@@ -96,6 +96,11 @@ enum BuildingType {
   /// (Feedback 28.11.2026: „Wie kommen die Rohstoffe … nach oben?“).
   elevator,
 
+  /// Stromkabel (1×1, begehbar): verbindet entfernte Gebäude mit einem
+  /// Stromnetz (Feedback 28.11.2026: „Stromkabel wären noch gut, damit man
+  /// entfernte Punkte in bestehende Infrastruktur einbinden kann“).
+  cable,
+
   /// Werft (3×3): fertigt Schiffsteile und montiert das eigene Schiff (Akt 3).
   shipyard,
 
@@ -256,6 +261,11 @@ const Map<BuildingType, BuildingDefinition> buildingDefinitions = {
     name: 'Förderaufzug',
     buildCost: {Resource.stone: 6, Resource.ingot: 3, Resource.component: 3},
   ),
+  BuildingType.cable: BuildingDefinition(
+    type: BuildingType.cable,
+    name: 'Stromkabel',
+    buildCost: {Resource.ore: 1},
+  ),
   BuildingType.shipyard: BuildingDefinition(
     type: BuildingType.shipyard,
     name: 'Werft',
@@ -338,6 +348,7 @@ extension BuildingFootprint on BuildingType {
       case BuildingType.windTurbine:
       case BuildingType.battery:
       case BuildingType.elevator:
+      case BuildingType.cable:
       case BuildingType.well:
       case BuildingType.noticeBoard:
         return (width: 1, height: 1);
@@ -364,5 +375,5 @@ BuildingDefinition buildingDefinitionFor(BuildingType type) {
 /// Fall: man muss auf ihr stehen können, damit der automatische
 /// Ebenenwechsel Hügel↔Berge sie überhaupt erreicht.
 extension BuildingMovement on BuildingType {
-  bool get blocksMovement => this != BuildingType.ladder;
+  bool get blocksMovement => this != BuildingType.ladder && this != BuildingType.cable;
 }

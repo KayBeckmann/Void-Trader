@@ -229,7 +229,7 @@ const Map<TechId, TechDefinition> techTree = {
     researchCost: 4,
     prerequisites: [TechId.smelting],
     milestone: Milestone(StatId.ingotsMade, 4, 'Barren hergestellt'),
-    unlocksBuildings: [BuildingType.generator, BuildingType.charcoalKiln],
+    unlocksBuildings: [BuildingType.generator, BuildingType.charcoalKiln, BuildingType.cable],
     unlocksRecipes: ['coal'],
   ),
   TechId.metalwork: TechDefinition(

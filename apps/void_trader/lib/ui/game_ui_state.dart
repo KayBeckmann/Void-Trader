@@ -184,8 +184,8 @@ class GameUiState {
     return GameUiState(
       inventory: game.inventory.snapshot,
       backpackUsed: game.inventory.bulkUnits,
-      power: game.hasPowerGrid ? game.powerShortLabel : null,
-      powerShort: game.powerBalance.satisfaction < 1,
+      power: game.hasPowerGrid ? game.powerStatusLabel : null,
+      powerShort: game.anyNetworkShort,
       nearbySupply: game.supplyAtPlayer.totals,
       isDay: game.dayNightCycle.isDay,
       timeLabel: _timeLabel(game.dayNightCycle),

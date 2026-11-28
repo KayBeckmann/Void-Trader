@@ -167,6 +167,8 @@ class DebugMapComponent extends PositionComponent {
         return const Color(0xFFFFEB3B);
       case BuildingType.elevator:
         return const Color(0xFF8D6E63);
+      case BuildingType.cable:
+        return const Color(0xFFFFCA28);
     }
   }
 }

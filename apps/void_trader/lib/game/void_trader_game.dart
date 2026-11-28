@@ -225,8 +225,12 @@ class VoidTraderGame extends FlameGame
   final Map<({int x, int y, int z}), ({int x, int y})> elevators = {};
   final Map<({int x, int y, int z}), double> _elevatorProgress = {};
 
-  /// Ergebnis der letzten Netzberechnung.
-  PowerBalance powerBalance = const PowerBalance(supply: 0, demand: 0, satisfaction: 1, batteryDelta: 0);
+  /// Die Stromnetze aus der letzten Berechnung (siehe [VoidTraderPower]).
+  List<PowerNetwork> powerNetworks = [];
+  final Map<({int x, int y, int z}), int> _networkIndex = {};
+
+  /// Startpunkt einer Kabelstrecke, die gerade gelegt wird.
+  ({int x, int y})? cableStart;
   double _powerTickAccumulator = 0;
 
   /// Stationen im Dauerbetrieb: Anker → Rezept-ID (siehe
@@ -447,7 +451,11 @@ class VoidTraderGame extends FlameGame
         ],
         tileSize: tileSize,
       ),
-      RangeOverlayComponent(rectProvider: () => rangeHighlight, tileSize: tileSize),
+      RangeOverlayComponent(
+        rectProvider: () => rangeHighlight,
+        tilesProvider: () => cablePreview,
+        tileSize: tileSize,
+      ),
       fogOfWar,
       hoverHighlight,
       tileHighlight,
@@ -590,6 +598,8 @@ class VoidTraderGame extends FlameGame
         final type = selectedBuildingType.value;
         if (type == null) {
           feedbackMessage.value = 'Zuerst ein Gebäude im Baumenü wählen.';
+        } else if (type == BuildingType.cable) {
+          layCableAt(worldPosition);
         } else {
           buildAt(worldPosition, type);
         }
@@ -740,7 +750,8 @@ class VoidTraderGame extends FlameGame
         case BuildingType.waterWheel:
         case BuildingType.battery:
         case BuildingType.elevator:
-          details.add(powerSummary);
+        case BuildingType.cable:
+          details.add(networkSummary(simulationWorld.buildingAnchorAt(worldX, worldY, z)!, z: z));
         case BuildingType.pump:
           final hasTarget = _findFloodedTileNear((x: worldX, y: worldY), z) != null;
           details.add(
@@ -1496,6 +1507,7 @@ class VoidTraderGame extends FlameGame
 
   /// Schließt das Baumenü: zurück zur Hand, keine Bauauswahl mehr.
   void closeBuildMenu() {
+    cableStart = null;
     activeTool.value = ToolMode.inspect;
     selectedBuildingType.value = null;
   }
@@ -1819,6 +1831,7 @@ class VoidTraderGame extends FlameGame
     builtBuildingTypes.add(type);
     ownedBuildings.add((x: tile.x, y: tile.y, z: currentZLevel.value));
     registerBuilding(type, tile.x, tile.y, currentZLevel.value);
+    _rebuildPowerNetworks();
     feedbackMessage.value = type == BuildingType.droneHub
         ? 'Drohnenhub gebaut — öffne ihn und bau die erste Drohne.'
         : '${definition.name} gebaut.';

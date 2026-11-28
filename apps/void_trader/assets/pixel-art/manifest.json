@@ -548,6 +548,27 @@
       ],
       "source": "eigen"
     },
+    "buildings/cable_h.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "eigen"
+    },
+    "buildings/cable_v.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "eigen"
+    },
+    "buildings/cable_x.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "eigen"
+    },
     "buildings/landing_pad.png": {
       "size": [
         48,
