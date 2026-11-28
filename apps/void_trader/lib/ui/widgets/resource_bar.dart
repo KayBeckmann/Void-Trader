@@ -29,6 +29,7 @@ class ResourceBar extends StatelessWidget {
   /// Nur sichtbar, sobald man welche hat (Konzept-Neustart 28.11.2026).
   static const _optionalResources = [
     Resource.food,
+    Resource.coal,
     Resource.sample,
     Resource.ingot,
     Resource.circuit,
@@ -164,6 +165,8 @@ class _ResourceChip extends StatelessWidget {
         return Icons.rocket_launch_outlined;
       case Resource.navCore:
         return Icons.explore_outlined;
+      case Resource.coal:
+        return Icons.local_fire_department_outlined;
     }
   }
 
@@ -193,6 +196,8 @@ class _ResourceChip extends StatelessWidget {
       case Resource.thruster:
       case Resource.navCore:
         return VtColors.accentAmber;
+      case Resource.coal:
+        return VtColors.textSecondary;
     }
   }
 }

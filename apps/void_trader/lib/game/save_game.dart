@@ -52,6 +52,13 @@ abstract final class SaveGame {
         [entry.key.x, entry.key.y, entry.key.z, entry.value.central, entry.value.items.toJson()],
     ],
     'drones': [for (final drone in game.drones) drone.toJson()],
+    'generators': [
+      for (final entry in game.generators.entries)
+        [entry.key.x, entry.key.y, entry.key.z, entry.value.fuelSeconds, entry.value.burnFuel],
+    ],
+    'batteries': [
+      for (final entry in game.batteries.entries) [entry.key.x, entry.key.y, entry.key.z, entry.value],
+    ],
     'autoProduction': [
       for (final entry in game.autoProduction.entries) [entry.key.x, entry.key.y, entry.value],
     ],
@@ -106,6 +113,20 @@ abstract final class SaveGame {
       if (storage == null) continue;
       storage.central = entry[3] as bool;
       storage.items.restoreFromJson((entry[4] as Map).cast<String, dynamic>());
+    }
+
+    for (final raw in (json['generators'] as List? ?? const [])) {
+      final entry = raw as List;
+      final state = game.generators[(x: entry[0] as int, y: entry[1] as int, z: entry[2] as int)];
+      if (state == null) continue;
+      state
+        ..fuelSeconds = (entry[3] as num).toDouble()
+        ..burnFuel = entry[4] as bool;
+    }
+    for (final raw in (json['batteries'] as List? ?? const [])) {
+      final entry = raw as List;
+      final key = (x: entry[0] as int, y: entry[1] as int, z: entry[2] as int);
+      if (game.batteries.containsKey(key)) game.batteries[key] = (entry[3] as num).toDouble();
     }
 
     game.drones.clear();

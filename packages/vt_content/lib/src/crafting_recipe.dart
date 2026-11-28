@@ -67,6 +67,14 @@ const List<CraftingRecipe> craftingRecipes = [
     durationSeconds: 10,
   ),
   CraftingRecipe(
+    id: 'coal',
+    name: 'Holzkohle',
+    input: {Resource.wood: 2},
+    output: Resource.coal,
+    station: BuildingType.charcoalKiln,
+    durationSeconds: 8,
+  ),
+  CraftingRecipe(
     id: 'fuel',
     name: 'Treibstoff',
     input: {Resource.food: 2, Resource.wood: 1},

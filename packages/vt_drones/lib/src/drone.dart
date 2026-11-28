@@ -62,8 +62,9 @@ enum DroneProblem {
 /// Spielschicht implementiert das (Kacheln, Lager, Pflanzen, Strom); die
 /// Drohne selbst bleibt reine Logik ohne Welt- oder Flame-Bezug.
 abstract interface class DroneWorld {
-  /// Ob der Hub der Drohne Strom hat.
-  bool isHubPowered(Drone drone);
+  /// Wie gut der Hub der Drohne mit Strom versorgt ist: 0 = kein Strom,
+  /// 1 = voll. Weniger Strom lädt langsamer.
+  double hubPower(Drone drone);
 
   /// Nächstes freies Arbeitsziel für den Auftrag der Drohne (bei
   /// [DroneJob.haul] ein Nebenlager mit Inhalt), oder `null`.
@@ -202,15 +203,16 @@ class Drone {
         _tickToStorage(dt, world);
       case DroneState.toHub:
         if (_moveTo(homeX, homeY, dt)) {
-          state = world.isHubPowered(this) ? DroneState.charging : DroneState.idle;
+          state = world.hubPower(this) > 0 ? DroneState.charging : DroneState.idle;
         }
       case DroneState.charging:
-        if (!world.isHubPowered(this)) {
+        final power = world.hubPower(this);
+        if (power <= 0) {
           state = DroneState.idle;
           problem = DroneProblem.noPower;
           return;
         }
-        energy = math.min(1, energy + chargePerSecond * dt);
+        energy = math.min(1, energy + chargePerSecond * power * dt);
         if (energy >= 1) state = DroneState.idle;
     }
   }
@@ -220,7 +222,7 @@ class Drone {
       state = DroneState.toHub;
       return;
     }
-    if (!world.isHubPowered(this)) {
+    if (world.hubPower(this) <= 0) {
       problem = DroneProblem.noPower;
       return;
     }

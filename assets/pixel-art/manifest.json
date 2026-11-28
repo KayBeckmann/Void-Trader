@@ -289,6 +289,13 @@
       ],
       "source": "eigen"
     },
+    "objects/coal.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "eigen"
+    },
     "objects/cave_entrance.png": {
       "size": [
         16,
@@ -496,6 +503,48 @@
       "size": [
         32,
         32
+      ],
+      "source": "eigen"
+    },
+    "buildings/charcoal_kiln.png": {
+      "size": [
+        32,
+        32
+      ],
+      "source": "eigen"
+    },
+    "buildings/solar_panel.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "eigen"
+    },
+    "buildings/wind_turbine.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "eigen"
+    },
+    "buildings/water_wheel.png": {
+      "size": [
+        32,
+        32
+      ],
+      "source": "eigen"
+    },
+    "buildings/battery.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "eigen"
+    },
+    "buildings/elevator.png": {
+      "size": [
+        16,
+        16
       ],
       "source": "eigen"
     },

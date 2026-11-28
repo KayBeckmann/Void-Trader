@@ -117,9 +117,9 @@ class _GameDroneWorld implements DroneWorld {
   };
 
   @override
-  bool isHubPowered(Drone drone) =>
-      _world.buildingAt(drone.hub.x, drone.hub.y, drone.hub.z) == BuildingType.droneHub &&
-      game.isPowered((x: drone.hub.x, y: drone.hub.y), z: drone.hub.z, type: BuildingType.droneHub);
+  double hubPower(Drone drone) => _world.buildingAt(drone.hub.x, drone.hub.y, drone.hub.z) == BuildingType.droneHub
+      ? game.powerFactor((x: drone.hub.x, y: drone.hub.y), z: drone.hub.z, type: BuildingType.droneHub)
+      : 0;
 
   @override
   DroneTile? findTarget(Drone drone) {
@@ -163,7 +163,7 @@ class _GameDroneWorld implements DroneWorld {
     final type = _world.tileAt(tile.x, tile.y, z).type;
     switch (job) {
       case DroneJob.mine:
-        if (type == vt_world.TileType.ore) return 0;
+        if (type == vt_world.TileType.ore || type == vt_world.TileType.coal) return 0;
         if (type == vt_world.TileType.stone || type == vt_world.TileType.rockWall) return 40;
         return null;
       case DroneJob.lumber:

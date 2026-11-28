@@ -77,6 +77,13 @@ extension VoidTraderLogistics on VoidTraderGame {
         storages.putIfAbsent(key, () => StorageState(central: central || !hasCentral));
       case BuildingType.pump:
         pumps.add(key);
+      case BuildingType.generator:
+        generators.putIfAbsent(key, GeneratorState.new);
+      case BuildingType.battery:
+        batteries.putIfAbsent(key, () => 0);
+      case BuildingType.elevator:
+        final shaft = shaftNear(x, y, z);
+        if (shaft != null) elevators[key] = shaft;
       default:
         break;
     }
@@ -181,23 +188,6 @@ extension VoidTraderLogistics on VoidTraderGame {
       if (entry.key.z == key.z) entry.value.central = entry.key == key;
     }
     feedbackMessage.value = 'Hauptlager festgelegt — Transportdrohnen bringen alles hierher.';
-  }
-
-  /// Ob ein Generator auf Ebene [z] (Standard: aktuelle) nah genug an der
-  /// Grundfläche ([anchor], [type]) steht — gemessen zwischen den beiden
-  /// Grundflächen. Ohne [type] gilt das Gebäude, das dort steht.
-  bool isPowered(({int x, int y}) anchor, {int? z, BuildingType? type}) {
-    final level = z ?? currentZLevel.value;
-    final footprintType = type ?? simulationWorld.buildingAt(anchor.x, anchor.y, level);
-    for (final building in simulationWorld.buildingsOn(level)) {
-      if (building.type != BuildingType.generator) continue;
-      final generator = (x: building.x, y: building.y);
-      final distance = footprintType == null
-          ? _distanceToFootprint(anchor, generator, BuildingType.generator)
-          : _footprintGap(generator, BuildingType.generator, anchor, footprintType);
-      if (distance <= generatorRange) return true;
-    }
-    return false;
   }
 
   /// Schachbrett-Abstand zwischen zwei Grundflächen (0 = berühren sich).

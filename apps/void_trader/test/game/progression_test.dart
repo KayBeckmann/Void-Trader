@@ -45,7 +45,7 @@ void main() {
       expect(game.upgradeLab(), isFalse);
       expect(game.feedbackMessage.value, contains('Strom'));
 
-      game.simulationWorld.placeBuildingAt(terminal.x - 3, terminal.y, z, BuildingType.generator);
+      placeFueledGenerator(game, terminal.x - 3, terminal.y);
       expect(game.upgradeLab(), isFalse);
       expect(game.feedbackMessage.value, contains('fehlt'));
 
@@ -328,7 +328,7 @@ void main() {
     test('mit Generator läuft die Produktion doppelt so schnell', () async {
       final game = await loadedGameAtOrigin();
       game.simulationWorld.placeBuildingAt(2, 0, z, BuildingType.smelter);
-      game.simulationWorld.placeBuildingAt(5, 0, z, BuildingType.generator);
+      placeFueledGenerator(game, 5, 0);
       game.inventory.add(Resource.ore, 2);
       game.inventory.add(Resource.wood, 1);
       game.craftRecipeAt(tileCenter(2, 0), 'ingot');
@@ -352,7 +352,7 @@ void main() {
     test('Schiff montieren, auf eigenem Landepad starten, dann Systemkarte', () async {
       final game = await loadedGameAtOrigin();
       game.simulationWorld.placeBuildingAt(2, 0, z, BuildingType.shipyard);
-      game.simulationWorld.placeBuildingAt(6, 0, z, BuildingType.generator);
+      placeFueledGenerator(game, 6, 0);
       shipAssemblyCost.forEach(game.inventory.add);
 
       expect(game.launchShip(), isFalse);

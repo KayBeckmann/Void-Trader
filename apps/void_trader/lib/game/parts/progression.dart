@@ -35,6 +35,7 @@ extension VoidTraderProgression on VoidTraderGame {
     final underground = z < vt_world.ZLevel.surface;
     var chance = switch (type) {
       vt_world.TileType.ore => 0.4,
+      vt_world.TileType.coal => 0.2,
       vt_world.TileType.stone || vt_world.TileType.rockWall => 0.15,
       vt_world.TileType.forest => 0.06,
       _ => 0.0,
@@ -125,6 +126,11 @@ extension VoidTraderProgression on VoidTraderGame {
             'Zu wenig Forschungspunkte: ${research.points}/${tech.researchCost}.';
         return false;
       case TechStatus.ready:
+        final terminal = _nearestBuilding(BuildingType.terminal, 3);
+        if (tech.labLevel >= 2 && (terminal == null || !isPowered(terminal, type: BuildingType.terminal))) {
+          feedbackMessage.value = 'Das Labor hat keinen Strom — ohne Strom keine Forschung ab Akt 2.';
+          return false;
+        }
         research.research(id);
         feedbackMessage.value = 'Erforscht: ${tech.name}! ${unlockSummary(id)}';
         return true;

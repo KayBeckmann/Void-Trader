@@ -98,6 +98,7 @@ class TileSpriteMapComponent extends PositionComponent {
     'objects/rock_0.png',
     'objects/rock_1.png',
     'objects/ore.png',
+    'objects/coal.png',
     'objects/cave_entrance.png',
     'crops/crop_0.png',
     'crops/crop_1.png',
@@ -130,6 +131,12 @@ class TileSpriteMapComponent extends PositionComponent {
     'buildings/pump.png',
     'buildings/drone_hub.png',
     'buildings/drone.png',
+    'buildings/charcoal_kiln.png',
+    'buildings/solar_panel.png',
+    'buildings/wind_turbine.png',
+    'buildings/water_wheel.png',
+    'buildings/battery.png',
+    'buildings/elevator.png',
     'buildings/landing_pad.png',
     'buildings/shipyard.png',
     'buildings/wreck.png',
@@ -144,6 +151,7 @@ class TileSpriteMapComponent extends PositionComponent {
         case vt_world.TileType.rockWall:
         case vt_world.TileType.stone:
         case vt_world.TileType.ore:
+        case vt_world.TileType.coal:
           return GroundStyle.rockWall;
         case vt_world.TileType.empty:
           return GroundStyle.empty;
@@ -165,6 +173,7 @@ class TileSpriteMapComponent extends PositionComponent {
       case vt_world.TileType.forest:
       case vt_world.TileType.stone:
       case vt_world.TileType.ore:
+      case vt_world.TileType.coal:
       case vt_world.TileType.caveEntrance:
         return GroundStyle.grass;
       case vt_world.TileType.dirt:
@@ -196,6 +205,8 @@ class TileSpriteMapComponent extends PositionComponent {
         return z < vt_world.ZLevel.surface ? null : 'objects/rock_${variant % 2}.png';
       case vt_world.TileType.ore:
         return 'objects/ore.png';
+      case vt_world.TileType.coal:
+        return 'objects/coal.png';
       case vt_world.TileType.caveEntrance:
         return 'objects/cave_entrance.png';
       case vt_world.TileType.grass:
@@ -259,6 +270,18 @@ class TileSpriteMapComponent extends PositionComponent {
         return 'buildings/pump.png';
       case BuildingType.droneHub:
         return 'buildings/drone_hub.png';
+      case BuildingType.charcoalKiln:
+        return 'buildings/charcoal_kiln.png';
+      case BuildingType.solarPanel:
+        return 'buildings/solar_panel.png';
+      case BuildingType.windTurbine:
+        return 'buildings/wind_turbine.png';
+      case BuildingType.waterWheel:
+        return 'buildings/water_wheel.png';
+      case BuildingType.battery:
+        return 'buildings/battery.png';
+      case BuildingType.elevator:
+        return 'buildings/elevator.png';
       case BuildingType.landingPad:
         return 'buildings/landing_pad.png';
       case BuildingType.shipyard:

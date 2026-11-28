@@ -38,6 +38,7 @@ class World {
   static const int _caveEntranceChannel = 0x4000;
   static const int _caveOpennessChannel = 0x5000;
   static const int _oreChannel = 0x6000;
+  static const int _coalChannel = 0x8000;
   static const int _forestGrowthChannel = 0x7000;
 
   /// Ab diesem Noise-Wert entsteht ein Höhleneingang. Hoch angesetzt, damit
@@ -52,6 +53,9 @@ class World {
   /// Ab diesem Noise-Wert liegt in einer (nicht ausgehöhlten) Zelle eine
   /// Erzader. Hoch angesetzt, damit Erz selten bleibt.
   static const double _oreThreshold = 0.88;
+
+  /// Kohle ist etwas häufiger als Erz — sie wird verbrannt.
+  static const double _coalThreshold = 0.86;
 
   /// Ab diesem Noise-Wert wächst an einer Wiesen-Zelle neuer Wald nach
   /// (Roadmap: "Wald sollte sich regenerieren und ausbreiten können", Kays
@@ -107,6 +111,7 @@ class World {
   late final NoiseField _caveEntranceNoise;
   late final NoiseField _caveOpennessNoise;
   late final NoiseField _oreNoise;
+  late final NoiseField _coalNoise;
   late final NoiseField _forestGrowthNoise;
 
   World(this.seed) {
@@ -116,6 +121,7 @@ class World {
     _caveEntranceNoise = NoiseField(seed: seed ^ _caveEntranceChannel, scale: 8);
     _caveOpennessNoise = NoiseField(seed: seed ^ _caveOpennessChannel, scale: 10);
     _oreNoise = NoiseField(seed: seed ^ _oreChannel, scale: 6);
+    _coalNoise = NoiseField(seed: seed ^ _coalChannel, scale: 7);
     // scale klein (2): Wachstums-Chancen sollen sich zwischen benachbarten
     // Kandidat-Tiles UND zwischen aufeinanderfolgenden Ticks (siehe
     // zOffset in stepForestGrowth) deutlich unterscheiden, statt großer
@@ -639,6 +645,11 @@ class World {
         final oreChance = _oreNoise.valueAt(worldX, worldY, zOffset: zOffset);
         if (oreChance > _oreThreshold) {
           return const Tile(TileType.ore);
+        }
+
+        final coalChance = _coalNoise.valueAt(worldX, worldY, zOffset: zOffset);
+        if (coalChance > _coalThreshold) {
+          return const Tile(TileType.coal);
         }
 
         return const Tile(TileType.rockWall);

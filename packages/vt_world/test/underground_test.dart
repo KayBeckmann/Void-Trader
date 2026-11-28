@@ -14,7 +14,7 @@ void main() {
       return counts;
     }
 
-    test('bestehen aus einer Mischung aus Fels, ausgehöhlten Gängen und Erz', () {
+    test('bestehen aus einer Mischung aus Fels, ausgehöhlten Gängen, Erz und Kohle', () {
       final world = World(321);
       final chunk = world.getOrCreateChunk(const ChunkCoord(4, -2));
       final caves = chunk.layerAt(ZLevel.caves);
@@ -29,10 +29,22 @@ void main() {
       // manchen Koordinaten den sonst zufälligen Fels/Gang überschreibt.
       for (final type in counts.keys) {
         expect(
-          {TileType.rockWall, TileType.path, TileType.ore, TileType.caveEntrance},
+          {TileType.rockWall, TileType.path, TileType.ore, TileType.coal, TileType.caveEntrance},
           contains(type),
         );
       }
+    });
+
+    test('in den Höhlen gibt es Kohleflöze', () {
+      final world = World(321);
+      var coal = 0;
+      for (var cx = -3; cx <= 3; cx++) {
+        final caves = world.getOrCreateChunk(ChunkCoord(cx, 0)).layerAt(ZLevel.caves);
+        coal += countTypes(caves)[TileType.coal] ?? 0;
+      }
+      expect(coal, greaterThan(0));
+      expect(TileType.coal.isMinable, isTrue);
+      expect(TileType.coal.blocksMovement, isTrue);
     });
 
     test('caves und deepCaves unterscheiden sich (eigenes Muster pro Ebene)', () {

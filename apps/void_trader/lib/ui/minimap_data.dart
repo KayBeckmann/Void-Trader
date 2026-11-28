@@ -29,6 +29,7 @@ MinimapTerrain minimapTerrainFor(vt_world.TileType type, {bool hasBuilding = fal
     case vt_world.TileType.stone:
     case vt_world.TileType.rockWall:
     case vt_world.TileType.ore:
+    case vt_world.TileType.coal:
       return MinimapTerrain.rock;
     case vt_world.TileType.grass:
     case vt_world.TileType.dirt:

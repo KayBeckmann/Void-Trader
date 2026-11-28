@@ -114,6 +114,8 @@ class DebugMapComponent extends PositionComponent {
         return const Color(0xFF6A1B9A);
       case vt_world.TileType.ore:
         return const Color(0xFFFFA000);
+      case vt_world.TileType.coal:
+        return const Color(0xFF212121);
       case vt_world.TileType.slope:
         return const Color(0xFFA1887F);
     }
@@ -156,7 +158,15 @@ class DebugMapComponent extends PositionComponent {
       case BuildingType.generator:
       case BuildingType.refinery:
       case BuildingType.shipyard:
+      case BuildingType.charcoalKiln:
         return const Color(0xFFFFA726);
+      case BuildingType.solarPanel:
+      case BuildingType.windTurbine:
+      case BuildingType.waterWheel:
+      case BuildingType.battery:
+        return const Color(0xFFFFEB3B);
+      case BuildingType.elevator:
+        return const Color(0xFF8D6E63);
     }
   }
 }
