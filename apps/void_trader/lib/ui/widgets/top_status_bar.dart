@@ -28,6 +28,13 @@ class TopStatusBar extends StatelessWidget {
   /// Forschungspunkte; `null` blendet sie aus.
   final int? researchPoints;
 
+  /// Stromnetz als „Bedarf/Leistung“ (Feedback 28.11.2026); `null`, solange
+  /// es kein Kraftwerk gibt.
+  final String? power;
+
+  /// Ob das Netz gerade zu wenig liefert (rot).
+  final bool powerShort;
+
   const TopStatusBar({
     super.key,
     required this.isDay,
@@ -40,6 +47,8 @@ class TopStatusBar extends StatelessWidget {
     this.day,
     this.stamina,
     this.researchPoints,
+    this.power,
+    this.powerShort = false,
   });
 
   @override
@@ -79,6 +88,14 @@ class TopStatusBar extends StatelessWidget {
             label: '$credits Cr',
             color: VtColors.accentGreen,
           ),
+          if (power != null) ...[
+            const _SegmentDivider(),
+            _StatusSegment(
+              icon: Icons.electrical_services,
+              label: power!,
+              color: powerShort ? VtColors.accentRed : VtColors.accentAmber,
+            ),
+          ],
           if (researchPoints != null) ...[
             const _SegmentDivider(),
             _StatusSegment(icon: Icons.science_outlined, label: '$researchPoints FP', color: VtColors.accentCyan),

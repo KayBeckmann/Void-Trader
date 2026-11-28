@@ -33,6 +33,7 @@ part 'parts/daily_life.dart';
 part 'parts/drones.dart';
 part 'parts/interaction.dart';
 part 'parts/logistics.dart';
+part 'parts/power.dart';
 part 'parts/production.dart';
 part 'parts/progression.dart';
 part 'parts/tutorial.dart';
@@ -213,6 +214,20 @@ class VoidTraderGame extends FlameGame
   /// Inhalt jedes Lagers (Dorflager und eigene), indiziert über den Anker
   /// samt Ebene (siehe [VoidTraderLogistics]).
   final Map<({int x, int y, int z}), StorageState> storages = {};
+
+  /// Brennstoff und Einstellung je Generator (siehe [VoidTraderPower]).
+  final Map<({int x, int y, int z}), GeneratorState> generators = {};
+
+  /// Ladung je Akku (Leistung × Sekunden).
+  final Map<({int x, int y, int z}), double> batteries = {};
+
+  /// Förderaufzüge → Kachel ihres Schachts.
+  final Map<({int x, int y, int z}), ({int x, int y})> elevators = {};
+  final Map<({int x, int y, int z}), double> _elevatorProgress = {};
+
+  /// Ergebnis der letzten Netzberechnung.
+  PowerBalance powerBalance = const PowerBalance(supply: 0, demand: 0, satisfaction: 1, batteryDelta: 0);
+  double _powerTickAccumulator = 0;
 
   /// Stationen im Dauerbetrieb: Anker → Rezept-ID (siehe
   /// [VoidTraderProduction.toggleAutoProduction]).
@@ -495,6 +510,12 @@ class VoidTraderGame extends FlameGame
       _updateFieldOfView();
     }
 
+    _powerTickAccumulator += dt;
+    while (_powerTickAccumulator >= VoidTraderPower.tickSeconds) {
+      _powerTickAccumulator -= VoidTraderPower.tickSeconds;
+      _tickPower(VoidTraderPower.tickSeconds);
+    }
+
     _tickDrones(dt);
 
     _pumpTickAccumulator += dt;
@@ -708,11 +729,18 @@ class VoidTraderGame extends FlameGame
         case BuildingType.noticeBoard:
         case BuildingType.terminal:
         case BuildingType.smelter:
-        case BuildingType.generator:
         case BuildingType.refinery:
         case BuildingType.shipyard:
         case BuildingType.wreck:
+        case BuildingType.charcoalKiln:
           break;
+        case BuildingType.generator:
+        case BuildingType.solarPanel:
+        case BuildingType.windTurbine:
+        case BuildingType.waterWheel:
+        case BuildingType.battery:
+        case BuildingType.elevator:
+          details.add(powerSummary);
         case BuildingType.pump:
           final hasTarget = _findFloodedTileNear((x: worldX, y: worldY), z) != null;
           details.add(
@@ -831,6 +859,8 @@ class VoidTraderGame extends FlameGame
         return 'Höhleneingang';
       case vt_world.TileType.ore:
         return 'Erzader';
+      case vt_world.TileType.coal:
+        return 'Kohleflöz';
       case vt_world.TileType.slope:
         return 'Rampe';
     }
@@ -1756,6 +1786,15 @@ class VoidTraderGame extends FlameGame
       return false;
     }
 
+    if (type == BuildingType.elevator && shaftNear(tile.x, tile.y, currentZLevel.value) == null) {
+      feedbackMessage.value = 'Ein Förderaufzug gehört direkt neben einen Höhleneingang (höchstens 2 Felder).';
+      return false;
+    }
+    if (type == BuildingType.waterWheel && !touchesWater(tile, type, currentZLevel.value)) {
+      feedbackMessage.value = 'Ein Wasserkraftwerk muss am Wasser stehen.';
+      return false;
+    }
+
     // Leitern verbinden gezielt Hügel und Berge (Roadmap: Klettermechanik)
     // — auf jeder anderen Ebene gebaut, hätten sie keine Berge-Ebene
     // darüber, in die [_carveMountainClearingAt] eine Lichtung schlagen
@@ -2033,6 +2072,8 @@ class VoidTraderGame extends FlameGame
         return Resource.stone;
       case vt_world.TileType.ore:
         return Resource.ore;
+      case vt_world.TileType.coal:
+        return Resource.coal;
       case vt_world.TileType.forest:
         return Resource.wood;
       default:
@@ -2069,6 +2110,8 @@ class VoidTraderGame extends FlameGame
         return 'Triebwerk';
       case Resource.navCore:
         return 'Navigationskern';
+      case Resource.coal:
+        return 'Kohle';
     }
   }
 

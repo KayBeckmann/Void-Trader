@@ -108,6 +108,8 @@ class GameHud extends StatelessWidget {
                           day: state.day,
                           stamina: state.stamina,
                           researchPoints: state.researchPoints,
+                          power: state.power,
+                          powerShort: state.powerShort,
                         ),
                       ),
                     ),

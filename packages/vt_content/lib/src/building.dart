@@ -75,6 +75,27 @@ enum BuildingType {
   /// Bio-Raffinerie (2×2): Nahrung + Holz → Treibstoff (Akt 3).
   refinery,
 
+  /// Kohlenmeiler (2×2): verschwelt Holz zu Holzkohle (Feedback 28.11.2026:
+  /// „Holz kann zu Kohle veredelt werden“).
+  charcoalKiln,
+
+  /// Solarzelle (1×1): Strom nur bei Tag.
+  solarPanel,
+
+  /// Windrad (1×1): Strom je nach Wetter, bei Sturm am meisten.
+  windTurbine,
+
+  /// Wasserkraftwerk (2×2): gleichmäßiger Strom, muss am Wasser stehen.
+  waterWheel,
+
+  /// Akku (1×1): speichert überschüssigen Strom für die Nacht.
+  battery,
+
+  /// Förderaufzug (1×1) neben einem Höhleneingang: holt Material aus Lagern
+  /// der unteren Ebenen am Schacht nach oben und führt Strom hinunter
+  /// (Feedback 28.11.2026: „Wie kommen die Rohstoffe … nach oben?“).
+  elevator,
+
   /// Werft (3×3): fertigt Schiffsteile und montiert das eigene Schiff (Akt 3).
   shipyard,
 
@@ -205,6 +226,36 @@ const Map<BuildingType, BuildingDefinition> buildingDefinitions = {
     name: 'Bio-Raffinerie',
     buildCost: {Resource.stone: 6, Resource.ingot: 3, Resource.component: 2},
   ),
+  BuildingType.charcoalKiln: BuildingDefinition(
+    type: BuildingType.charcoalKiln,
+    name: 'Kohlenmeiler',
+    buildCost: {Resource.stone: 6, Resource.wood: 4},
+  ),
+  BuildingType.solarPanel: BuildingDefinition(
+    type: BuildingType.solarPanel,
+    name: 'Solarzelle',
+    buildCost: {Resource.ingot: 1, Resource.circuit: 1, Resource.stone: 1},
+  ),
+  BuildingType.windTurbine: BuildingDefinition(
+    type: BuildingType.windTurbine,
+    name: 'Windrad',
+    buildCost: {Resource.ingot: 2, Resource.component: 2, Resource.wood: 2},
+  ),
+  BuildingType.waterWheel: BuildingDefinition(
+    type: BuildingType.waterWheel,
+    name: 'Wasserkraftwerk',
+    buildCost: {Resource.stone: 6, Resource.wood: 4, Resource.ingot: 2, Resource.component: 2},
+  ),
+  BuildingType.battery: BuildingDefinition(
+    type: BuildingType.battery,
+    name: 'Akku',
+    buildCost: {Resource.ingot: 2, Resource.circuit: 2},
+  ),
+  BuildingType.elevator: BuildingDefinition(
+    type: BuildingType.elevator,
+    name: 'Förderaufzug',
+    buildCost: {Resource.stone: 6, Resource.ingot: 3, Resource.component: 3},
+  ),
   BuildingType.shipyard: BuildingDefinition(
     type: BuildingType.shipyard,
     name: 'Werft',
@@ -232,10 +283,17 @@ const int generatorRange = 10;
 const int pumpRange = 4;
 const int droneHubRange = 12;
 
-/// Reichweite eines Gebäudes, falls es eine hat (für die Anzeige).
+/// Reichweite eines Gebäudes, falls es eine hat (für die Anzeige). Alle
+/// Kraftwerke und Akkus verbinden Verbraucher im Umkreis [generatorRange]
+/// mit dem Stromnetz; der Förderaufzug holt aus Lagern im Umkreis
+/// [storageRange] um den Schacht.
 int? rangeOf(BuildingType type) => switch (type) {
-  BuildingType.storage => storageRange,
-  BuildingType.generator => generatorRange,
+  BuildingType.storage || BuildingType.elevator => storageRange,
+  BuildingType.generator ||
+  BuildingType.solarPanel ||
+  BuildingType.windTurbine ||
+  BuildingType.waterWheel ||
+  BuildingType.battery => generatorRange,
   BuildingType.pump => pumpRange,
   BuildingType.droneHub => droneHubRange,
   _ => null,
@@ -267,6 +325,8 @@ extension BuildingFootprint on BuildingType {
       case BuildingType.generator:
       case BuildingType.refinery:
       case BuildingType.droneHub:
+      case BuildingType.charcoalKiln:
+      case BuildingType.waterWheel:
         return (width: 2, height: 2);
       case BuildingType.wall:
       case BuildingType.workbench:
@@ -274,6 +334,10 @@ extension BuildingFootprint on BuildingType {
       case BuildingType.fence:
       case BuildingType.ladder:
       case BuildingType.pump:
+      case BuildingType.solarPanel:
+      case BuildingType.windTurbine:
+      case BuildingType.battery:
+      case BuildingType.elevator:
       case BuildingType.well:
       case BuildingType.noticeBoard:
         return (width: 1, height: 1);

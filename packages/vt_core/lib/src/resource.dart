@@ -54,6 +54,11 @@ enum Resource {
   /// Schaltkreis (Elektronik), aus Barren und Erz an der Werkbank.
   circuit,
 
+  /// Kohle — Steinkohle aus Höhlenflözen oder Holzkohle aus dem
+  /// Kohlenmeiler, im Spiel dasselbe (Feedback 28.11.2026). Brennstoff für
+  /// den Generator: besser als Holz, schlechter als Treibstoff.
+  coal,
+
   /// Schiffsteile aus der Werft (Akt 3): Rumpfplatte, Triebwerk und
   /// Navigationskern. Zusammen mit Treibstoff ergeben sie das eigene Schiff.
   hullPlate,

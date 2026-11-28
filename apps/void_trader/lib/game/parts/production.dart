@@ -115,7 +115,8 @@ extension VoidTraderProduction on VoidTraderGame {
     for (final entry in productionJobs.entries) {
       final job = entry.value;
       if (job.awaitingPickup) continue;
-      final speed = isPowered(entry.key, z: z) ? 2.0 : 1.0;
+      final station = job.recipe.station;
+      final speed = 1 + (powerDemand.containsKey(station) ? powerFactor(entry.key, z: z, type: station) : 0);
       job.remaining -= dt * speed;
       if (job.remaining > 0) continue;
       final recipe = job.recipe;

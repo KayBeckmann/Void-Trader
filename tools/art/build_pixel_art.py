@@ -250,6 +250,20 @@ def build_objects() -> None:
     save(boulder(11), "objects/rock_0.png", "eigen")
     save(boulder(29), "objects/rock_1.png", "eigen")
     save(boulder(53, speck=ORANGE), "objects/ore.png", "eigen")
+    # Kohle: derselbe Brocken, aber dunkel mit schwarzen Flözen.
+    coal = boulder(61)
+    px = coal.load()
+    recolor = {STONE: STONE_DEEP, STONE_LIGHT: STONE_DARK, STONE_DARK: NAVY}
+    for y in range(T):
+        for x in range(T):
+            if px[x, y] in recolor:
+                px[x, y] = recolor[px[x, y]]
+    r = rng(67)
+    for _ in range(7):
+        x, y = 3 + r(10), 4 + r(9)
+        if px[x, y][3] and px[x, y] != OUTLINE:
+            px[x, y] = OUTLINE
+    save(coal, "objects/coal.png", "eigen")
 
     # Höhleneingang: dunkles Loch mit Steinkranz und Leitersprossen.
     img = new(T, T)
@@ -471,6 +485,83 @@ def build_buildings() -> None:
     dr.rectangle((27, 0, 28, 7), fill=STONE_DARK)
     dr.rectangle((26, 0, 29, 1), fill=RED)
     save(outline(img), "buildings/drone_hub.png", "eigen")
+
+    # Kohlenmeiler (2×2): Erdhügel mit Rauchloch und glimmender Öffnung.
+    img = new(2 * T, 2 * T)
+    dr = ImageDraw.Draw(img)
+    dr.pieslice((2, 8, 29, 44), 180, 360, fill=DIRT_DARK)
+    dr.pieslice((5, 11, 26, 40), 180, 360, fill=BROWN)
+    for x in range(6, 26, 5):
+        dr.line((x, 18, x + 3, 15), fill=DIRT_DARK)
+    dr.rectangle((2, 26, 29, 29), fill=DIRT_DARK)
+    dr.rounded_rectangle((12, 20, 19, 27), radius=3, fill=NAVY)
+    dr.rectangle((13, 23, 18, 27), fill=ORANGE)
+    dr.rectangle((14, 25, 17, 27), fill=YELLOW)
+    dr.rectangle((14, 6, 17, 10), fill=STONE_DARK)
+    dr.ellipse((12, 0, 18, 5), fill=STONE_LIGHT)
+    save(outline(img), "buildings/charcoal_kiln.png", "eigen")
+
+    # Solarzelle (1×1): schräges Paneel auf Ständer.
+    img = new(T, T)
+    dr = ImageDraw.Draw(img)
+    dr.rectangle((7, 10, 8, 15), fill=STONE_DARK)
+    dr.polygon([(1, 9), (14, 9), (12, 2), (3, 2)], fill=NAVY)
+    for x in (5, 8, 11):
+        dr.line((x - 1, 3, x, 8), fill=BLUE_DEEP)
+    dr.line((2, 6, 13, 6), fill=BLUE_DEEP)
+    dr.point((4, 3), fill=BLUE_LIGHT)
+    save(outline(img), "buildings/solar_panel.png", "eigen")
+
+    # Windrad (1×1): Mast mit drei breiten Flügeln.
+    img = new(T, T)
+    dr = ImageDraw.Draw(img)
+    dr.rectangle((7, 7, 8, 15), fill=STONE_LIGHT)
+    dr.polygon([(6, 5), (9, 5), (9, 0), (6, 0)], fill=WHITE)
+    dr.polygon([(8, 7), (9, 5), (15, 9), (14, 11)], fill=WHITE)
+    dr.polygon([(7, 7), (6, 5), (0, 9), (1, 11)], fill=WHITE)
+    dr.ellipse((5, 4, 10, 9), fill=STONE_DARK)
+    dr.point((7, 6), fill=RED)
+    save(outline(img), "buildings/wind_turbine.png", "eigen")
+
+    # Wasserkraftwerk (2×2): Haus mit Wasserrad.
+    img = new(2 * T, 2 * T)
+    dr = ImageDraw.Draw(img)
+    dr.rectangle((2, 8, 18, 29), fill=STONE)
+    dr.polygon([(1, 9), (10, 2), (19, 9)], fill=RED_DARK)
+    dr.rectangle((7, 18, 12, 29), fill=BROWN)
+    dr.ellipse((15, 10, 31, 26), fill=BROWN)
+    dr.ellipse((18, 13, 28, 23), fill=DIRT_MID)
+    for a in range(0, 360, 45):
+        import math
+        x = 23 + 7 * math.cos(math.radians(a))
+        y = 18 + 7 * math.sin(math.radians(a))
+        dr.line((23, 18, x, y), fill=BROWN)
+    dr.rectangle((14, 26, 31, 30), fill=BLUE)
+    dr.line((16, 27, 20, 27), fill=BLUE_LIGHT)
+    save(outline(img), "buildings/water_wheel.png", "eigen")
+
+    # Akku (1×1): Batteriezelle mit Ladeanzeige.
+    img = new(T, T)
+    dr = ImageDraw.Draw(img)
+    dr.rectangle((6, 1, 9, 2), fill=STONE_DARK)
+    dr.rectangle((3, 3, 12, 15), fill=STONE_DARK)
+    dr.rectangle((5, 5, 10, 13), fill=NAVY)
+    for y in (6, 9, 12):
+        dr.rectangle((6, y, 9, y + 1), fill=TEAL)
+    save(outline(img), "buildings/battery.png", "eigen")
+
+    # Förderaufzug (1×1): Fördergerüst mit Seilrad und Lore.
+    img = new(T, T)
+    dr = ImageDraw.Draw(img)
+    dr.line((2, 15, 6, 1), fill=STONE_DARK)
+    dr.line((13, 15, 9, 1), fill=STONE_DARK)
+    dr.line((4, 8, 11, 8), fill=STONE_DARK)
+    dr.ellipse((5, 0, 10, 5), fill=STONE_LIGHT)
+    dr.point((7, 2), fill=NAVY)
+    dr.line((7, 5, 7, 10), fill=NAVY)
+    dr.rectangle((4, 10, 11, 14), fill=BROWN)
+    dr.rectangle((5, 10, 10, 11), fill=ORANGE)
+    save(outline(img), "buildings/elevator.png", "eigen")
 
     # Landepad (3×3): Betonfläche mit H-Markierung und Positionslichtern.
     img = new(3 * T, 3 * T)

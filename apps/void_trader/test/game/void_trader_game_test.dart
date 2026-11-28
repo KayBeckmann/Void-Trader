@@ -942,7 +942,7 @@ void main() {
         ..add(Resource.circuit, 10);
       game.simulationWorld.placeBuildingAt(4, 0, z, BuildingType.storage);
       game.registerBuilding(BuildingType.storage, 4, 0, z);
-      if (powered) game.simulationWorld.placeBuildingAt(-6, -6, z, BuildingType.generator);
+      if (powered) placeFueledGenerator(game, -6, -6);
       expect(game.buildAt(Vector2(0.5, 2.5) * VoidTraderGame.tileSize, BuildingType.droneHub), isTrue);
       game.simulationWorld.setTileAt(6, 3, z, const vt_world.Tile(vt_world.TileType.stone));
       return game;

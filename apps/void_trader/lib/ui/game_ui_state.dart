@@ -30,6 +30,10 @@ class GameUiState {
   /// Belegte Rucksackplätze (ohne Credits).
   final int backpackUsed;
 
+  /// Stromnetz „Bedarf/Leistung“ (mit Akkustand), `null` ohne Kraftwerk.
+  final String? power;
+  final bool powerShort;
+
   /// Rucksack plus Lager in Reichweite des Spielers — fürs Baumenü.
   final Map<Resource, int> nearbySupply;
   final bool isDay;
@@ -118,6 +122,8 @@ class GameUiState {
   const GameUiState({
     required this.inventory,
     this.backpackUsed = 0,
+    this.power,
+    this.powerShort = false,
     this.nearbySupply = const {},
     required this.isDay,
     required this.timeLabel,
@@ -178,6 +184,8 @@ class GameUiState {
     return GameUiState(
       inventory: game.inventory.snapshot,
       backpackUsed: game.inventory.bulkUnits,
+      power: game.hasPowerGrid ? game.powerShortLabel : null,
+      powerShort: game.powerBalance.satisfaction < 1,
       nearbySupply: game.supplyAtPlayer.totals,
       isDay: game.dayNightCycle.isDay,
       timeLabel: _timeLabel(game.dayNightCycle),

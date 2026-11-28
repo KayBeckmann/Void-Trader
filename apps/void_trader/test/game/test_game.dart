@@ -1,4 +1,5 @@
 import 'package:flame/components.dart';
+import 'package:vt_content/vt_content.dart';
 import 'package:vt_world/vt_world.dart' as vt_world;
 import 'package:void_trader/game/void_trader_game.dart';
 
@@ -28,4 +29,13 @@ void clearVillage(VoidTraderGame game) {
       game.simulationWorld.setTileAt(x, y, z, const vt_world.Tile(vt_world.TileType.grass));
     }
   }
+}
+
+/// Stellt einen Generator mit reichlich Brennstoff auf (Strom braucht seit
+/// dem Stromnetz Brennstoff) und rechnet das Netz einmal durch.
+void placeFueledGenerator(VoidTraderGame game, int x, int y, {int z = vt_world.ZLevel.surface}) {
+  game.simulationWorld.placeBuildingAt(x, y, z, BuildingType.generator);
+  game.registerBuilding(BuildingType.generator, x, y, z);
+  game.generators[(x: x, y: y, z: z)]!.fuelSeconds = 100000;
+  game.update(0.6);
 }

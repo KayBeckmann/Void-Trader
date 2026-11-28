@@ -20,6 +20,10 @@ enum TileType {
   /// und liefert einen eigenen Ressourcentyp statt gewöhnlichem Gestein.
   ore,
 
+  /// Kohleflöz in den Höhlen (Feedback 28.11.2026: Generatoren brauchen
+  /// Brennstoff). Solide wie Erz, liefert Kohle.
+  coal,
+
   /// Begehbare Rampe zwischen Oberfläche und Hügeln (Roadmap MOV-03:
   /// "Berge/Hügel sind begehbar, aber verändern die z-Achse"). Blockiert
   /// weder Bewegung noch Sicht — die z-Änderung beim Betreten ist
@@ -45,7 +49,8 @@ class Tile {
         waterLevel == 0 ||
             (type != TileType.stone &&
                 type != TileType.rockWall &&
-                type != TileType.ore),
+                type != TileType.ore &&
+                type != TileType.coal),
         'Solide Tiles ($type) dürfen kein Wasser halten',
       );
 
@@ -55,7 +60,7 @@ class Tile {
   /// "Bewegung, Kollision, Startzone und Sicht/Fog of War" trotzdem die
   /// normale Bewegung.
   bool get isSolid =>
-      type == TileType.stone || type == TileType.rockWall || type == TileType.ore;
+      type == TileType.stone || type == TileType.rockWall || type == TileType.ore || type == TileType.coal;
 
   /// Ob der Spieler sich normal auf dieses Tile bewegen kann (Roadmap
   /// MOV-01). Bewusst über [TileMovement.blocksMovement] definiert statt
@@ -94,6 +99,7 @@ extension TileMovement on TileType {
       case TileType.stone:
       case TileType.rockWall:
       case TileType.ore:
+      case TileType.coal:
       case TileType.water:
         return true;
       case TileType.forest:
@@ -116,6 +122,7 @@ extension TileMovement on TileType {
       case TileType.stone:
       case TileType.rockWall:
       case TileType.ore:
+      case TileType.coal:
       case TileType.forest:
         return true;
       case TileType.grass:
@@ -142,6 +149,7 @@ extension TileMovement on TileType {
       case TileType.stone:
       case TileType.rockWall:
       case TileType.ore:
+      case TileType.coal:
         return 'Felswand blockiert den Weg.';
       case TileType.forest:
       case TileType.grass:
@@ -171,6 +179,7 @@ extension TileMining on TileType {
       this == TileType.stone ||
       this == TileType.rockWall ||
       this == TileType.ore ||
+      this == TileType.coal ||
       this == TileType.forest;
 
   /// Tile-Typ, der nach erfolgreichem Abbau zurückbleibt.

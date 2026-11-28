@@ -117,13 +117,17 @@ extension VoidTraderInteraction on VoidTraderGame {
         );
       case BuildingType.smelter:
       case BuildingType.refinery:
+      case BuildingType.charcoalKiln:
         final job = productionJobs[anchor];
         final auto = autoProduction[anchor];
         return BuildingPanelState(
           title: title,
           info: [
             ?_jobInfo(anchor),
-            isPowered(anchor) ? 'Strom: ja (doppeltes Tempo)' : 'Strom: nein',
+            if (type == BuildingType.charcoalKiln)
+              'Verschwelt Holz zu Kohle — ohne Strom.'
+            else
+              _powerInfo(anchor, type, 'mit vollem Strom doppeltes Tempo'),
             _supplyInfo(anchor, type),
             'Fertige Ware geht ins nächste Lager in Reichweite.',
           ],
@@ -152,7 +156,7 @@ extension VoidTraderInteraction on VoidTraderGame {
         return BuildingPanelState(
           title: title,
           info: [
-            isPowered(anchor) ? 'Strom: ja' : 'Strom: nein — ein Generator in der Nähe fehlt.',
+            _powerInfo(anchor, type, 'nötig für Schiffsteile'),
             _supplyInfo(anchor, type),
             if (shipAssembled) 'Dein Schiff ist fertig.',
           ],
@@ -255,7 +259,8 @@ extension VoidTraderInteraction on VoidTraderGame {
             'Laborstufe ${research.labLevel}/$maxLabLevel — erforscht Techs bis Akt ${research.labLevel}',
             'Forschungspunkte: ${research.points}',
             'Erforscht: ${research.researched.length}/${TechId.values.length}',
-            if (next != null && next.needsPower) isPowered(anchor, type: type) ? 'Strom: ja' : 'Strom: nein',
+            if (research.labLevel >= 2 || (next?.needsPower ?? false))
+              _powerInfo(anchor, type, 'nötig für Ausbau und Forschung ab Akt 2'),
           ],
           actions: [
             if (next != null)
@@ -311,9 +316,51 @@ extension VoidTraderInteraction on VoidTraderGame {
       case BuildingType.storage:
         return _storagePanel(anchor, z, title);
       case BuildingType.generator:
-        return const BuildingPanelState(
-          title: 'Generator',
-          info: ['Versorgt Gebäude im Umkreis von $generatorRange Kacheln mit Strom.'],
+        return _generatorPanel(anchor, z, title);
+      case BuildingType.solarPanel:
+      case BuildingType.windTurbine:
+      case BuildingType.waterWheel:
+        final output = renewableOutput(type, anchor, z);
+        return BuildingPanelState(
+          title: title,
+          info: [
+            'Liefert gerade ${output.toStringAsFixed(1)} Strom (bis ${powerOutput[type]!.round()}'
+                '${type == BuildingType.windTurbine ? ', bei Sturm das Doppelte' : ''}).',
+            switch (type) {
+              BuildingType.solarPanel => 'Nur bei Tag und an der Oberfläche.',
+              BuildingType.windTurbine => 'Je mehr Wind, desto mehr Strom.',
+              _ => 'Gleichmäßig, solange Wasser daneben fließt.',
+            },
+            'Verbindet Gebäude im Umkreis von $generatorRange Kacheln mit dem Netz.',
+            powerSummary,
+          ],
+        );
+      case BuildingType.battery:
+        final charge = batteries[(x: anchor.x, y: anchor.y, z: z)] ?? 0;
+        return BuildingPanelState(
+          title: title,
+          info: [
+            'Ladung: ${(charge / batteryCapacity * 100).round()} %',
+            'Speichert Überschuss und gibt ihn ab, wenn die Kraftwerke nicht reichen.',
+            powerSummary,
+          ],
+        );
+      case BuildingType.elevator:
+        final key = (x: anchor.x, y: anchor.y, z: z);
+        final sources = elevatorSources(key);
+        final waiting = sources.fold(0, (sum, s) => sum + s.items.bulkUnits);
+        return BuildingPanelState(
+          title: title,
+          info: [
+            _powerInfo(anchor, type, 'hebt bis zu ${VoidTraderPower.elevatorUnitsPerSecond.round()} Einheiten pro Sekunde'),
+            sources.isEmpty
+                ? 'Unten am Schacht steht noch kein Lager (Umkreis $storageRange).'
+                : '${sources.length} Lager unten am Schacht, $waiting Einheiten warten.',
+            storagesInRange(anchor, type).isEmpty
+                ? 'Hier oben fehlt ein Lager in Reichweite — wohin mit dem Material?'
+                : 'Liefert ins nächste Lager hier oben.',
+            'Führt Strom den Schacht hinunter: Gebäude unten im Umkreis $storageRange sind am Netz.',
+          ],
         );
       case BuildingType.pump:
         return BuildingPanelState(
@@ -339,9 +386,7 @@ extension VoidTraderInteraction on VoidTraderGame {
     return BuildingPanelState(
       title: title,
       info: [
-        isPowered(anchor, type: BuildingType.droneHub)
-            ? 'Strom: ja · Reichweite $droneHubRange Kacheln'
-            : 'Strom: nein — ohne Generator in der Nähe bleiben die Drohnen am Boden.',
+        _powerInfo(anchor, BuildingType.droneHub, 'Reichweite $droneHubRange Kacheln'),
         'Drohnen: ${own.length}/$droneHubCapacity · Klick auf eine Drohne wechselt den Auftrag.',
         if (storagesInRange(anchor, BuildingType.droneHub, range: droneHubRange).isEmpty)
           'Kein Lager in Reichweite — die Drohnen wissen nicht, wohin mit dem Ertrag.',
@@ -411,6 +456,41 @@ extension VoidTraderInteraction on VoidTraderGame {
           ),
       ],
     );
+  }
+
+  BuildingPanelState _generatorPanel(({int x, int y}) anchor, int z, String title) {
+    final key = (x: anchor.x, y: anchor.y, z: z);
+    final state = generators.putIfAbsent(key, GeneratorState.new);
+    final fuelInRange = supplyAt(anchor, BuildingType.generator, withBackpack: false, z: z);
+    String stock(Resource r) => '${fuelInRange.count(r)} ${VoidTraderGame.resourceLabel(r)}';
+    return BuildingPanelState(
+      title: title,
+      info: [
+        state.fuelSeconds > 0
+            ? 'Brennt: ${VoidTraderGame.resourceLabel(state.burning ?? Resource.wood)}, noch ${state.fuelSeconds.ceil()} s'
+            : 'Kein Brennstoff im Ofen.',
+        'In Lagern in Reichweite: ${stock(Resource.coal)}, ${stock(Resource.wood)}'
+            '${state.burnFuel ? ', ${stock(Resource.fuel)}' : ''}',
+        'Holz brennt ${fuelBurnSeconds[Resource.wood]!.round()} s, Kohle ${fuelBurnSeconds[Resource.coal]!.round()} s, '
+            'Treibstoff ${fuelBurnSeconds[Resource.fuel]!.round()} s · läuft nur bei Bedarf.',
+        powerSummary,
+      ],
+      actions: [
+        BuildingAction(label: 'Nachlegen', detail: 'Eine Einheit aus dem Rucksack', run: () => feedGenerator(key)),
+        BuildingAction(
+          label: state.burnFuel ? 'Treibstoff verbrennen: an' : 'Treibstoff verbrennen: aus',
+          detail: state.burnFuel ? 'Bester Brennstoff — fehlt dann aber fürs Schiff' : 'Nur Kohle und Holz',
+          run: () => state.burnFuel = !state.burnFuel,
+        ),
+      ],
+    );
+  }
+
+  /// „Strom: 80 % · …“ für Verbraucher.
+  String _powerInfo(({int x, int y}) anchor, BuildingType type, String note) {
+    final factor = powerFactor(anchor, type: type);
+    if (factor <= 0) return 'Strom: nein — kein Kraftwerk oder Akku in der Nähe, oder das Netz ist leer.';
+    return 'Strom: ${(factor * 100).round()} % · $note';
   }
 
   String? _jobInfo(({int x, int y}) anchor) {

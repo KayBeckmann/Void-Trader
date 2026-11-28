@@ -13,7 +13,7 @@ class FakeWorld implements DroneWorld {
   FakeWorld({required this.ore, this.storage = (x: 0, y: 3), this.storageSpace = 100});
 
   @override
-  bool isHubPowered(Drone drone) => powered;
+  double hubPower(Drone drone) => powered ? 1 : 0;
 
   @override
   DroneTile? findTarget(Drone drone) => ore.isEmpty ? null : ore.first;
