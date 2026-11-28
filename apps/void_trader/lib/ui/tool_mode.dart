@@ -6,12 +6,23 @@
 /// Tile die jeweilige Aktion an genau dieser Position aus.
 enum ToolMode { inspect, dig, build, craft, sell, cargo, seal, unloadCargo, work, buy, farm }
 
+/// Werkzeuge in der sichtbaren Leiste (Konzept-Neustart 28.11.2026): die
+/// Hand benutzt Gebäude und spricht Bewohner an, der Rest bearbeitet die
+/// Welt.
+const List<ToolMode> primaryToolModes = [
+  ToolMode.inspect,
+  ToolMode.dig,
+  ToolMode.farm,
+  ToolMode.build,
+  ToolMode.seal,
+];
+
 /// Deutsches Label + Tastenkürzel je Modus, fürs Toolbelt-UI.
 extension ToolModeLabels on ToolMode {
   String get label {
     switch (this) {
       case ToolMode.inspect:
-        return 'Bewegen/Inspizieren';
+        return 'Hand · Benutzen';
       case ToolMode.dig:
         return 'Abbauen';
       case ToolMode.build:

@@ -1,0 +1,167 @@
+import 'package:flame/components.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:vt_content/vt_content.dart';
+import 'package:vt_core/vt_core.dart';
+import 'package:vt_drones/vt_drones.dart';
+import 'package:vt_world/vt_world.dart' as vt_world;
+
+import 'void_trader_game.dart';
+
+/// Spielstand als JSON-fähige Map (Konzept-Neustart 28.11.2026: ein
+/// 2–3-Stunden-Spiel braucht Speichern). Die Welt selbst wird nicht
+/// gespeichert, sondern aus dem Seed neu erzeugt; gesichert werden nur
+/// Änderungen (Kacheltypen, eigene Gebäude) und der Spielerzustand.
+abstract final class SaveGame {
+  static const int version = 1;
+
+  static Map<String, Object?> capture(VoidTraderGame game) => {
+    'version': version,
+    'seed': game.seed,
+    'clock': game.dayNightCycle.dayNumber + game.dayNightCycle.timeOfDay,
+    'player': {
+      'x': game.player.position.x,
+      'y': game.player.position.y,
+      'z': game.currentZLevel.value,
+    },
+    'inventory': game.inventory.toJson(),
+    'shipCargo': game.ship.cargo.toJson(),
+    'shipLocation': game.shipLocationBodyId.value,
+    'stamina': game.stamina.value,
+    'research': game.research.toJson(),
+    'quests': game.quests.toJson(),
+    'tiles': [
+      for (final entry in game.simulationWorld.tileTypeChanges.entries)
+        [entry.key.x, entry.key.y, entry.key.z, entry.value.name],
+    ],
+    'buildings': [
+      for (final owned in game.ownedBuildings)
+        if (game.simulationWorld.buildingAt(owned.x, owned.y, owned.z) case final type?)
+          [owned.x, owned.y, owned.z, type.name],
+    ],
+    'crops': [
+      for (final entry in game.crops.entries)
+        [entry.key.x, entry.key.y, entry.key.z, entry.value.nightsGrown, entry.value.nightsToRipen],
+    ],
+    'jobs': [
+      for (final entry in game.productionJobs.entries)
+        [entry.key.x, entry.key.y, entry.value.recipe.id, entry.value.remaining],
+    ],
+    'explored': {
+      for (final entry in game.explorationTracker.discoveredByLevel.entries)
+        '${entry.key}': [for (final tile in entry.value) ...[tile.x, tile.y]],
+    },
+    'flags': {
+      'shipAssembled': game.shipAssembled,
+      'launched': game.launched,
+      'totalCrafted': game.totalCrafted,
+      'minedResourceCount': game.minedResourceCount,
+      'foodEverHarvested': game.foodEverHarvested,
+      'cargoEverLoaded': game.cargoEverLoaded,
+      'workedAtWorkshopEver': game.workedAtWorkshopEver,
+      'built': [for (final type in game.builtBuildingTypes) type.name],
+    },
+  };
+
+  /// Kurzbeschreibung für den Startdialog, z. B. „Tag 4“.
+  static String summary(Map<String, dynamic> json) {
+    final clock = (json['clock'] as num?)?.toDouble() ?? 0;
+    return 'Tag ${clock.floor() + 1}';
+  }
+
+  /// Überträgt einen gespeicherten Stand auf ein frisch geladenes Spiel mit
+  /// demselben Seed.
+  static void restore(VoidTraderGame game, Map<String, dynamic> json) {
+    final world = game.simulationWorld;
+
+    for (final raw in (json['tiles'] as List? ?? const [])) {
+      final entry = raw as List;
+      final type = vt_world.TileType.values.where((t) => t.name == entry[3]).firstOrNull;
+      if (type == null) continue;
+      world.setTileAt(entry[0] as int, entry[1] as int, entry[2] as int, vt_world.Tile(type));
+    }
+
+    for (final raw in (json['buildings'] as List? ?? const [])) {
+      final entry = raw as List;
+      final type = BuildingType.values.where((t) => t.name == entry[3]).firstOrNull;
+      if (type == null) continue;
+      final x = entry[0] as int, y = entry[1] as int, z = entry[2] as int;
+      if (!world.placeBuildingAt(x, y, z, type)) continue;
+      game.ownedBuildings.add((x: x, y: y, z: z));
+      if (type == BuildingType.miningDrone) game.drones[(x: x, y: y, z: z)] = Drone();
+      if (type == BuildingType.pump) game.pumps.add((x: x, y: y, z: z));
+    }
+
+    game.crops.clear();
+    for (final raw in (json['crops'] as List? ?? const [])) {
+      final entry = raw as List;
+      game.crops[(x: entry[0] as int, y: entry[1] as int, z: entry[2] as int)] = Crop(
+        nightsGrown: entry[3] as int,
+        nightsToRipen: entry[4] as int,
+      );
+    }
+
+    game.productionJobs.clear();
+    for (final raw in (json['jobs'] as List? ?? const [])) {
+      final entry = raw as List;
+      final recipe = craftingRecipes.where((r) => r.id == entry[2]).firstOrNull;
+      if (recipe == null) continue;
+      game.productionJobs[(x: entry[0] as int, y: entry[1] as int)] = ProductionJob(recipe)
+        ..remaining = (entry[3] as num).toDouble();
+    }
+
+    final explored = json['explored'] as Map? ?? const {};
+    for (final entry in explored.entries) {
+      final flat = (entry.value as List).cast<int>();
+      game.explorationTracker.reveal([
+        for (var i = 0; i + 1 < flat.length; i += 2) (x: flat[i], y: flat[i + 1]),
+      ], z: int.parse(entry.key as String));
+    }
+
+    game.inventory.restoreFromJson((json['inventory'] as Map).cast<String, dynamic>());
+    game.ship.cargo.restoreFromJson((json['shipCargo'] as Map).cast<String, dynamic>());
+    game.shipLocationBodyId.value = json['shipLocation'] as String? ?? game.shipLocationBodyId.value;
+    game.stamina.set((json['stamina'] as num?)?.toDouble() ?? Stamina.max);
+    game.research = ResearchState.fromJson((json['research'] as Map).cast<String, dynamic>());
+    game.restoreQuests(QuestLog.fromJson((json['quests'] as Map).cast<String, dynamic>()));
+
+    final flags = (json['flags'] as Map? ?? const {}).cast<String, dynamic>();
+    game.shipAssembled = flags['shipAssembled'] as bool? ?? false;
+    game.launched = flags['launched'] as bool? ?? false;
+    game.totalCrafted = flags['totalCrafted'] as int? ?? 0;
+    game.minedResourceCount = flags['minedResourceCount'] as int? ?? 0;
+    game.foodEverHarvested = flags['foodEverHarvested'] as bool? ?? false;
+    game.cargoEverLoaded = flags['cargoEverLoaded'] as bool? ?? false;
+    game.workedAtWorkshopEver = flags['workedAtWorkshopEver'] as bool? ?? false;
+    for (final name in (flags['built'] as List? ?? const [])) {
+      final type = BuildingType.values.where((t) => t.name == name).firstOrNull;
+      if (type != null) game.builtBuildingTypes.add(type);
+    }
+
+    final player = (json['player'] as Map).cast<String, dynamic>();
+    game.player.position = Vector2((player['x'] as num).toDouble(), (player['y'] as num).toDouble());
+    game.currentZLevel.value = player['z'] as int;
+
+    game.restoreClock((json['clock'] as num).toDouble());
+  }
+}
+
+/// Ablage des Spielstands (austauschbar für Tests).
+abstract class SaveStore {
+  Future<String?> load();
+  Future<void> save(String data);
+  Future<void> clear();
+}
+
+/// Spielstand in `shared_preferences` (Web: LocalStorage).
+class PreferencesSaveStore implements SaveStore {
+  static const _key = 'void_trader.save.v1';
+
+  @override
+  Future<String?> load() async => (await SharedPreferences.getInstance()).getString(_key);
+
+  @override
+  Future<void> save(String data) async => (await SharedPreferences.getInstance()).setString(_key, data);
+
+  @override
+  Future<void> clear() async => (await SharedPreferences.getInstance()).remove(_key);
+}

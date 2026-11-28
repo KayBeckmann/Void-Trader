@@ -10,19 +10,19 @@ import 'package:vt_system/vt_system.dart';
 import 'package:vt_world/vt_world.dart' as vt_world;
 import 'package:void_trader/game/void_trader_game.dart';
 
+import 'test_game.dart';
+
 void main() {
   group('VoidTraderGame Sprite-/Debug-Ansicht', () {
     test('onLoad erzeugt spriteMap als Standardansicht, Debug-Overlay ist aus', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
 
       expect(game.spriteMap, isNotNull);
       expect(game.map.enabled, isFalse);
     });
 
     test('F1 schaltet das Debug-Overlay um', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
 
       game.player.onAction?.call(LogicalKeyboardKey.f1, game.player.position);
       expect(game.map.enabled, isTrue);
@@ -34,8 +34,7 @@ void main() {
     test('Interaktionen funktionieren auch weit entfernt vom Weltursprung', () async {
       // Die Karte war früher an ein festes Fenster um (0,0) gebunden —
       // dieser Test würde fehlschlagen, wenn diese Kopplung zurückkäme.
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
 
       game.player.position = Vector2(500 * VoidTraderGame.tileSize, -300 * VoidTraderGame.tileSize);
       game.simulationWorld.setTileAt(
@@ -57,52 +56,45 @@ void main() {
 
   group('VoidTraderGame Systemkarte (Roadmap Phase 9)', () {
     test('ist standardmäßig geschlossen und zeigt das Standard-Heimatsystem', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
 
       expect(game.showSystemMap.value, isFalse);
       expect(game.currentSystem.name, isNotEmpty);
       expect(game.currentSystem.bodies, isNotEmpty);
     });
 
-    test(
-      'Taste M öffnet/schließt die Systemkarte, sobald ein Landepad gebaut ist (Roadmap V7)',
-      () async {
-        final game = VoidTraderGame(seed: 1);
-        await game.onLoad();
-        game.inventory.add(Resource.stone, 8);
-        game.inventory.add(Resource.ore, 4);
-        game.inventory.add(Resource.component, 2);
-        game.buildAt(game.player.position, BuildingType.landingPad);
+    test('Taste M öffnet/schließt die Systemkarte nach dem Start des eigenen Schiffs', () async {
+      final game = await loadedGameAtOrigin(seed: 1);
+      game.launched = true;
 
-        game.player.onAction?.call(LogicalKeyboardKey.keyM, game.player.position);
-        expect(game.showSystemMap.value, isTrue);
+      game.player.onAction?.call(LogicalKeyboardKey.keyM, game.player.position);
+      expect(game.showSystemMap.value, isTrue);
 
-        game.player.onAction?.call(LogicalKeyboardKey.keyM, game.player.position);
-        expect(game.showSystemMap.value, isFalse);
-      },
-    );
+      game.player.onAction?.call(LogicalKeyboardKey.keyM, game.player.position);
+      expect(game.showSystemMap.value, isFalse);
+    });
 
-    test('Taste M öffnet die Systemkarte nicht ohne gebautes Landepad (Roadmap V7)', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+    test('Taste M öffnet die Systemkarte nicht vor dem Start (Ziel von Akt 3)', () async {
+      final game = await loadedGameAtOrigin(seed: 1);
+      game.inventory.add(Resource.stone, 8);
+      game.inventory.add(Resource.ore, 4);
+      game.inventory.add(Resource.component, 2);
+      game.buildAt(game.player.position, BuildingType.landingPad);
 
       game.player.onAction?.call(LogicalKeyboardKey.keyM, game.player.position);
 
       expect(game.showSystemMap.value, isFalse);
-      expect(game.feedbackMessage.value, contains('Landepad'));
+      expect(game.feedbackMessage.value, contains('Schiff'));
     });
 
     test('Schiff startet am Heimatplaneten', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
 
       expect(game.shipLocationBodyId.value, game.currentSystem.homePlanet.id);
     });
 
     test('travelTo wechselt den Schiffsstandort zu einem existierenden Körper', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       final destination = game.currentSystem.bodies.firstWhere(
         (body) => body.id != game.currentSystem.homePlanet.id,
       );
@@ -115,8 +107,7 @@ void main() {
     });
 
     test('travelTo scheitert für eine unbekannte Körper-id', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       final before = game.shipLocationBodyId.value;
 
       final success = game.travelTo('kein-echter-koerper');
@@ -126,8 +117,7 @@ void main() {
     });
 
     test('travelTo zum aktuellen Standort ist ein No-op', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       final currentId = game.shipLocationBodyId.value;
 
       final success = game.travelTo(currentId);
@@ -137,8 +127,7 @@ void main() {
     });
 
     test('travelTo lässt die Spielzeit um die Reisedauer voranschreiten (Roadmap V6)', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       final before = game.dayNightCycle.dayNumber + game.dayNightCycle.timeOfDay;
       final destination = game.currentSystem.bodies.firstWhere(
         (body) => body.id != game.currentSystem.homePlanet.id,
@@ -177,8 +166,7 @@ void main() {
     });
 
     test('eine fehlgeschlagene Reise kostet keine Spielzeit', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       final before = game.dayNightCycle.dayNumber + game.dayNightCycle.timeOfDay;
 
       game.travelTo('kein-echter-koerper');
@@ -188,8 +176,7 @@ void main() {
     });
 
     test('sellDockedShipCargo scheitert ohne Andocken an einer Station', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.ship.cargo.add(Resource.stone, 5);
 
       final earned = game.sellDockedShipCargo();
@@ -200,8 +187,7 @@ void main() {
     });
 
     test('sellDockedShipCargo verkauft die Fracht an einer Handelsstation für Credits', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.ship.cargo.add(Resource.stone, 5);
       game.ship.cargo.add(Resource.ore, 2);
       final station = game.currentSystem.bodies.firstWhere(
@@ -220,8 +206,7 @@ void main() {
     });
 
     test('sellDockedShipCargo nutzt die Stationspreise, nicht die Planet-Marktpreise', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.ship.cargo.add(Resource.stone, 4);
       final station = game.currentSystem.bodies.firstWhere(
         (body) => body.type == CelestialBodyType.station,
@@ -235,8 +220,7 @@ void main() {
     });
 
     test('sellDockedShipCargo skaliert mit dem Preisniveau der Station (Roadmap V5)', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.ship.cargo.add(Resource.stone, 4);
       final outpost = game.currentSystem.bodies.firstWhere(
         (body) => body.type == CelestialBodyType.station && body.priceMultiplier != 1.0,
@@ -253,8 +237,7 @@ void main() {
     });
 
     test('sellDockedShipCargo meldet leere Fracht statt eines Fehlers', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       final station = game.currentSystem.bodies.firstWhere(
         (body) => body.type == CelestialBodyType.station,
       );
@@ -269,15 +252,13 @@ void main() {
 
   group('VoidTraderGame.travelTo Treibstoffverbrauch (Roadmap Phase 9 V9)', () {
     test('Schiff startet mit einer Treibstoff-Reserve', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
 
       expect(game.ship.cargo.count(Resource.fuel), Ship.startingFuel);
     });
 
     test('eine erfolgreiche Reise verbraucht Treibstoff', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       final destination = game.currentSystem.bodies.firstWhere(
         (body) => body.id != game.currentSystem.homePlanet.id,
       );
@@ -313,8 +294,7 @@ void main() {
     });
 
     test('eine fehlgeschlagene Reise (unbekannter Körper) verbraucht keinen Treibstoff', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       final fuelBefore = game.ship.cargo.count(Resource.fuel);
 
       game.travelTo('kein-echter-koerper');
@@ -323,8 +303,7 @@ void main() {
     });
 
     test('scheitert ohne genug Treibstoff und lässt Standort/Zeit/Tank unverändert', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       // Kompletten Tank abbauen, damit garantiert nicht genug für irgendeine
       // Reise übrig ist, unabhängig vom genauen Distanz-/Kostenwert.
       game.ship.cargo.remove(Resource.fuel, game.ship.cargo.count(Resource.fuel));
@@ -344,8 +323,7 @@ void main() {
     });
 
     test('mit exakt genug Treibstoff gelingt die Reise und der Tank ist danach leer', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       final destination = game.currentSystem.bodies.firstWhere(
         (body) => body.id != game.currentSystem.homePlanet.id,
       );
@@ -366,8 +344,7 @@ void main() {
 
   group('VoidTraderGame.buyStationSupplies (Roadmap Phase 9 V8)', () {
     test('scheitert ohne Andocken an einer Station', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.inventory.add(Resource.credits, 1000);
 
       final spent = game.buyStationSupplies();
@@ -379,8 +356,7 @@ void main() {
     });
 
     test('kauft das Ankaufbündel an einer Handelsstation und zieht Credits ab', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.inventory.add(Resource.credits, 1000);
       final station = game.currentSystem.bodies.firstWhere(
         (body) => body.type == CelestialBodyType.station,
@@ -407,8 +383,7 @@ void main() {
     });
 
     test('scheitert bei zu wenig Laderaum und lässt Credits/Fracht unverändert (Roadmap V10)', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.inventory.add(Resource.credits, 1000);
       final station = game.currentSystem.bodies.firstWhere(
         (body) => body.type == CelestialBodyType.station,
@@ -427,8 +402,7 @@ void main() {
     });
 
     test('scheitert ohne genug Credits und lässt Fracht/Inventar unverändert', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       final station = game.currentSystem.bodies.firstWhere(
         (body) => body.type == CelestialBodyType.station,
       );
@@ -442,8 +416,7 @@ void main() {
     });
 
     test('skaliert mit dem Preisniveau der Station wie der Verkauf (Roadmap V5)', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.inventory.add(Resource.credits, 1000);
       final outpost = game.currentSystem.bodies.firstWhere(
         (body) => body.type == CelestialBodyType.station && body.priceMultiplier != 1.0,
@@ -466,8 +439,7 @@ void main() {
       'Leertaste baut das Tile in Blickrichtung ab, nicht den eigenen Standort '
       '(Regressionstest für Kays Screenshot 2026-09-27)',
       () async {
-        final game = VoidTraderGame(seed: 1);
-        await game.onLoad();
+        final game = await loadedGameAtOrigin(seed: 1);
         // Standardspawn (0,0), Standard-Blickrichtung nach unten (0,1).
         game.simulationWorld.setTileAt(
           0,
@@ -487,8 +459,7 @@ void main() {
     );
 
     test('baut ein Stein-Tile ab und legt Stein ins Inventar', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
 
       final tileX = (game.player.position.x / VoidTraderGame.tileSize).floor();
       final tileY = (game.player.position.y / VoidTraderGame.tileSize).floor();
@@ -511,8 +482,7 @@ void main() {
     });
 
     test('baut Erz ab und legt Erz statt Stein ins Inventar', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
 
       final tileX = (game.player.position.x / VoidTraderGame.tileSize).floor();
       final tileY = (game.player.position.y / VoidTraderGame.tileSize).floor();
@@ -530,8 +500,7 @@ void main() {
     });
 
     test('fällt Wald und legt Holz statt Stein ins Inventar (Roadmap: Holz/Wald)', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
 
       final tileX = (game.player.position.x / VoidTraderGame.tileSize).floor();
       final tileY = (game.player.position.y / VoidTraderGame.tileSize).floor();
@@ -554,8 +523,7 @@ void main() {
     });
 
     test('liefert false für nicht abbaubare Tiles und zählt nichts', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
 
       final tileX = (game.player.position.x / VoidTraderGame.tileSize).floor();
       final tileY = (game.player.position.y / VoidTraderGame.tileSize).floor();
@@ -575,8 +543,7 @@ void main() {
 
   group('VoidTraderGame.sealAt (Roadmap MVP: "Graben/Pumpe/Abdichten")', () {
     test('dichtet ein geflutetes Tile sofort vollständig ab', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
 
       final tileX = (game.player.position.x / VoidTraderGame.tileSize).floor();
       final tileY = (game.player.position.y / VoidTraderGame.tileSize).floor();
@@ -598,8 +565,7 @@ void main() {
     });
 
     test('liefert false auf einem trockenen Tile', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
 
       final success = game.sealAt(game.player.position);
 
@@ -610,8 +576,7 @@ void main() {
 
   group('VoidTraderGame Fluid-Tick', () {
     test('update() lässt Wasser über die Zeit ins Nachbar-Tile fließen', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
 
       const z = vt_world.ZLevel.surface;
       game.simulationWorld.setTileAt(
@@ -631,8 +596,7 @@ void main() {
     });
 
     test('update() unterhalb des Tick-Intervalls simuliert noch nichts', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
 
       const z = vt_world.ZLevel.surface;
       game.simulationWorld.setTileAt(
@@ -651,22 +615,22 @@ void main() {
 
   group('VoidTraderGame Waldwachstum-Tick (Roadmap: Wald regeneriert/breitet sich aus)', () {
     test('update() lässt über die Zeit Wald neben einer Wald-Quelle nachwachsen', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
 
       const z = vt_world.ZLevel.surface;
       // Wald-Quelle direkt neben dem Spieler-Standort (0,0 ist Startzone —
       // dort wächst nie Wald, siehe World.stepForestGrowth), Wiese
       // dazwischen als einziger Wachstumskandidat.
-      game.simulationWorld.setTileAt(10, 10, z, const vt_world.Tile(vt_world.TileType.grass));
-      game.simulationWorld.setTileAt(9, 10, z, const vt_world.Tile(vt_world.TileType.forest));
-      game.player.position = Vector2(10 * VoidTraderGame.tileSize, 10 * VoidTraderGame.tileSize);
+      // Außerhalb der (seit dem Dorf-Neustart größeren) sicheren Startzone.
+      game.simulationWorld.setTileAt(20, 20, z, const vt_world.Tile(vt_world.TileType.grass));
+      game.simulationWorld.setTileAt(19, 20, z, const vt_world.Tile(vt_world.TileType.forest));
+      game.player.position = Vector2(20 * VoidTraderGame.tileSize, 20 * VoidTraderGame.tileSize);
 
       var grew = false;
       // Genug Zeit für viele Wachstums-Ticks (Intervall 5s) simulieren.
       for (var i = 0; i < 400; i++) {
         game.update(5.0);
-        if (game.simulationWorld.tileAt(10, 10, z).type == vt_world.TileType.forest) {
+        if (game.simulationWorld.tileAt(20, 20, z).type == vt_world.TileType.forest) {
           grew = true;
           break;
         }
@@ -676,8 +640,7 @@ void main() {
     });
 
     test('update() unterhalb des Tick-Intervalls lässt Wald noch nicht wachsen', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
 
       const z = vt_world.ZLevel.surface;
       game.simulationWorld.setTileAt(10, 10, z, const vt_world.Tile(vt_world.TileType.grass));
@@ -692,8 +655,7 @@ void main() {
 
   group('VoidTraderGame z-Ebenen-Übergänge (Rampe/Leiter)', () {
     test('Rampe wechselt automatisch zwischen Oberfläche und Hügeln beim Betreten', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.simulationWorld.setTileAt(
         20,
         20,
@@ -709,8 +671,7 @@ void main() {
     });
 
     test('Leiter lässt sich nur auf Hügeln bauen (Roadmap: Klettermechanik)', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.inventory.add(Resource.wood, 4);
 
       final success = game.buildAt(game.player.position, BuildingType.ladder);
@@ -723,8 +684,7 @@ void main() {
     test(
       'Leiter auf Hügeln bricht eine Lichtung in den Bergen und erlaubt den Aufstieg',
       () async {
-        final game = VoidTraderGame(seed: 1);
-        await game.onLoad();
+        final game = await loadedGameAtOrigin(seed: 1);
         game.inventory.add(Resource.wood, 4);
         game.currentZLevel.value = vt_world.ZLevel.hills;
         game.simulationWorld.setTileAt(
@@ -766,8 +726,7 @@ void main() {
     );
 
     test('Leiter führt von den Bergen wieder zurück zu den Hügeln', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.inventory.add(Resource.wood, 4);
       game.currentZLevel.value = vt_world.ZLevel.hills;
       game.simulationWorld.setTileAt(
@@ -798,8 +757,7 @@ void main() {
 
   group('VoidTraderGame.buildAt', () {
     test('platziert nur mit ausreichend Rohstoffen und zieht Kosten ab', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
 
       final failedWithoutResources = game.buildAt(game.player.position, BuildingType.wall);
       expect(failedWithoutResources, isFalse);
@@ -819,8 +777,7 @@ void main() {
     });
 
     test('scheitert auf bereits belegtem Tile, ohne Kosten abzuziehen', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.inventory.add(Resource.stone, 10);
 
       game.buildAt(game.player.position, BuildingType.wall);
@@ -832,8 +789,7 @@ void main() {
     });
 
     test('Minendrohne scheitert ohne abbaubares Nachbar-Tile (Roadmap Phase 8)', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.inventory.add(Resource.stone, 20);
       game.inventory.add(Resource.ore, 20);
       game.inventory.add(Resource.component, 20);
@@ -848,8 +804,7 @@ void main() {
     });
 
     test('Minendrohne wird mit abbaubarem Nachbar-Tile platziert', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.inventory.add(Resource.stone, 20);
       game.inventory.add(Resource.ore, 20);
       game.inventory.add(Resource.component, 20);
@@ -872,8 +827,7 @@ void main() {
     });
 
     test('Pumpe scheitert ohne geflutetes Nachbar-Tile (Roadmap MVP)', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.inventory.add(Resource.stone, 20);
       game.inventory.add(Resource.component, 20);
 
@@ -887,8 +841,7 @@ void main() {
     });
 
     test('Pumpe wird mit geflutetem Nachbar-Tile platziert', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.inventory.add(Resource.stone, 20);
       game.inventory.add(Resource.component, 20);
 
@@ -917,8 +870,7 @@ void main() {
     // bei Spawn, damit bleibt das echte, prozedural generierte Gewässer
     // in der Seed-1-Welt außen vor und beeinflusst diese Tests nicht.
     Future<VoidTraderGame> buildGameWithOneFloodedNeighbor({double waterLevel = 0.5}) async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.inventory.add(Resource.stone, 20);
       game.inventory.add(Resource.component, 20);
       final buildPosition = Vector2(500 * VoidTraderGame.tileSize, 300 * VoidTraderGame.tileSize);
@@ -999,8 +951,7 @@ void main() {
     // (4,3) — dieselbe Ausgangslage wie im Platzierungstest oben, damit
     // beide Tests dasselbe, bekannt-faire Setup teilen.
     Future<VoidTraderGame> buildGameWithOneMinableNeighbor() async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.inventory.add(Resource.stone, 20);
       game.inventory.add(Resource.ore, 20);
       game.inventory.add(Resource.component, 20);
@@ -1012,6 +963,8 @@ void main() {
         const vt_world.Tile(vt_world.TileType.stone),
       );
       game.buildAt(buildPosition, BuildingType.miningDrone);
+      // Drohnen brauchen Strom (Konzept-Neustart 28.11.2026).
+      game.simulationWorld.placeBuildingAt(-6, -6, vt_world.ZLevel.surface, BuildingType.generator);
       return game;
     }
 
@@ -1065,8 +1018,7 @@ void main() {
 
   group('VoidTraderGame.craftAt', () {
     test('craftet nur an einer Werkbank mit genug Rohstoffen', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.inventory.add(Resource.stone, 10);
       game.inventory.add(Resource.ore, 10);
       game.inventory.add(Resource.wood, 10);
@@ -1082,8 +1034,7 @@ void main() {
     });
 
     test('scheitert ohne genug Rohstoffe, auch an einer Werkbank', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       // Reicht exakt für den Bau der Werkbank, danach ist nichts mehr übrig.
       final workbenchCost = buildingDefinitionFor(BuildingType.workbench).buildCost;
       workbenchCost.forEach((resource, amount) => game.inventory.add(resource, amount));
@@ -1098,8 +1049,7 @@ void main() {
 
   group('VoidTraderGame.sellAllAt', () {
     test('verkauft alle handelbaren Ressourcen an einem Marktkiosk', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.inventory.add(Resource.stone, 5 + 5); // Baukosten + zu verkaufen
       game.inventory.add(Resource.ore, 2 + 2); // Baukosten + zu verkaufen
       game.buildAt(game.player.position, BuildingType.market);
@@ -1113,8 +1063,7 @@ void main() {
     });
 
     test('liefert 0 ohne Marktkiosk an der Position', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.inventory.add(Resource.stone, 5);
 
       final earned = game.sellAllAt(game.player.position);
@@ -1126,8 +1075,7 @@ void main() {
 
   group('VoidTraderGame.buyLocalSuppliesAt (Kays Feedback: Resourcen handeln)', () {
     test('kauft das Vorräte-Bündel an einem Marktkiosk und zieht Credits ab', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       final marketCost = buildingDefinitionFor(BuildingType.market).buildCost;
       marketCost.forEach((resource, amount) => game.inventory.add(resource, amount));
       game.buildAt(game.player.position, BuildingType.market);
@@ -1147,8 +1095,7 @@ void main() {
     });
 
     test('liefert 0 ohne Marktkiosk an der Position', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.inventory.add(Resource.credits, 1000);
 
       final spent = game.buyLocalSuppliesAt(game.player.position);
@@ -1158,8 +1105,7 @@ void main() {
     });
 
     test('scheitert ohne genug Credits und lässt Inventar unverändert', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       final marketCost = buildingDefinitionFor(BuildingType.market).buildCost;
       marketCost.forEach((resource, amount) => game.inventory.add(resource, amount));
       game.buildAt(game.player.position, BuildingType.market);
@@ -1176,8 +1122,7 @@ void main() {
 
   group('VoidTraderGame.loadCargoAt', () {
     test('lädt Rohstoffe/Bauteile ins Schiff, Credits bleiben beim Spieler', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       final cost = buildingDefinitionFor(BuildingType.landingPad).buildCost;
       cost.forEach((resource, amount) => game.inventory.add(resource, amount));
       game.inventory.add(Resource.stone, 5); // zusätzlich zu verladen
@@ -1194,8 +1139,7 @@ void main() {
     });
 
     test('lädt nur bis zum Laderaum-Limit, Rest bleibt im Inventar (Roadmap V10)', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       final cost = buildingDefinitionFor(BuildingType.landingPad).buildCost;
       cost.forEach((resource, amount) => game.inventory.add(resource, amount));
       game.buildAt(game.player.position, BuildingType.landingPad);
@@ -1212,8 +1156,7 @@ void main() {
     });
 
     test('lädt nichts bei vollem Laderaum', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       final cost = buildingDefinitionFor(BuildingType.landingPad).buildCost;
       cost.forEach((resource, amount) => game.inventory.add(resource, amount));
       game.buildAt(game.player.position, BuildingType.landingPad);
@@ -1228,8 +1171,7 @@ void main() {
     });
 
     test('liefert 0 ohne Landepad an der Position', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.inventory.add(Resource.stone, 5);
 
       final loaded = game.loadCargoAt(game.player.position);
@@ -1242,8 +1184,7 @@ void main() {
 
   group('VoidTraderGame.unloadCargoAt (Roadmap Phase 9 V8)', () {
     test('entlädt Schiffsfracht zurück ins Spieler-Inventar, Credits bleiben im Schiff', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       final cost = buildingDefinitionFor(BuildingType.landingPad).buildCost;
       cost.forEach((resource, amount) => game.inventory.add(resource, amount));
       game.buildAt(game.player.position, BuildingType.landingPad);
@@ -1260,8 +1201,7 @@ void main() {
     });
 
     test('liefert 0 ohne Landepad an der Position', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.ship.cargo.add(Resource.stone, 5);
 
       final unloaded = game.unloadCargoAt(game.player.position);
@@ -1272,8 +1212,7 @@ void main() {
     });
 
     test('meldet leere Fracht statt eines Fehlers', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       final cost = buildingDefinitionFor(BuildingType.landingPad).buildCost;
       cost.forEach((resource, amount) => game.inventory.add(resource, amount));
       game.buildAt(game.player.position, BuildingType.landingPad);
@@ -1287,8 +1226,7 @@ void main() {
 
   group('VoidTraderGame NPCs + Tag/Nacht-Zyklus', () {
     test('onLoad erzeugt mindestens 3 NPCs mit passenden Komponenten', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
 
       expect(game.npcs.length, greaterThanOrEqualTo(3));
       expect(game.npcComponents.length, game.npcs.length);
@@ -1298,8 +1236,7 @@ void main() {
     });
 
     test('update() lässt die Tageszeit voranschreiten', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       final before = game.dayNightCycle.timeOfDay;
 
       game.update(10);
@@ -1308,8 +1245,7 @@ void main() {
     });
 
     test('update() tickt alle NPCs, ihre Bedürfnisse verändern sich', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
 
       for (var i = 0; i < 20; i++) {
         game.update(1.0);
@@ -1335,8 +1271,7 @@ void main() {
 
   group('VoidTraderGame.currentInteractionHint', () {
     test('ist null ohne Gebäude auf nicht abbaubarem Tile', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.simulationWorld.setTileAt(
         0,
         0,
@@ -1352,8 +1287,7 @@ void main() {
       // abbaubare Tiles blockieren die Bewegung, der Spieler kann dort nie
       // selbst stehen — der Hinweis (und Leertaste, siehe digAt-Tests
       // unten) muss also das Nachbar-Tile in Blickrichtung prüfen.
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       // Standardspawn (0,0), Standard-Blickrichtung nach unten (0,1) —
       // siehe PlayerComponent.facingDirection.
       game.simulationWorld.setTileAt(
@@ -1367,8 +1301,7 @@ void main() {
     });
 
     test('zeigt keinen Abbau-Hinweis, wenn nur der eigene Standort abbaubar wäre', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       // Kann in echtem Gameplay nie vorkommen (Kollision verhindert es),
       // dient hier nur als Beleg, dass wirklich das Blickrichtungs-Tile
       // geprüft wird, nicht der eigene Standort.
@@ -1383,8 +1316,7 @@ void main() {
     });
 
     test('zeigt Craft-Hinweis an einer Werkbank', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       final workbenchCost = buildingDefinitionFor(BuildingType.workbench).buildCost;
       workbenchCost.forEach((resource, amount) => game.inventory.add(resource, amount));
       game.buildAt(game.player.position, BuildingType.workbench);
@@ -1393,8 +1325,7 @@ void main() {
     });
 
     test('zeigt Abdichten-Hinweis auf geflutetem Tile (Roadmap MVP)', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.simulationWorld.setTileAt(
         0,
         0,
@@ -1406,8 +1337,7 @@ void main() {
     });
 
     test('zeigt Entladen-Hinweis am Landepad, wenn nur Schiffsfracht wartet (Roadmap V8)', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       final cost = buildingDefinitionFor(BuildingType.landingPad).buildCost;
       cost.forEach((resource, amount) => game.inventory.add(resource, amount));
       game.buildAt(game.player.position, BuildingType.landingPad);
@@ -1417,8 +1347,7 @@ void main() {
     });
 
     test('bevorzugt den Laden-Hinweis am Landepad, wenn beides möglich ist', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       final cost = buildingDefinitionFor(BuildingType.landingPad).buildCost;
       cost.forEach((resource, amount) => game.inventory.add(resource, amount));
       game.buildAt(game.player.position, BuildingType.landingPad);
@@ -1435,8 +1364,7 @@ void main() {
     /// natürlichen Platzierung, damit der Test nicht von einer bestimmten
     /// Fundstelle im Seed abhängt.
     Future<VoidTraderGame> gameWithShaftAt(int x, int y) async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       for (final z in [
         vt_world.ZLevel.surface,
         vt_world.ZLevel.cellar,
@@ -1501,8 +1429,7 @@ void main() {
     });
 
     test('scheitert ohne Höhleneingang unter dem Spieler', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.player.position = Vector2.zero(); // Startzone: begehbare Wiese, kein Höhleneingang
 
       expect(game.descendCaveShaft(), isFalse);
@@ -1540,8 +1467,7 @@ void main() {
 
   group('VoidTraderGame.feedbackMessage', () {
     test('meldet Erfolg und Misserfolg beim Bauen', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
 
       game.buildAt(game.player.position, BuildingType.wall);
       expect(game.feedbackMessage.value, contains('Nicht genug'));
@@ -1552,8 +1478,7 @@ void main() {
     });
 
     test('meldet erfolgreichen Abbau mit Ressourcenname', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.simulationWorld.setTileAt(
         0,
         0,
@@ -1570,8 +1495,7 @@ void main() {
 
   group('VoidTraderGame.tendFarmlandAt (Roadmap Phase 1: Feld vorbereiten)', () {
     test('pflanzt kostenlos auf einem leeren Acker-Tile', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.simulationWorld.setTileAt(
         0,
         0,
@@ -1589,8 +1513,7 @@ void main() {
     });
 
     test('meldet die verbleibende Wachstumszeit, solange die Pflanze nicht reif ist', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.simulationWorld.setTileAt(
         0,
         0,
@@ -1608,8 +1531,7 @@ void main() {
     });
 
     test('erntet Nahrung, sobald die Pflanze reif ist', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.simulationWorld.setTileAt(
         0,
         0,
@@ -1618,13 +1540,10 @@ void main() {
       );
       game.player.position = Vector2.zero();
       game.tendFarmlandAt(game.player.position);
-      // Acker-Tick-Intervall ist 1s je update()-Aufruf (kein akkumulierender
-      // While-Loop, siehe "Drohnen-Tick"-Tests oben) — ein Aufruf pro
-      // Sekunde Wachstumsdauer plus Sicherheitsmarge gegen Fließkomma-
-      // Summierung.
-      for (var i = 0; i < Crop.growthDurationSeconds.ceil() + 1; i++) {
-        game.update(1.0);
-      }
+      // Pflanzen wachsen über Nacht (Konzept-Neustart 28.11.2026): zwei
+      // Tage vorspulen, update() verarbeitet den Tageswechsel.
+      game.dayNightCycle.update(game.dayNightCycle.dayLengthSeconds * 2);
+      game.update(0.016);
 
       final harvested = game.tendFarmlandAt(game.player.position);
 
@@ -1635,13 +1554,12 @@ void main() {
     });
 
     test('liefert 0 ohne Acker an der Position', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.simulationWorld.setTileAt(
         0,
         0,
         vt_world.ZLevel.surface,
-        const vt_world.Tile(vt_world.TileType.grass),
+        const vt_world.Tile(vt_world.TileType.path),
       );
       game.player.position = Vector2.zero();
 
@@ -1651,30 +1569,55 @@ void main() {
       expect(game.feedbackMessage.value, contains('kein Acker'));
       expect(game.crops, isEmpty);
     });
+
+    test('gräbt Wiese mit erforschtem Feldbau zu Acker um', () async {
+      final game = await loadedGameAtOrigin(seed: 1);
+      game.player.position = Vector2.zero();
+
+      game.tendFarmlandAt(game.player.position);
+
+      expect(
+        game.simulationWorld.tileAt(0, 0, vt_world.ZLevel.surface).type,
+        vt_world.TileType.farmland,
+      );
+      expect(game.stamina.value, Stamina.max - VoidTraderDailyLife.tillCost);
+    });
+
+    test('ohne Feldbau bleibt Wiese Wiese, mit Hinweis auf die Tech', () async {
+      final game = VoidTraderGame(seed: 1);
+      await game.onLoad();
+      clearVillage(game);
+      game.player.position = Vector2.zero();
+
+      game.tendFarmlandAt(game.player.position);
+
+      expect(
+        game.simulationWorld.tileAt(0, 0, vt_world.ZLevel.surface).type,
+        vt_world.TileType.grass,
+      );
+      expect(game.feedbackMessage.value, contains('Feldbau'));
+    });
   });
 
   group('VoidTraderGame.workAt', () {
     test('verdient Credits an einer Werkstatt, ohne Rohstoffe zu verbrauchen', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
-      final cost = buildingDefinitionFor(BuildingType.workshop).buildCost;
-      cost.forEach((resource, amount) => game.inventory.add(resource, amount));
-      game.buildAt(game.player.position, BuildingType.workshop);
+      final game = await loadedGameAtOrigin(seed: 1);
+      // Die Werkstatt gehört dem Dorf und ist nicht selbst baubar.
+      game.simulationWorld.placeBuildingAt(0, 0, vt_world.ZLevel.surface, BuildingType.workshop);
+      game.inventory.add(Resource.stone, 2);
 
       final earned = game.workAt(game.player.position);
 
       expect(earned, workshopWagePerShift);
       expect(game.inventory.count(Resource.credits), workshopWagePerShift);
       expect(game.workedAtWorkshopEver, isTrue);
-      // Baukosten bleiben unberührt — Arbeiten verbraucht keine Rohstoffe.
-      cost.forEach((resource, amount) {
-        expect(game.inventory.count(resource), 0);
-      });
+      // Arbeiten verbraucht keine Rohstoffe, aber Ausdauer.
+      expect(game.inventory.count(Resource.stone), 2);
+      expect(game.stamina.value, Stamina.max - VoidTraderDailyLife.shiftCost);
     });
 
     test('liefert 0 ohne Werkstatt an der Position', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
 
       final earned = game.workAt(game.player.position);
 
@@ -1684,11 +1627,8 @@ void main() {
     });
 
     test('zweite Schicht direkt danach scheitert an der Abklingzeit', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
-      final cost = buildingDefinitionFor(BuildingType.workshop).buildCost;
-      cost.forEach((resource, amount) => game.inventory.add(resource, amount));
-      game.buildAt(game.player.position, BuildingType.workshop);
+      final game = await loadedGameAtOrigin(seed: 1);
+      game.simulationWorld.placeBuildingAt(0, 0, vt_world.ZLevel.surface, BuildingType.workshop);
       game.workAt(game.player.position);
 
       final secondEarned = game.workAt(game.player.position);
@@ -1699,11 +1639,8 @@ void main() {
     });
 
     test('nach Ablauf der Abklingzeit ist eine neue Schicht möglich', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
-      final cost = buildingDefinitionFor(BuildingType.workshop).buildCost;
-      cost.forEach((resource, amount) => game.inventory.add(resource, amount));
-      game.buildAt(game.player.position, BuildingType.workshop);
+      final game = await loadedGameAtOrigin(seed: 1);
+      game.simulationWorld.placeBuildingAt(0, 0, vt_world.ZLevel.surface, BuildingType.workshop);
       game.workAt(game.player.position);
 
       game.update(workshopCooldownSeconds + 0.1);
@@ -1714,25 +1651,63 @@ void main() {
     });
   });
 
-  group('VoidTraderGame Startdorf (Kays Feedback: Dorf am Startpunkt)', () {
-    test('onLoad platziert Hütten, Markt, Werkstatt und Landepad in der Startzone', () async {
+  group('VoidTraderGame Startdorf (Konzept-Neustart 28.11.2026)', () {
+    test('onLoad baut das Dorf aus dem Grundriss auf', () async {
       final game = VoidTraderGame(seed: 1);
       await game.onLoad();
 
-      final z = vt_world.ZLevel.surface;
-      final placed = <BuildingType>{
-        for (var x = -6; x <= 6; x++)
-          for (var y = -6; y <= 7; y++)
-            if (game.simulationWorld.buildingAt(x, y, z) != null)
-              game.simulationWorld.buildingAt(x, y, z)!,
-      };
+      const z = vt_world.ZLevel.surface;
+      for (final building in vt_world.villageBuildings) {
+        expect(game.simulationWorld.buildingAt(building.x, building.y, z), building.type);
+      }
+    });
 
-      expect(placed, containsAll([
-        BuildingType.hut,
-        BuildingType.market,
-        BuildingType.workshop,
-        BuildingType.landingPad,
-      ]));
+    test('der Spieler startet vor seiner Hütte, das Dorf ist schon aufgedeckt', () async {
+      final game = VoidTraderGame(seed: 1);
+      await game.onLoad();
+
+      final spawn = vt_world.villageSpots[vt_world.VillageSpot.playerSpawn]!;
+      expect(
+        (
+          x: (game.player.position.x / VoidTraderGame.tileSize).floor(),
+          y: (game.player.position.y / VoidTraderGame.tileSize).floor(),
+        ),
+        spawn,
+      );
+      expect(
+        game.explorationTracker.stateAt(10, -10),
+        isNot(vt_world.VisibilityState.unseen),
+      );
+    });
+
+    test('alle Dorfbewohner sind da und tragen ihren Steckbrief', () async {
+      final game = VoidTraderGame(seed: 1);
+      await game.onLoad();
+
+      expect(game.npcComponents.length, vt_world.villagers.length);
+      expect(
+        game.npcComponents.map((c) => c.villager!.name),
+        containsAll(['Mara', 'Ingrid', 'Okan', 'Lio']),
+      );
+    });
+
+    test('Bewohner laufen zu ihrem Arbeitsplatz, sobald der Tag beginnt', () async {
+      final game = VoidTraderGame(seed: 1);
+      await game.onLoad();
+      final okan = game.npcComponents.firstWhere((c) => c.villager!.id == 'okan');
+      final work = vt_world.villageSpots[okan.villager!.work]!;
+
+      // Start 06:00 → bis 09:00 ist reichlich Zeit für den Weg.
+      for (var i = 0; i < 600; i++) {
+        game.update(0.1);
+      }
+
+      final tile = (
+        x: (okan.position.x / VoidTraderGame.tileSize).floor(),
+        y: (okan.position.y / VoidTraderGame.tileSize).floor(),
+      );
+      expect(tile, work);
+      expect(okan.hidden, isFalse);
     });
 
     test('Startdorf-Gebäude zählen nicht als vom Spieler gebaut (Systemkarten-Gate V7 bleibt bestehen)', () async {

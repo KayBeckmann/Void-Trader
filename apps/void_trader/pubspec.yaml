@@ -35,6 +35,7 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   flame: ^1.38.0
+  shared_preferences: ^2.5.3
   vt_world:
     path: ../../packages/vt_world
   vt_physics:
@@ -75,6 +76,9 @@ flutter:
   assets:
     - assets/pixel-art/manifest.json
     - assets/pixel-art/tiles/
+    - assets/pixel-art/overlays/
+    - assets/pixel-art/objects/
+    - assets/pixel-art/crops/
     - assets/pixel-art/characters/
     - assets/pixel-art/buildings/
 

@@ -6,3 +6,6 @@ library;
 export 'src/building.dart';
 export 'src/crafting_recipe.dart';
 export 'src/market.dart';
+export 'src/quests.dart';
+export 'src/research.dart';
+export 'src/tech_tree.dart';

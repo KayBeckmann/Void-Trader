@@ -52,6 +52,36 @@ enum BuildingType {
   /// weder Rohstoffe verbraucht (wie Craften) noch vorhandene Fracht
   /// voraussetzt (wie Verkaufen). Siehe VoidTraderGame.workAt.
   workshop,
+
+  /// Dorfhaus (3×3), Zuhause der Dorfbewohner — nur Teil des Startdorfs,
+  /// nicht vom Spieler baubar (Konzept-Neustart 28.11.2026).
+  house,
+
+  /// Dorfbrunnen auf der Plaza.
+  well,
+
+  /// Auftragsbrett: zeigt die offenen Aufträge der Dorfbewohner.
+  noticeBoard,
+
+  /// Forschungsterminal (2×2): wandelt Proben in Forschungspunkte um und
+  /// öffnet den Tech-Tree.
+  terminal,
+
+  /// Schmelzofen (2×2): Erz + Holz → Metallbarren (Akt 2).
+  smelter,
+
+  /// Generator (2×2): versorgt Gebäude in der Nähe mit Energie (Akt 2).
+  generator,
+
+  /// Bio-Raffinerie (2×2): Nahrung + Holz → Treibstoff (Akt 3).
+  refinery,
+
+  /// Werft (3×3): fertigt Schiffsteile und montiert das eigene Schiff (Akt 3).
+  shipyard,
+
+  /// Wrack des abgestürzten Shuttles (3×3) — Kulisse am Dorfrand und
+  /// erzählerischer Startpunkt („gestrandet“).
+  wreck,
 }
 
 /// Balancing-Daten für einen [BuildingType]: Name + Baukosten in
@@ -61,10 +91,15 @@ class BuildingDefinition {
   final String name;
   final Map<Resource, int> buildCost;
 
+  /// Ob der Spieler dieses Gebäude selbst bauen kann. Dorfgebäude (Haus,
+  /// Brunnen, Auftragsbrett, Terminal, Wrack) stehen nur im Startdorf.
+  final bool playerBuildable;
+
   const BuildingDefinition({
     required this.type,
     required this.name,
     required this.buildCost,
+    this.playerBuildable = true,
   });
 }
 
@@ -124,8 +159,104 @@ const Map<BuildingType, BuildingDefinition> buildingDefinitions = {
     type: BuildingType.workshop,
     name: 'Werkstatt',
     buildCost: {Resource.stone: 3, Resource.wood: 3, Resource.component: 1},
+    playerBuildable: false,
+  ),
+  BuildingType.house: BuildingDefinition(
+    type: BuildingType.house,
+    name: 'Dorfhaus',
+    buildCost: {},
+    playerBuildable: false,
+  ),
+  BuildingType.well: BuildingDefinition(
+    type: BuildingType.well,
+    name: 'Brunnen',
+    buildCost: {},
+    playerBuildable: false,
+  ),
+  BuildingType.noticeBoard: BuildingDefinition(
+    type: BuildingType.noticeBoard,
+    name: 'Auftragsbrett',
+    buildCost: {},
+    playerBuildable: false,
+  ),
+  BuildingType.terminal: BuildingDefinition(
+    type: BuildingType.terminal,
+    name: 'Forschungsterminal',
+    buildCost: {},
+    playerBuildable: false,
+  ),
+  BuildingType.wreck: BuildingDefinition(
+    type: BuildingType.wreck,
+    name: 'Shuttle-Wrack',
+    buildCost: {},
+    playerBuildable: false,
+  ),
+  BuildingType.smelter: BuildingDefinition(
+    type: BuildingType.smelter,
+    name: 'Schmelzofen',
+    buildCost: {Resource.stone: 10, Resource.wood: 4},
+  ),
+  BuildingType.generator: BuildingDefinition(
+    type: BuildingType.generator,
+    name: 'Generator',
+    buildCost: {Resource.stone: 4, Resource.ingot: 4, Resource.component: 2},
+  ),
+  BuildingType.refinery: BuildingDefinition(
+    type: BuildingType.refinery,
+    name: 'Bio-Raffinerie',
+    buildCost: {Resource.stone: 6, Resource.ingot: 4, Resource.component: 3},
+  ),
+  BuildingType.shipyard: BuildingDefinition(
+    type: BuildingType.shipyard,
+    name: 'Werft',
+    buildCost: {
+      Resource.stone: 20,
+      Resource.ingot: 10,
+      Resource.component: 8,
+      Resource.circuit: 4,
+    },
   ),
 };
+
+/// Alle Gebäude, die der Spieler grundsätzlich bauen kann (ob schon
+/// erforscht, entscheidet der Tech-Tree).
+List<BuildingType> get playerBuildableTypes => [
+  for (final type in BuildingType.values)
+    if (buildingDefinitionFor(type).playerBuildable) type,
+];
+
+/// Grundfläche eines Gebäudes in Kacheln (Konzept-Neustart 28.11.2026:
+/// "Gebäude bekommen echte Größen"). Der Ankerpunkt ist die obere linke
+/// Kachel; alle Kacheln der Grundfläche gehören zum Gebäude.
+extension BuildingFootprint on BuildingType {
+  ({int width, int height}) get footprint {
+    switch (this) {
+      case BuildingType.house:
+      case BuildingType.landingPad:
+      case BuildingType.shipyard:
+      case BuildingType.wreck:
+      case BuildingType.workshop:
+        return (width: 3, height: 3);
+      case BuildingType.hut:
+      case BuildingType.market:
+      case BuildingType.terminal:
+      case BuildingType.smelter:
+      case BuildingType.generator:
+      case BuildingType.refinery:
+        return (width: 2, height: 2);
+      case BuildingType.wall:
+      case BuildingType.workbench:
+      case BuildingType.storage:
+      case BuildingType.fence:
+      case BuildingType.ladder:
+      case BuildingType.miningDrone:
+      case BuildingType.pump:
+      case BuildingType.well:
+      case BuildingType.noticeBoard:
+        return (width: 1, height: 1);
+    }
+  }
+}
 
 /// Bequemlichkeitszugriff auf [buildingDefinitions].
 BuildingDefinition buildingDefinitionFor(BuildingType type) {

@@ -19,6 +19,15 @@ class TopStatusBar extends StatelessWidget {
   /// Laderaum-Kapazität (Roadmap Phase 9 V10); `null` zeigt nur die Menge.
   final int? shipCargoCapacity;
 
+  /// Laufender Spieltag (Konzept-Neustart 28.11.2026); `null` blendet ihn aus.
+  final int? day;
+
+  /// Ausdauer in `[0, 1]`; `null` blendet die Anzeige aus.
+  final double? stamina;
+
+  /// Forschungspunkte; `null` blendet sie aus.
+  final int? researchPoints;
+
   const TopStatusBar({
     super.key,
     required this.isDay,
@@ -28,6 +37,9 @@ class TopStatusBar extends StatelessWidget {
     required this.credits,
     required this.shipCargoCount,
     this.shipCargoCapacity,
+    this.day,
+    this.stamina,
+    this.researchPoints,
   });
 
   @override
@@ -36,11 +48,19 @@ class TopStatusBar extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (day != null) ...[
+            _StatusSegment(icon: Icons.calendar_today_outlined, label: 'Tag $day', color: VtColors.accentAmber),
+            const _SegmentDivider(),
+          ],
           _StatusSegment(
             icon: isDay ? Icons.wb_sunny : Icons.nightlight_round,
             label: timeLabel,
             color: VtColors.accentAmber,
           ),
+          if (stamina != null) ...[
+            const _SegmentDivider(),
+            _StaminaSegment(value: stamina!),
+          ],
           const _SegmentDivider(),
           _StatusSegment(
             icon: _weatherIcon(weather),
@@ -59,6 +79,10 @@ class TopStatusBar extends StatelessWidget {
             label: '$credits Cr',
             color: VtColors.accentGreen,
           ),
+          if (researchPoints != null) ...[
+            const _SegmentDivider(),
+            _StatusSegment(icon: Icons.science_outlined, label: '$researchPoints FP', color: VtColors.accentCyan),
+          ],
           const _SegmentDivider(),
           _StatusSegment(
             icon: Icons.local_shipping_outlined,
@@ -116,6 +140,42 @@ class _StatusSegment extends StatelessWidget {
         Text(
           label,
           style: TextStyle(color: VtColors.textPrimary, fontSize: 13, fontWeight: FontWeight.w600),
+        ),
+      ],
+    );
+  }
+}
+
+/// Ausdauerbalken (Konzept-Neustart 28.11.2026): grün, bei wenig Kraft rot.
+class _StaminaSegment extends StatelessWidget {
+  final double value;
+
+  const _StaminaSegment({required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = value > 0.5 ? VtColors.accentGreen : (value > 0.2 ? VtColors.accentAmber : VtColors.accentRed);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.bolt, color: color, size: 16),
+        const SizedBox(width: VtSpacing.xs),
+        SizedBox(
+          width: 70,
+          height: 8,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: value.clamp(0.0, 1.0),
+              backgroundColor: const Color(0x33FFFFFF),
+              color: color,
+            ),
+          ),
+        ),
+        const SizedBox(width: VtSpacing.xs),
+        Text(
+          '${(value * 100).round()}',
+          style: const TextStyle(color: VtColors.textPrimary, fontSize: 13, fontWeight: FontWeight.w600),
         ),
       ],
     );

@@ -4,65 +4,54 @@ import 'package:flutter/rendering.dart';
 // flame/components.dart World + Component/FlameGame world-Getter.
 import 'package:vt_world/vt_world.dart' as vt_world;
 
-/// Verdunkelt das mitscrollende Kartenfenster anhand des
+/// Verdunkelt den sichtbaren Kartenausschnitt anhand des
 /// [vt_world.ExplorationTracker] (Roadmap FOW-04: "Fog-Renderer") — liegt
 /// über [TileSpriteMapComponent]/[DebugMapComponent], aber unter
 /// Tile-Hervorhebung, Spieler und NPCs (siehe VoidTraderGame.onLoad), damit
 /// die eigene Figur nie im Nebel verschwindet.
 ///
-/// [vt_world.VisibilityState.unseen] wird stark abgedunkelt,
-/// [vt_world.VisibilityState.seenButNotVisible] leicht abgedunkelt
-/// (bekannt, aber gerade nicht im Blick), [vt_world.VisibilityState.visible]
-/// bekommt kein Overlay.
+/// Seit dem Konzept-Neustart (28.11.2026) weicher: Bekanntes, aber gerade
+/// nicht Sichtbares wird an der Oberfläche nur leicht abgedunkelt; unter
+/// Tage bleibt der Kontrast stärker, damit Höhlen bedrohlich wirken.
+/// [vt_world.VisibilityState.unseen] bleibt dunkel.
 class FogOfWarComponent extends PositionComponent {
   final vt_world.ExplorationTracker explorationTracker;
-  final Vector2 Function() centerProvider;
-  final int viewRadiusTiles;
+  final ({int minX, int minY, int maxX, int maxY}) Function() visibleTilesProvider;
   final double tileSize;
 
   /// Aktuelle z-Ebene (Roadmap MOV-03/Kays Feedback 2026-09-27: Fog of War
-  /// getrennt je Ebene) — derselbe Provider wie bei [TileSpriteMapComponent.
-  /// zProvider]/[DebugMapComponent.zProvider], damit Rendering und
-  /// Exploration-Abfrage nie auseinanderlaufen.
+  /// getrennt je Ebene).
   final int Function() zProvider;
 
   FogOfWarComponent({
     required this.explorationTracker,
-    required this.centerProvider,
-    required this.viewRadiusTiles,
+    required this.visibleTilesProvider,
     required this.zProvider,
     this.tileSize = 32,
-  }) : assert(viewRadiusTiles > 0, 'viewRadiusTiles muss positiv sein');
+  });
 
-  final Paint _unseenPaint = Paint()..color = const Color(0xFF05070A);
-  final Paint _seenButNotVisiblePaint = Paint()..color = const Color(0xB005070A);
+  static const Color unseenColor = Color(0xF20E1320);
+  static const Color rememberedSurfaceColor = Color(0x2E0E1320);
+  static const Color rememberedUndergroundColor = Color(0xA00E1320);
+
+  final Paint _unseenPaint = Paint()..color = unseenColor;
+  final Paint _rememberedPaint = Paint();
 
   @override
   void render(Canvas canvas) {
-    final center = centerProvider();
-    final centerTileX = (center.x / tileSize).floor();
-    final centerTileY = (center.y / tileSize).floor();
-    final originX = centerTileX - viewRadiusTiles;
-    final originY = centerTileY - viewRadiusTiles;
-    final span = viewRadiusTiles * 2;
+    final view = visibleTilesProvider();
     final z = zProvider();
+    _rememberedPaint.color = z < vt_world.ZLevel.surface
+        ? rememberedUndergroundColor
+        : rememberedSurfaceColor;
 
-    for (var dy = 0; dy <= span; dy++) {
-      for (var dx = 0; dx <= span; dx++) {
-        final worldX = originX + dx;
-        final worldY = originY + dy;
-        final state = explorationTracker.stateAt(worldX, worldY, z: z);
+    for (var y = view.minY; y <= view.maxY; y++) {
+      for (var x = view.minX; x <= view.maxX; x++) {
+        final state = explorationTracker.stateAt(x, y, z: z);
         if (state == vt_world.VisibilityState.visible) continue;
-
-        final rect = Rect.fromLTWH(
-          worldX * tileSize,
-          worldY * tileSize,
-          tileSize,
-          tileSize,
-        );
         canvas.drawRect(
-          rect,
-          state == vt_world.VisibilityState.unseen ? _unseenPaint : _seenButNotVisiblePaint,
+          Rect.fromLTWH(x * tileSize, y * tileSize, tileSize, tileSize),
+          state == vt_world.VisibilityState.unseen ? _unseenPaint : _rememberedPaint,
         );
       }
     }

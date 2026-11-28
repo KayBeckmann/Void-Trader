@@ -52,6 +52,13 @@ class ExplorationTracker {
     (_discoveredByZ[z] ??= {}).addAll(visibleNow);
   }
 
+  /// Markiert [tiles] auf Ebene [z] als bereits entdeckt, ohne die aktuelle
+  /// Sicht zu verändern — z. B. für das Startdorf, das der Spieler von
+  /// Anfang an kennt (Konzept-Neustart 28.11.2026).
+  void reveal(Iterable<({int x, int y})> tiles, {int z = ZLevel.surface}) {
+    (_discoveredByZ[z] ??= {}).addAll(tiles);
+  }
+
   VisibilityState stateAt(int x, int y, {int z = ZLevel.surface}) {
     final tile = (x: x, y: y);
     if ((_currentlyVisibleByZ[z] ?? const {}).contains(tile)) {
@@ -62,6 +69,11 @@ class ExplorationTracker {
     }
     return VisibilityState.unseen;
   }
+
+  /// Alle entdeckten Kacheln je Ebene — für den Spielstand.
+  Map<int, Set<({int x, int y})>> get discoveredByLevel => {
+    for (final entry in _discoveredByZ.entries) entry.key: Set.unmodifiable(entry.value),
+  };
 
   /// Anzahl entdeckter Tiles auf Ebene [z] (Default: Oberfläche).
   int discoveredCountAt({int z = ZLevel.surface}) =>

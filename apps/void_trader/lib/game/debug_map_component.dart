@@ -145,6 +145,18 @@ class DebugMapComponent extends PositionComponent {
         return const Color(0xFF1565C0);
       case BuildingType.workshop:
         return const Color(0xFFFF6F00);
+      case BuildingType.house:
+      case BuildingType.well:
+      case BuildingType.noticeBoard:
+      case BuildingType.wreck:
+        return const Color(0xFFD7CCC8);
+      case BuildingType.terminal:
+        return const Color(0xFF26A69A);
+      case BuildingType.smelter:
+      case BuildingType.generator:
+      case BuildingType.refinery:
+      case BuildingType.shipyard:
+        return const Color(0xFFFFA726);
     }
   }
 }

@@ -7,3 +7,4 @@ export 'src/crop.dart';
 export 'src/inventory.dart';
 export 'src/resource.dart';
 export 'src/ship.dart';
+export 'src/stamina.dart';

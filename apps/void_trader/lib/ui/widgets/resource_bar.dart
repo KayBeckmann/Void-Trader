@@ -14,22 +14,41 @@ class ResourceBar extends StatelessWidget {
 
   const ResourceBar({super.key, required this.inventory});
 
-  static const _displayedResources = [
+  /// Immer sichtbar, auch bei 0.
+  static const _baseResources = [
     Resource.stone,
     Resource.ore,
     Resource.wood,
     Resource.component,
   ];
 
+  /// Nur sichtbar, sobald man welche hat (Konzept-Neustart 28.11.2026).
+  static const _optionalResources = [
+    Resource.food,
+    Resource.sample,
+    Resource.ingot,
+    Resource.circuit,
+    Resource.fuel,
+    Resource.hullPlate,
+    Resource.thruster,
+    Resource.navCore,
+  ];
+
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: VtSpacing.sm,
-      runSpacing: VtSpacing.sm,
-      children: [
-        for (final resource in _displayedResources)
-          _ResourceChip(resource: resource, amount: inventory[resource] ?? 0),
-      ],
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 520),
+      child: Wrap(
+        spacing: VtSpacing.sm,
+        runSpacing: VtSpacing.sm,
+        children: [
+          for (final resource in _baseResources)
+            _ResourceChip(resource: resource, amount: inventory[resource] ?? 0),
+          for (final resource in _optionalResources)
+            if ((inventory[resource] ?? 0) > 0)
+              _ResourceChip(resource: resource, amount: inventory[resource]!),
+        ],
+      ),
     );
   }
 }
@@ -91,6 +110,18 @@ class _ResourceChip extends StatelessWidget {
         return Icons.local_gas_station_outlined;
       case Resource.food:
         return Icons.restaurant_outlined;
+      case Resource.sample:
+        return Icons.science_outlined;
+      case Resource.ingot:
+        return Icons.view_agenda_outlined;
+      case Resource.circuit:
+        return Icons.memory_outlined;
+      case Resource.hullPlate:
+        return Icons.shield_outlined;
+      case Resource.thruster:
+        return Icons.rocket_launch_outlined;
+      case Resource.navCore:
+        return Icons.explore_outlined;
     }
   }
 
@@ -109,6 +140,16 @@ class _ResourceChip extends StatelessWidget {
       case Resource.fuel:
         return VtColors.accentRed;
       case Resource.food:
+        return VtColors.accentAmber;
+      case Resource.sample:
+        return VtColors.accentCyan;
+      case Resource.ingot:
+        return VtColors.textPrimary;
+      case Resource.circuit:
+        return VtColors.accentGreen;
+      case Resource.hullPlate:
+      case Resource.thruster:
+      case Resource.navCore:
         return VtColors.accentAmber;
     }
   }

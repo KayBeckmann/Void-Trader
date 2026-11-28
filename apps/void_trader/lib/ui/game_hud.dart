@@ -5,6 +5,8 @@ import 'design_tokens.dart';
 import 'game_ui_state.dart';
 import 'tool_mode.dart';
 import 'widgets/build_menu.dart';
+import 'widgets/building_panel_view.dart';
+import 'widgets/dialog_panel.dart';
 import 'widgets/feedback_toast.dart';
 import 'widgets/hud_panel.dart';
 import 'widgets/inspector_panel.dart';
@@ -12,6 +14,7 @@ import 'widgets/minimap_panel.dart';
 import 'widgets/objective_panel.dart';
 import 'widgets/resource_bar.dart';
 import 'widgets/system_map_panel.dart';
+import 'widgets/tech_tree_panel.dart';
 import 'widgets/toolbelt_panel.dart';
 import 'widgets/top_status_bar.dart';
 
@@ -43,6 +46,9 @@ class GameHud extends StatelessWidget {
         game.currentZLevel,
         game.showSystemMap,
         game.shipLocationBodyId,
+        game.showTechTree,
+        game.openBuilding,
+        game.dialog,
       ]),
       builder: (context, _) {
         final state = GameUiState.from(game);
@@ -59,6 +65,17 @@ class GameHud extends StatelessWidget {
             onSellCargo: () => game.sellDockedShipCargo(),
             onBuySupplies: () => game.buyStationSupplies(),
             onClose: () => game.showSystemMap.value = false,
+          );
+        }
+        if (state.showTechTree) {
+          return TechTreePanel(
+            techs: state.techs,
+            researchPoints: state.researchPoints,
+            samples: state.samples,
+            nearTerminal: state.nearTerminal,
+            onAnalyze: game.analyzeSamples,
+            onResearch: game.researchTech,
+            onClose: () => game.showTechTree.value = false,
           );
         }
         return SafeArea(
@@ -80,6 +97,9 @@ class GameHud extends StatelessWidget {
                     credits: state.credits,
                     shipCargoCount: state.shipCargoCount,
                     shipCargoCapacity: state.shipCargoCapacity,
+                    day: state.day,
+                    stamina: state.stamina,
+                    researchPoints: state.researchPoints,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -102,17 +122,33 @@ class GameHud extends StatelessWidget {
                             facingY: state.facingY,
                           ),
                           const SizedBox(height: 6),
-                          ObjectivePanel(objectives: state.objectives),
+                          ObjectivePanel(
+                            objectives: state.objectives,
+                            title: state.objectivesTitle,
+                          ),
                         ],
                       ),
                     ],
                   ),
                 ),
+                const SizedBox(height: 6),
+                if (state.buildingPanel != null)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: BuildingPanelView(
+                      panel: state.buildingPanel!,
+                      onClose: () => game.openBuilding.value = null,
+                    ),
+                  ),
                 const Spacer(),
                 IgnorePointer(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      if (state.dialog != null) ...[
+                        DialogPanel(line: state.dialog!),
+                        const SizedBox(height: 6),
+                      ],
                       InspectorPanel(info: state.inspector),
                       const SizedBox(height: 6),
                       FeedbackToast(message: state.feedbackMessage),
@@ -136,6 +172,7 @@ class GameHud extends StatelessWidget {
                 Align(
                   child: ToolbeltPanel(
                     activeTool: state.activeTool,
+                    modes: primaryToolModes,
                     onSelect: (mode) => game.activeTool.value = mode,
                   ),
                 ),
@@ -157,9 +194,8 @@ class _ControlsLegend extends StatelessWidget {
       color: VtColors.panelBackgroundSubtle,
       bordered: false,
       child: Text(
-        'WASD/Pfeile Bewegen · Werkzeug per Klick oder Taste wählen · '
-        'Klick auf die Karte wirkt am Zieltile · F1 Debug-Ansicht · '
-        'M Systemkarte',
+        'WASD Laufen · E/Klick Benutzen & Reden · Leertaste Abbauen · '
+        'N Acker · Q Essen · Z Schlafen (Hütte) · K Tech-Tree · Esc Schließen',
         style: TextStyle(color: VtColors.textSecondary, fontSize: 11),
         textAlign: TextAlign.center,
       ),

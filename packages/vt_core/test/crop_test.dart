@@ -9,56 +9,57 @@ void main() {
       expect(crop.isReady, isFalse);
     });
 
-    test('Konstruktion wirft bei growthProgress außerhalb [0,1]', () {
-      expect(() => Crop(growthProgress: -0.1), throwsA(isA<AssertionError>()));
-      expect(() => Crop(growthProgress: 1.1), throwsA(isA<AssertionError>()));
-    });
-
-    test('tick lässt den Fortschritt über die Zeit wachsen', () {
+    test('wächst pro Nacht eine Stufe und ist nach zwei Nächten reif', () {
       final crop = Crop();
-      crop.tick(Crop.growthDurationSeconds / 2);
+      crop.growOvernight();
       expect(crop.growthProgress, closeTo(0.5, 0.0001));
       expect(crop.isReady, isFalse);
-    });
-
-    test('ist erntereif, sobald die Wachstumsdauer erreicht ist', () {
-      final crop = Crop();
-      crop.tick(Crop.growthDurationSeconds);
+      crop.growOvernight();
       expect(crop.isReady, isTrue);
       expect(crop.growthProgress, 1.0);
     });
 
-    test('wächst nicht über 1.0 hinaus, auch bei überschüssiger Zeit', () {
-      final crop = Crop();
-      crop.tick(Crop.growthDurationSeconds * 2);
-      expect(crop.growthProgress, 1.0);
-    });
-
-    test('tut nichts, sobald erntereif', () {
-      final crop = Crop(growthProgress: 1.0);
-      crop.tick(100);
-      expect(crop.growthProgress, 1.0);
-    });
-
-    test('tut nichts bei dtSeconds <= 0', () {
-      final crop = Crop();
-      crop.tick(0);
-      expect(crop.growthProgress, 0.0);
-      crop.tick(-1);
-      expect(crop.growthProgress, 0.0);
-    });
-
-    test('mehrere kleine Ticks summieren sich korrekt', () {
-      final crop = Crop();
-      // Absichtlich etwas mehr als genau 1/11 je Tick: zehn exakte
-      // Zehntel-Ticks könnten durch Fließkomma-Rundung knapp unter 1.0
-      // bleiben (0.1 ist binär nicht exakt darstellbar) — das Verhalten
-      // an der Grenze interessiert hier nicht, nur dass viele kleine
-      // Ticks insgesamt zur Erntereife führen.
-      for (var i = 0; i < 11; i++) {
-        crop.tick(Crop.growthDurationSeconds / 10);
-      }
+    test('doppeltes Wachstum (Bewässerung) macht in einer Nacht reif', () {
+      final crop = Crop()..growOvernight(2);
       expect(crop.isReady, isTrue);
+    });
+
+    test('wächst nicht über die Reife hinaus', () {
+      final crop = Crop()..growOvernight(5);
+      expect(crop.nightsGrown, Crop.defaultNightsToRipen);
+    });
+  });
+
+  group('Stamina', () {
+    test('startet voll und zieht nur ab, wenn genug da ist', () {
+      final stamina = Stamina();
+      expect(stamina.value, Stamina.max);
+      expect(stamina.spend(30), isTrue);
+      expect(stamina.value, 70);
+      expect(stamina.spend(80), isFalse);
+      expect(stamina.value, 70);
+    });
+
+    test('restore deckelt bei max, refill füllt auf', () {
+      final stamina = Stamina(10);
+      stamina.restore(500);
+      expect(stamina.value, Stamina.max);
+      stamina.set(0);
+      expect(stamina.isExhausted, isTrue);
+      stamina.refill();
+      expect(stamina.fraction, 1.0);
+    });
+  });
+
+  group('Inventory Spielstand', () {
+    test('toJson/restoreFromJson ergeben denselben Inhalt', () {
+      final inventory = Inventory()
+        ..add(Resource.stone, 3)
+        ..add(Resource.sample, 2);
+      final restored = Inventory()
+        ..add(Resource.wood, 9)
+        ..restoreFromJson(inventory.toJson());
+      expect(restored.snapshot, inventory.snapshot);
     });
   });
 }

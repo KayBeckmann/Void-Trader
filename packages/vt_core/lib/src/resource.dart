@@ -41,4 +41,22 @@ enum Resource {
   /// NPCs/Spieler (Roadmap Phase 6: "NPCs verbrauchen Nahrung/Wasser" ist
   /// ein späterer Schritt) — V1 ist bewusst nur die Sammel-/Anbauseite.
   food,
+
+  /// Gesteins-, Erz- oder Pflanzenprobe für die Forschung (Konzept-Neustart
+  /// 28.11.2026). Fällt beim Abbau und Ernten zufällig an und wird am
+  /// Forschungsterminal in Forschungspunkte umgewandelt.
+  sample,
+
+  /// Metallbarren aus dem Schmelzofen (Erz + Holz), Grundstoff für
+  /// Metallbau, Generator, Werft und Schiffsteile.
+  ingot,
+
+  /// Schaltkreis (Elektronik), aus Barren und Erz an der Werkbank.
+  circuit,
+
+  /// Schiffsteile aus der Werft (Akt 3): Rumpfplatte, Triebwerk und
+  /// Navigationskern. Zusammen mit Treibstoff ergeben sie das eigene Schiff.
+  hullPlate,
+  thruster,
+  navCore,
 }

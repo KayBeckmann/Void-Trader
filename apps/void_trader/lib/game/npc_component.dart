@@ -1,30 +1,82 @@
 import 'dart:ui';
 
 import 'package:flame/components.dart';
+import 'package:flame/flame.dart';
 import 'package:vt_npc/vt_npc.dart';
+import 'package:vt_world/vt_world.dart' show Villager;
 
-/// Visuelle Darstellung eines [Npc] in der Debug-Karte (Phase 5).
+import 'player_component.dart';
+
+/// Darstellung eines Dorfbewohners (Konzept-Neustart 28.11.2026): eigene
+/// Figur, Laufanimation entlang [path] und unsichtbar, solange er im Haus
+/// schläft ([hidden]).
 ///
-/// Rein passiv: Bewegung/Pfadfindung gibt es noch nicht, die Komponente
-/// zeigt nur den inneren Zustand (aktuelle Aktivität) über die Farbe an.
-/// Der eigentliche NPC-Zustand lebt komplett in vt_npc (Dart-Core) und wird
-/// von VoidTraderGame getickt — diese Komponente liest nur mit.
+/// Der innere Zustand (Bedürfnisse) lebt weiter in vt_npc, Tagesablauf und
+/// Ziele in vt_world ([Villager]); die Bewegung steuert VoidTraderGame.
 class NpcComponent extends PositionComponent {
   final Npc npc;
 
-  NpcComponent({required this.npc, required Vector2 position})
-    : super(position: position, size: Vector2.all(10), anchor: Anchor.center);
+  /// Steckbrief (Name, Beruf, Figur); `null` nur in alten Tests ohne Dorf.
+  final Villager? villager;
 
-  final Paint _paint = Paint();
+  /// Noch abzulaufende Kacheln, die nächste zuerst.
+  List<({int x, int y})> path = [];
+
+  /// Ziel, für das [path] berechnet wurde.
+  Object? pathTarget;
+
+  /// Im Haus und deshalb nicht zu sehen.
+  bool hidden = false;
+
+  bool moving = false;
+  bool facingLeft = false;
+  double _walkTime = 0;
+
+  NpcComponent({required this.npc, required Vector2 position, this.villager})
+    : super(position: position, size: Vector2.all(32), anchor: Anchor.center);
+
+  Image? _image;
+  final Paint _paint = Paint()
+    ..filterQuality = FilterQuality.none
+    ..isAntiAlias = false;
+  final Paint _fallbackPaint = Paint();
+
+  @override
+  Future<void> onLoad() async {
+    await super.onLoad();
+    final villager = this.villager;
+    if (villager != null) {
+      _image = await Flame.images.load('characters/${villager.sprite}.png');
+    }
+  }
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    if (moving) _walkTime += dt;
+  }
 
   @override
   void render(Canvas canvas) {
-    _paint.color = colorForActivity(npc.activity);
-    canvas.drawRect(size.toRect(), _paint);
+    if (hidden) return;
+    final image = _image;
+    if (image == null) {
+      _fallbackPaint.color = colorForActivity(npc.activity);
+      canvas.drawRect(Rect.fromLTWH(11, 11, 10, 10), _fallbackPaint);
+      return;
+    }
+    renderCharacter(
+      canvas,
+      image,
+      size,
+      moving: moving,
+      facingLeft: facingLeft,
+      walkTime: _walkTime,
+      paint: _paint,
+    );
   }
 
-  /// Debug-Farbe je Aktivität. Wird durch echte Pixel-Art/Animationen in
-  /// einer späteren Phase ersetzt.
+  /// Ersatzfarbe je Aktivität, falls kein Sprite geladen ist.
   static Color colorForActivity(NpcActivity activity) {
     switch (activity) {
       case NpcActivity.idle:

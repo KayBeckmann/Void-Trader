@@ -37,7 +37,7 @@ class BuildMenu extends StatelessWidget {
             'Baumenü',
             style: TextStyle(color: VtColors.textPrimary, fontSize: 13, fontWeight: FontWeight.bold),
           ),
-          for (final type in BuildingType.values)
+          for (final type in playerBuildableTypes)
             _BuildMenuEntry(
               type: type,
               active: type == selected,

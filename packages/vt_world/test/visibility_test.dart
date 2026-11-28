@@ -181,4 +181,14 @@ void main() {
       expect(visible, contains((x: 0, y: 5)));
     });
   });
+
+  group('ExplorationTracker.reveal', () {
+    test('markiert Kacheln als entdeckt, ohne sie sichtbar zu machen', () {
+      final tracker = ExplorationTracker();
+      tracker.reveal([(x: 1, y: 1), (x: 2, y: 1)]);
+      expect(tracker.stateAt(1, 1), VisibilityState.seenButNotVisible);
+      expect(tracker.stateAt(3, 1), VisibilityState.unseen);
+      expect(tracker.stateAt(1, 1, z: ZLevel.caves), VisibilityState.unseen);
+    });
+  });
 }

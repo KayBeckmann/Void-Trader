@@ -5,14 +5,15 @@ import 'package:vt_core/vt_core.dart';
 import 'package:vt_world/vt_world.dart' as vt_world;
 import 'package:void_trader/game/void_trader_game.dart';
 
+import 'test_game.dart';
+
 /// Roadmap-Sofort-Korrektur "Bewegung, Kollision, Startzone und Sicht/Fog
 /// of War", Teil MOV-02: [VoidTraderGame] verdrahtet [PlayerComponent.
 /// canMoveTo] gegen die vt_world-Kollisionsregel aus MOV-01.
 void main() {
   group('VoidTraderGame Bewegungskollision', () {
     test('Wasser blockiert die Bewegung und setzt eine deutsche Meldung', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.simulationWorld.setTileAt(
         1,
         0,
@@ -29,8 +30,7 @@ void main() {
     });
 
     test('begehbares Tile lässt die Bewegung normal zu', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.simulationWorld.setTileAt(
         1,
         0,
@@ -46,8 +46,7 @@ void main() {
     });
 
     test('ein platziertes Gebäude blockiert die Bewegung', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.simulationWorld.setTileAt(
         1,
         0,
@@ -67,8 +66,7 @@ void main() {
     });
 
     test('an einer blockierten Achse entlanggleiten bleibt möglich', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       // Direkt östlich blockiert (Wasser), südlich weiterhin begehbare
       // Wiese (Startzone) — diagonale Bewegung sollte trotzdem in
       // y-Richtung vorankommen statt komplett zu stoppen.
@@ -90,8 +88,7 @@ void main() {
 
   group('VoidTraderGame z-Achsen-Wechsel über Rampen (Roadmap MOV-03)', () {
     test('Betreten einer Rampe wechselt von Oberfläche zu Hügeln', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.simulationWorld.setTileAt(
         1,
         0,
@@ -109,8 +106,7 @@ void main() {
     });
 
     test('erneutes Betreten derselben Rampe von den Hügeln aus wechselt zurück', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.simulationWorld.setTileAt(
         1,
         0,
@@ -148,8 +144,7 @@ void main() {
     });
 
     test('Stehenbleiben auf einer Rampe löst keinen wiederholten Wechsel aus', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.simulationWorld.setTileAt(
         1,
         0,
@@ -178,8 +173,7 @@ void main() {
 
   group('VoidTraderGame Fog of War (Roadmap FOW-04)', () {
     test('onLoad() berechnet das Sichtfeld sofort, kein leerer erster Frame', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
 
       final tile = (
         x: (game.player.position.x / VoidTraderGame.tileSize).floor(),
@@ -189,8 +183,7 @@ void main() {
     });
 
     test('update() aktualisiert das Sichtfeld periodisch, wenn sich der Spieler bewegt', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
 
       game.player.position = Vector2(20 * VoidTraderGame.tileSize, 20 * VoidTraderGame.tileSize);
       // Über den Visibility-Tick-Intervall hinaus simulieren.
@@ -200,8 +193,7 @@ void main() {
     });
 
     test('einmal entdeckte Tiles bleiben seenButNotVisible, wenn der Spieler weiterzieht', () async {
-      final game = VoidTraderGame(seed: 1);
-      await game.onLoad();
+      final game = await loadedGameAtOrigin(seed: 1);
       game.update(0.2);
 
       final startTile = (
@@ -222,8 +214,7 @@ void main() {
       'Sichtbarkeit ist je z-Ebene getrennt (Kays Feedback 2026-09-27): '
       'auf der Oberfläche entdeckte Koordinaten sind in einer Höhle weiter unseen',
       () async {
-        final game = VoidTraderGame(seed: 1);
-        await game.onLoad();
+        final game = await loadedGameAtOrigin(seed: 1);
         // Oberfläche entdecken.
         game.update(0.2);
         final tile = (

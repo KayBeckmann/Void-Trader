@@ -1,138 +1,423 @@
 import 'dart:ui';
 
 import 'package:flame/components.dart';
+import 'package:flame/flame.dart';
 import 'package:vt_content/vt_content.dart';
 // Alias nötig: siehe debug_map_component.dart — Namenskollision mit
 // flame/components.dart World + Component/FlameGame world-Getter.
 import 'package:vt_world/vt_world.dart' as vt_world;
 
-import 'debug_map_component.dart';
+/// Wie eine Kachel grundsätzlich aussieht (Untergrund), unabhängig von
+/// Objekten wie Bäumen oder Felsen, die darüber gezeichnet werden.
+enum GroundStyle { grass, dirt, farmland, water, pathStone, caveFloor, rockWall, slope, empty }
 
-/// Normale Spielansicht: rendert Pixel-Art-Sprites für ein Fenster aus
-/// Welt-Tiles, das sich **jeden Frame neu um [centerProvider] zentriert**
-/// — die Welt scrollt so unter der (von der Kamera immer zentrierten)
-/// Spielfigur, statt an ein festes Fenster um den Weltursprung gebunden zu
-/// sein. Jedes Welt-Tile liegt auf einer festen, absoluten Pixel-Position
-/// (`worldX * tileSize`), nicht relativ zu einem Fenster-Ursprung — genau
-/// diese Absolutheit macht das Scrollen möglich, ohne beim Verlassen eines
-/// vorab berechneten Bereichs ins Leere zu laufen.
+/// Normale Spielansicht (Konzept-Neustart 28.11.2026): 16-px-Pixelart aus
+/// Kenney „Tiny Town“/„Tiny Dungeon“ plus eigenen Sprites, ganzzahlig auf
+/// [tileSize] skaliert und ohne Glättung gezeichnet.
 ///
-/// [DebugMapComponent] bleibt daneben als schaltbares Debug-Overlay
-/// erhalten (siehe VoidTraderGame) und nutzt dasselbe Prinzip.
+/// Gezeichnet wird in drei Durchgängen über den sichtbaren Ausschnitt
+/// ([visibleTilesProvider]):
+///
+/// 1. Untergrund mit Varianten, Grasfransen an Erd-/Ackerrändern und
+///    Uferschaum an Wasserkanten.
+/// 2. Objekte auf der Kachel: Bäume (Wald), Felsen (Stein), Erz,
+///    Höhleneingänge und Pflanzen auf dem Acker.
+/// 3. Gebäude über ihre ganze Grundfläche, von oben nach unten sortiert.
+///
+/// Jede Welt-Kachel liegt fest bei `worldX * tileSize`; die Kamera scrollt
+/// darüber.
 class TileSpriteMapComponent extends PositionComponent {
   final vt_world.World gameWorld;
-  final Vector2 Function() centerProvider;
-  final int viewRadiusTiles;
 
-  /// Liefert die aktuell darzustellende z-Ebene (Roadmap MOV-03: "Kamera/
-  /// Rendering muss die aktuelle z-Ebene visuell kommunizieren"). Eine
-  /// Funktion statt eines festen Werts, weil der Spieler über Rampen
-  /// zwischen Ebenen wechseln kann — analog zu [centerProvider].
+  /// Sichtbarer Ausschnitt in Welt-Kacheln (inklusive Rand), meist aus dem
+  /// Kamerarechteck abgeleitet — siehe VoidTraderGame.visibleTileRect.
+  final ({int minX, int minY, int maxX, int maxY}) Function() visibleTilesProvider;
+
+  /// Aktuelle z-Ebene (Roadmap MOV-03).
   final int Function() zProvider;
   final double tileSize;
 
+  /// Wachstumsstufe (0–3) einer Pflanze auf der Kachel oder `null`.
+  final int? Function(int x, int y, int z)? cropStageProvider;
+
+  /// Anker des eigenen Landepads, auf dem das fertige Schiff steht.
+  final ({int x, int y})? Function()? shipAnchorProvider;
+
   TileSpriteMapComponent({
     required this.gameWorld,
-    required this.centerProvider,
-    required this.viewRadiusTiles,
+    required this.visibleTilesProvider,
     required this.zProvider,
+    this.cropStageProvider,
+    this.shipAnchorProvider,
     this.tileSize = 32,
-  }) : assert(viewRadiusTiles > 0, 'viewRadiusTiles muss positiv sein');
+  });
 
-  /// Sprite-Dateien je Tile-Typ, relativ zu `Flame.images.prefix`
-  /// (`assets/pixel-art/`, siehe VoidTraderGame.onLoad). Quellen/Status
-  /// stehen im Manifest (`assets/pixel-art/manifest.json`).
-  static const Map<vt_world.TileType, String> tileAssetFiles = {
-    vt_world.TileType.grass: 'tiles/grass.png',
-    vt_world.TileType.dirt: 'tiles/dirt.png',
-    vt_world.TileType.stone: 'tiles/stone.png',
-    vt_world.TileType.water: 'tiles/water.png',
-    vt_world.TileType.forest: 'tiles/forest.png',
-    vt_world.TileType.farmland: 'tiles/farmland.png',
-    vt_world.TileType.path: 'tiles/path.png',
-    vt_world.TileType.rockWall: 'tiles/rock_wall.png',
-    vt_world.TileType.empty: 'tiles/empty.png',
-    vt_world.TileType.caveEntrance: 'tiles/cave_entrance.png',
-    vt_world.TileType.ore: 'tiles/ore.png',
-    vt_world.TileType.slope: 'tiles/slope.png',
-  };
+  /// Alle Sprite-Dateien relativ zu `Flame.images.prefix`
+  /// (`assets/pixel-art/`), erzeugt von tools/art/build_pixel_art.py.
+  static const List<String> spriteFiles = [
+    'tiles/grass_0.png',
+    'tiles/grass_1.png',
+    'tiles/grass_2.png',
+    'tiles/grass_3.png',
+    'tiles/dirt.png',
+    'tiles/farmland.png',
+    'tiles/path_stone.png',
+    'tiles/water_0.png',
+    'tiles/water_1.png',
+    'tiles/cave_floor_0.png',
+    'tiles/cave_floor_1.png',
+    'tiles/cave_floor_2.png',
+    'tiles/rock_wall_0.png',
+    'tiles/rock_wall_1.png',
+    'tiles/slope.png',
+    'tiles/empty.png',
+    'overlays/fringe_n.png',
+    'overlays/fringe_s.png',
+    'overlays/fringe_w.png',
+    'overlays/fringe_e.png',
+    'overlays/nub_nw.png',
+    'overlays/nub_ne.png',
+    'overlays/nub_sw.png',
+    'overlays/nub_se.png',
+    'overlays/foam_n.png',
+    'overlays/foam_s.png',
+    'overlays/foam_w.png',
+    'overlays/foam_e.png',
+    'objects/tree_0.png',
+    'objects/tree_1.png',
+    'objects/tree_2.png',
+    'objects/tree_3.png',
+    'objects/tree_autumn_0.png',
+    'objects/tree_autumn_1.png',
+    'objects/tree_autumn_2.png',
+    'objects/bush.png',
+    'objects/rock_0.png',
+    'objects/rock_1.png',
+    'objects/ore.png',
+    'objects/cave_entrance.png',
+    'crops/crop_0.png',
+    'crops/crop_1.png',
+    'crops/crop_2.png',
+    'crops/crop_3.png',
+    ...buildingFiles,
+  ];
 
-  /// Sprite-Dateien je Gebäudetyp. Gebäude ohne Mapping fallen weiterhin auf
-  /// die Debug-Umrandung zurück, damit neue BuildingTypes nicht unsichtbar
-  /// werden.
-  static const Map<BuildingType, String> buildingAssetFiles = {
-    BuildingType.market: 'buildings/market_kiosk.png',
-    BuildingType.workbench: 'buildings/workbench.png',
-    BuildingType.wall: 'buildings/wall.png',
-    BuildingType.landingPad: 'buildings/landing_pad.png',
-    BuildingType.storage: 'buildings/storage.png',
-    BuildingType.miningDrone: 'buildings/mining_drone.png',
-  };
+  static const List<String> buildingFiles = [
+    'buildings/house_red.png',
+    'buildings/house_blue.png',
+    'buildings/workshop.png',
+    'buildings/hut.png',
+    'buildings/market.png',
+    'buildings/terminal.png',
+    'buildings/well.png',
+    'buildings/notice_board.png',
+    'buildings/ladder.png',
+    'buildings/storage.png',
+    'buildings/wall.png',
+    'buildings/fence_h.png',
+    'buildings/fence_v.png',
+    'buildings/fence_post.png',
+    'buildings/workbench.png',
+    'buildings/smelter.png',
+    'buildings/generator.png',
+    'buildings/refinery.png',
+    'buildings/pump.png',
+    'buildings/mining_drone.png',
+    'buildings/landing_pad.png',
+    'buildings/shipyard.png',
+    'buildings/wreck.png',
+    'buildings/ship.png',
+  ];
 
-  late final Map<vt_world.TileType, Sprite> _tileSprites;
-  late final Map<BuildingType, Sprite> _buildingSprites;
+  /// Untergrund je Tile-Typ und Ebene. Unter Tage (z < 0) sind begehbare
+  /// Kacheln Höhlenboden und feste Kacheln Fels.
+  static GroundStyle groundFor(vt_world.TileType type, int z) {
+    if (z < vt_world.ZLevel.surface) {
+      switch (type) {
+        case vt_world.TileType.rockWall:
+        case vt_world.TileType.stone:
+        case vt_world.TileType.ore:
+          return GroundStyle.rockWall;
+        case vt_world.TileType.empty:
+          return GroundStyle.empty;
+        case vt_world.TileType.slope:
+          return GroundStyle.slope;
+        case vt_world.TileType.water:
+          return GroundStyle.water;
+        case vt_world.TileType.grass:
+        case vt_world.TileType.dirt:
+        case vt_world.TileType.forest:
+        case vt_world.TileType.farmland:
+        case vt_world.TileType.path:
+        case vt_world.TileType.caveEntrance:
+          return GroundStyle.caveFloor;
+      }
+    }
+    switch (type) {
+      case vt_world.TileType.grass:
+      case vt_world.TileType.forest:
+      case vt_world.TileType.stone:
+      case vt_world.TileType.ore:
+      case vt_world.TileType.caveEntrance:
+        return GroundStyle.grass;
+      case vt_world.TileType.dirt:
+        return GroundStyle.dirt;
+      case vt_world.TileType.farmland:
+        return GroundStyle.farmland;
+      case vt_world.TileType.water:
+        return GroundStyle.water;
+      case vt_world.TileType.path:
+        return GroundStyle.pathStone;
+      case vt_world.TileType.rockWall:
+        return GroundStyle.rockWall;
+      case vt_world.TileType.slope:
+        return GroundStyle.slope;
+      case vt_world.TileType.empty:
+        return GroundStyle.empty;
+    }
+  }
 
+  /// Sprite für ein Objekt auf der Kachel (Baum, Fels, Erz, Höhleneingang)
+  /// oder `null`. [variant] ist ein stabiler Hash der Koordinate.
+  static String? objectFileFor(vt_world.TileType type, int z, int variant) {
+    switch (type) {
+      case vt_world.TileType.forest:
+        if (variant % 9 == 0) return 'objects/tree_autumn_${variant % 3}.png';
+        if (variant % 7 == 0) return 'objects/bush.png';
+        return 'objects/tree_${variant % 4}.png';
+      case vt_world.TileType.stone:
+        return z < vt_world.ZLevel.surface ? null : 'objects/rock_${variant % 2}.png';
+      case vt_world.TileType.ore:
+        return 'objects/ore.png';
+      case vt_world.TileType.caveEntrance:
+        return 'objects/cave_entrance.png';
+      case vt_world.TileType.grass:
+      case vt_world.TileType.dirt:
+      case vt_world.TileType.water:
+      case vt_world.TileType.farmland:
+      case vt_world.TileType.path:
+      case vt_world.TileType.rockWall:
+      case vt_world.TileType.empty:
+      case vt_world.TileType.slope:
+        return null;
+    }
+  }
+
+  /// Sprite-Datei eines Gebäudes; Zäune hängen von den Nachbarn ab.
+  static String buildingFileFor(
+    BuildingType type, {
+    int variant = 0,
+    bool fenceHorizontal = false,
+    bool fenceVertical = false,
+  }) {
+    switch (type) {
+      case BuildingType.house:
+        return variant.isEven ? 'buildings/house_red.png' : 'buildings/house_blue.png';
+      case BuildingType.workshop:
+        return 'buildings/workshop.png';
+      case BuildingType.hut:
+        return 'buildings/hut.png';
+      case BuildingType.market:
+        return 'buildings/market.png';
+      case BuildingType.terminal:
+        return 'buildings/terminal.png';
+      case BuildingType.well:
+        return 'buildings/well.png';
+      case BuildingType.noticeBoard:
+        return 'buildings/notice_board.png';
+      case BuildingType.ladder:
+        return 'buildings/ladder.png';
+      case BuildingType.storage:
+        return 'buildings/storage.png';
+      case BuildingType.wall:
+        return 'buildings/wall.png';
+      case BuildingType.fence:
+        if (fenceHorizontal) return 'buildings/fence_h.png';
+        if (fenceVertical) return 'buildings/fence_v.png';
+        return 'buildings/fence_post.png';
+      case BuildingType.workbench:
+        return 'buildings/workbench.png';
+      case BuildingType.smelter:
+        return 'buildings/smelter.png';
+      case BuildingType.generator:
+        return 'buildings/generator.png';
+      case BuildingType.refinery:
+        return 'buildings/refinery.png';
+      case BuildingType.pump:
+        return 'buildings/pump.png';
+      case BuildingType.miningDrone:
+        return 'buildings/mining_drone.png';
+      case BuildingType.landingPad:
+        return 'buildings/landing_pad.png';
+      case BuildingType.shipyard:
+        return 'buildings/shipyard.png';
+      case BuildingType.wreck:
+        return 'buildings/wreck.png';
+    }
+  }
+
+  /// Stabiler, gut gestreuter Hash einer Kachelkoordinate für Varianten.
+  static int variantFor(int x, int y) {
+    var h = (x * 73856093) ^ (y * 19349663);
+    h = (h ^ (h >> 13)) * 1274126177;
+    return (h ^ (h >> 16)) & 0x7fffffff;
+  }
+
+  final Map<String, Image> _images = {};
+  final Paint _paint = Paint()
+    ..filterQuality = FilterQuality.none
+    ..isAntiAlias = false;
   final Paint _waterPaint = Paint();
-  final Paint _buildingPaint = Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = 2;
+  double _time = 0;
 
   @override
   Future<void> onLoad() async {
     await super.onLoad();
-    _tileSprites = {
-      for (final entry in tileAssetFiles.entries)
-        entry.key: await Sprite.load(entry.value),
-    };
-    _buildingSprites = {
-      for (final entry in buildingAssetFiles.entries)
-        entry.key: await Sprite.load(entry.value),
-    };
+    for (final file in spriteFiles) {
+      _images[file] = await Flame.images.load(file);
+    }
   }
 
   @override
+  void update(double dt) {
+    super.update(dt);
+    _time += dt;
+  }
+
+  void _draw(Canvas canvas, String file, double x, double y, {double w = 1, double h = 1}) {
+    final image = _images[file];
+    if (image == null) return;
+    canvas.drawImageRect(
+      image,
+      Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+      Rect.fromLTWH(x, y, w * tileSize, h * tileSize),
+      _paint,
+    );
+  }
+
+  GroundStyle _styleAt(int x, int y, int z) => groundFor(gameWorld.tileAt(x, y, z).type, z);
+
+  bool _isGrassLike(GroundStyle style) =>
+      style == GroundStyle.grass || style == GroundStyle.pathStone;
+
+  @override
   void render(Canvas canvas) {
-    final center = centerProvider();
-    final centerTileX = (center.x / tileSize).floor();
-    final centerTileY = (center.y / tileSize).floor();
-    final originX = centerTileX - viewRadiusTiles;
-    final originY = centerTileY - viewRadiusTiles;
-    final span = viewRadiusTiles * 2;
+    final view = visibleTilesProvider();
     final z = zProvider();
+    final waterFrame = (_time * 1.5).floor().isEven ? 0 : 1;
 
-    for (var dy = 0; dy <= span; dy++) {
-      for (var dx = 0; dx <= span; dx++) {
-        final worldX = originX + dx;
-        final worldY = originY + dy;
-        final tile = gameWorld.tileAt(worldX, worldY, z);
-        final rect = Rect.fromLTWH(
-          worldX * tileSize,
-          worldY * tileSize,
-          tileSize,
-          tileSize,
-        );
+    for (var y = view.minY; y <= view.maxY; y++) {
+      for (var x = view.minX; x <= view.maxX; x++) {
+        final tile = gameWorld.tileAt(x, y, z);
+        final style = groundFor(tile.type, z);
+        final px = x * tileSize;
+        final py = y * tileSize;
+        final variant = variantFor(x, y);
 
-        _tileSprites[tile.type]?.renderRect(canvas, rect);
+        _drawGround(canvas, style, px, py, variant, waterFrame);
 
-        if (tile.waterLevel > 0) {
-          final alpha = (tile.waterLevel.clamp(0.0, 1.0) * 140).round();
-          _waterPaint.color = Color.fromARGB(alpha, 0x21, 0x96, 0xF3);
-          canvas.drawRect(rect, _waterPaint);
+        if (style == GroundStyle.dirt || style == GroundStyle.farmland) {
+          _drawFringes(canvas, x, y, z, px, py);
+        } else if (style == GroundStyle.water) {
+          _drawFoam(canvas, x, y, z, px, py);
         }
 
-        final building = gameWorld.buildingAt(worldX, worldY, z);
-        final buildingSprite = building == null
-            ? null
-            : _buildingSprites[building];
-        if (buildingSprite != null) {
-          buildingSprite.renderRect(canvas, rect);
-        } else if (building != null) {
-          // Noch kein Sprite hinterlegt — Debug-Umrandung als Übergangslösung,
-          // bis eigene Grafik existiert.
-          _buildingPaint.color = DebugMapComponent.buildingColor(building);
-          canvas.drawRect(rect.deflate(1), _buildingPaint);
+        if (tile.waterLevel > 0 && style != GroundStyle.water) {
+          final alpha = (tile.waterLevel.clamp(0.0, 1.0) * 150).round();
+          _waterPaint.color = Color.fromARGB(alpha, 0x00, 0x9A, 0xDC);
+          canvas.drawRect(Rect.fromLTWH(px, py, tileSize, tileSize), _waterPaint);
         }
+
+        final object = objectFileFor(tile.type, z, variant);
+        if (object != null) _draw(canvas, object, px, py);
+
+        final stage = cropStageProvider?.call(x, y, z);
+        if (stage != null) _draw(canvas, 'crops/crop_${stage.clamp(0, 3)}.png', px, py);
       }
     }
+
+    final buildings = gameWorld
+        .buildingsIntersecting(
+          minX: view.minX,
+          minY: view.minY,
+          maxX: view.maxX,
+          maxY: view.maxY,
+          z: z,
+        )
+        .toList()
+      ..sort((a, b) => a.y.compareTo(b.y));
+    for (final building in buildings) {
+      final footprint = building.type.footprint;
+      final file = building.type == BuildingType.fence
+          ? buildingFileFor(
+              BuildingType.fence,
+              fenceHorizontal: _isFence(building.x - 1, building.y, z) || _isFence(building.x + 1, building.y, z),
+              fenceVertical: _isFence(building.x, building.y - 1, z) || _isFence(building.x, building.y + 1, z),
+            )
+          : buildingFileFor(building.type, variant: (building.x < 0) == (building.y < 0) ? 0 : 1);
+      _draw(
+        canvas,
+        file,
+        building.x * tileSize,
+        building.y * tileSize,
+        w: footprint.width.toDouble(),
+        h: footprint.height.toDouble(),
+      );
+    }
+
+    final ship = shipAnchorProvider?.call();
+    if (ship != null) {
+      _draw(canvas, 'buildings/ship.png', ship.x * tileSize, ship.y * tileSize, w: 3, h: 3);
+    }
+  }
+
+  bool _isFence(int x, int y, int z) => gameWorld.buildingAt(x, y, z) == BuildingType.fence;
+
+  void _drawGround(Canvas canvas, GroundStyle style, double px, double py, int variant, int waterFrame) {
+    switch (style) {
+      case GroundStyle.grass:
+        final roll = variant % 20;
+        final index = roll < 11 ? 0 : (roll < 16 ? 1 : (roll < 19 ? 2 : 3));
+        _draw(canvas, 'tiles/grass_$index.png', px, py);
+      case GroundStyle.dirt:
+        _draw(canvas, 'tiles/dirt.png', px, py);
+      case GroundStyle.farmland:
+        _draw(canvas, 'tiles/farmland.png', px, py);
+      case GroundStyle.water:
+        _draw(canvas, 'tiles/water_$waterFrame.png', px, py);
+      case GroundStyle.pathStone:
+        _draw(canvas, 'tiles/grass_0.png', px, py);
+        _draw(canvas, 'tiles/path_stone.png', px, py);
+      case GroundStyle.caveFloor:
+        _draw(canvas, 'tiles/cave_floor_${variant % 3}.png', px, py);
+      case GroundStyle.rockWall:
+        _draw(canvas, 'tiles/rock_wall_${variant % 2}.png', px, py);
+      case GroundStyle.slope:
+        _draw(canvas, 'tiles/slope.png', px, py);
+      case GroundStyle.empty:
+        _draw(canvas, 'tiles/empty.png', px, py);
+    }
+  }
+
+  void _drawFringes(Canvas canvas, int x, int y, int z, double px, double py) {
+    final n = _isGrassLike(_styleAt(x, y - 1, z));
+    final s = _isGrassLike(_styleAt(x, y + 1, z));
+    final w = _isGrassLike(_styleAt(x - 1, y, z));
+    final e = _isGrassLike(_styleAt(x + 1, y, z));
+    if (n) _draw(canvas, 'overlays/fringe_n.png', px, py);
+    if (s) _draw(canvas, 'overlays/fringe_s.png', px, py);
+    if (w) _draw(canvas, 'overlays/fringe_w.png', px, py);
+    if (e) _draw(canvas, 'overlays/fringe_e.png', px, py);
+    if (!n && !w && _isGrassLike(_styleAt(x - 1, y - 1, z))) _draw(canvas, 'overlays/nub_nw.png', px, py);
+    if (!n && !e && _isGrassLike(_styleAt(x + 1, y - 1, z))) _draw(canvas, 'overlays/nub_ne.png', px, py);
+    if (!s && !w && _isGrassLike(_styleAt(x - 1, y + 1, z))) _draw(canvas, 'overlays/nub_sw.png', px, py);
+    if (!s && !e && _isGrassLike(_styleAt(x + 1, y + 1, z))) _draw(canvas, 'overlays/nub_se.png', px, py);
+  }
+
+  void _drawFoam(Canvas canvas, int x, int y, int z, double px, double py) {
+    if (_styleAt(x, y - 1, z) != GroundStyle.water) _draw(canvas, 'overlays/foam_n.png', px, py);
+    if (_styleAt(x, y + 1, z) != GroundStyle.water) _draw(canvas, 'overlays/foam_s.png', px, py);
+    if (_styleAt(x - 1, y, z) != GroundStyle.water) _draw(canvas, 'overlays/foam_w.png', px, py);
+    if (_styleAt(x + 1, y, z) != GroundStyle.water) _draw(canvas, 'overlays/foam_e.png', px, py);
   }
 }

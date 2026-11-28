@@ -1,0 +1,132 @@
+import 'dart:convert';
+
+import 'package:flame/components.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:vt_content/vt_content.dart';
+import 'package:vt_core/vt_core.dart';
+import 'package:vt_world/vt_world.dart' as vt_world;
+import 'package:void_trader/app/void_trader_app.dart';
+import 'package:void_trader/game/save_game.dart';
+import 'package:void_trader/game/void_trader_game.dart';
+
+class MemorySaveStore implements SaveStore {
+  String? data;
+
+  MemorySaveStore([this.data]);
+
+  @override
+  Future<void> clear() async => data = null;
+
+  @override
+  Future<String?> load() async => data;
+
+  @override
+  Future<void> save(String value) async => data = value;
+}
+
+void main() {
+  const z = vt_world.ZLevel.surface;
+
+  group('SaveGame', () {
+    test('Spielstand übersteht Speichern und Laden in ein frisches Spiel', () async {
+      final game = VoidTraderGame(seed: 1);
+      await game.onLoad();
+      game.inventory.add(Resource.wood, 7);
+      game.inventory.add(Resource.sample, 2);
+      game.research.record(StatId.woodGathered, 5);
+      game.research.points = 9;
+      game.stamina.set(42);
+      game.simulationWorld.setTileAt(6, 5, z, const vt_world.Tile(vt_world.TileType.farmland));
+      game.crops[(x: 6, y: 5, z: z)] = Crop(nightsGrown: 1);
+      game.simulationWorld.placeBuildingAt(8, 4, z, BuildingType.smelter);
+      game.ownedBuildings.add((x: 8, y: 4, z: z));
+      game.inventory.add(Resource.wood, 3);
+      game.quests.turnIn('mara', game.currentDay, game.inventory);
+      game.dayNightCycle.update(game.dayNightCycle.dayLengthSeconds * 1.3);
+      game.update(0.016);
+      game.productionJobs[(x: 8, y: 4)] = ProductionJob(recipeById('ingot'))..remaining = 3;
+      game.player.position = Vector2(100, 120);
+      game.explorationTracker.reveal([(x: 40, y: 40)]);
+      game.shipAssembled = true;
+
+      final json = jsonDecode(jsonEncode(SaveGame.capture(game))) as Map<String, dynamic>;
+
+      final loaded = VoidTraderGame(seed: 1);
+      await loaded.onLoad();
+      SaveGame.restore(loaded, json);
+
+      expect(loaded.inventory.snapshot, game.inventory.snapshot);
+      expect(loaded.research.points, 9);
+      expect(loaded.research.stat(StatId.woodGathered), 5);
+      expect(loaded.stamina.value, game.stamina.value);
+      expect(loaded.simulationWorld.tileAt(6, 5, z).type, vt_world.TileType.farmland);
+      expect(loaded.crops[(x: 6, y: 5, z: z)]!.nightsGrown, game.crops[(x: 6, y: 5, z: z)]!.nightsGrown);
+      expect(loaded.simulationWorld.buildingAt(9, 5, z), BuildingType.smelter);
+      expect(loaded.ownedBuildings, contains((x: 8, y: 4, z: z)));
+      expect(loaded.productionJobs[(x: 8, y: 4)]!.remaining, closeTo(3, 0.01));
+      expect(loaded.quests.completedCount, 1);
+      expect(loaded.currentDay, game.currentDay);
+      expect(loaded.dayNightCycle.timeOfDay, closeTo(game.dayNightCycle.timeOfDay, 0.001));
+      expect(loaded.player.position, Vector2(100, 120));
+      expect(loaded.explorationTracker.stateAt(40, 40), isNot(vt_world.VisibilityState.unseen));
+      expect(loaded.shipAssembled, isTrue);
+    });
+
+    test('Laden lässt Pflanzen nicht nachwachsen', () async {
+      final game = VoidTraderGame(seed: 1);
+      await game.onLoad();
+      game.simulationWorld.setTileAt(6, 5, z, const vt_world.Tile(vt_world.TileType.farmland));
+      game.crops[(x: 6, y: 5, z: z)] = Crop();
+      game.dayNightCycle.update(game.dayNightCycle.dayLengthSeconds * 3);
+      game.update(0.016);
+      game.crops[(x: 6, y: 5, z: z)] = Crop();
+      final json = jsonDecode(jsonEncode(SaveGame.capture(game))) as Map<String, dynamic>;
+
+      final loaded = VoidTraderGame(seed: 1);
+      await loaded.onLoad();
+      SaveGame.restore(loaded, json);
+      loaded.update(0.016);
+
+      expect(loaded.crops[(x: 6, y: 5, z: z)]!.nightsGrown, 0);
+    });
+
+    test('Schlafen löst eine Sicherung aus', () async {
+      final game = VoidTraderGame(seed: 1);
+      await game.onLoad();
+      var saves = 0;
+      game.onAutosave = () => saves++;
+      final door = vt_world.villageSpots[vt_world.VillageSpot.playerHomeDoor]!;
+      game.player.position = Vector2((door.x + 0.5) * 32, (door.y + 0.5) * 32);
+
+      game.sleep();
+
+      expect(saves, 1);
+    });
+  });
+
+  group('Startdialog', () {
+    testWidgets('mit Spielstand fragt die App nach Weiterspielen oder Neustart', (tester) async {
+      final game = VoidTraderGame(seed: 1);
+      await game.onLoad();
+      final store = MemorySaveStore(jsonEncode(SaveGame.capture(game)));
+
+      await tester.pumpWidget(VoidTraderApp(store: store));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('Weiterspielen'), findsOneWidget);
+      await tester.tap(find.text('Neues Spiel'));
+      await tester.pump();
+      expect(store.data, isNull);
+      expect(find.text('Weiterspielen'), findsNothing);
+    });
+
+    testWidgets('ohne Spielstand startet das Spiel direkt', (tester) async {
+      await tester.pumpWidget(VoidTraderApp(store: MemorySaveStore()));
+      await tester.pump();
+      expect(find.text('Weiterspielen'), findsNothing);
+      expect(find.byType(MaterialApp), findsOneWidget);
+    });
+  });
+}

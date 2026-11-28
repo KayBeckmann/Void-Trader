@@ -1,107 +1,587 @@
 {
-  "created": "2026-08-05",
-  "note": "V1-Sprite-Mapping; 2026-08-12 fehlende/placeholder Assets durch 32x32 RGBA Pixel-Art ersetzt.",
-  "tileSize": 32,
-  "tiles": {
-    "grass": {
-      "file": "tiles/grass.png",
-      "source": "vault:2026-08-04_v2_detailed/meadow_tile",
-      "status": "approved"
+  "tileSize": 16,
+  "note": "Erzeugt von tools/art/build_pixel_art.py. Kenney-Teile: CC0 (www.kenney.nl).",
+  "sprites": {
+    "tiles/grass_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_town#0"
     },
-    "dirt": {
-      "file": "tiles/dirt.png",
-      "source": "vault:2026-08-04_startpack_sorted/field_soil",
-      "status": "approved"
+    "tiles/grass_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_town#0"
     },
-    "stone": {
-      "file": "tiles/stone.png",
-      "source": "vault:2026-08-04_v2_detailed/regolith_cracked",
-      "status": "approved"
+    "tiles/grass_2.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_town#1"
     },
-    "water": {
-      "file": "tiles/water.png",
-      "source": "vault:2026-08-12_auftrag-fehlende-assets",
-      "status": "approved"
+    "tiles/grass_3.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_town#2"
     },
-    "forest": {
-      "file": "tiles/forest.png",
-      "source": "vault:2026-08-12_auftrag-fehlende-assets",
-      "status": "approved"
+    "tiles/dirt.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_town#25"
     },
-    "farmland": {
-      "file": "tiles/farmland.png",
-      "source": "vault:2026-08-04_v2_detailed/tilled_hydro_soil",
-      "status": "approved"
+    "tiles/path_stone.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_town#43"
     },
-    "path": {
-      "file": "tiles/path.png",
-      "source": "vault:2026-08-04_startpack_sorted/road_panel",
-      "status": "approved"
+    "overlays/fringe_n.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_town#13 (Differenz)"
     },
-    "rockWall": {
-      "file": "tiles/rock_wall.png",
-      "source": "vault:2026-08-12_auftrag-fehlende-assets",
-      "status": "approved"
+    "overlays/fringe_s.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_town#37 (Differenz)"
     },
-    "caveEntrance": {
-      "file": "tiles/cave_entrance.png",
-      "source": "vault:2026-08-12_auftrag-fehlende-assets",
-      "status": "approved"
+    "overlays/fringe_w.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_town#24 (Differenz)"
     },
-    "ore": {
-      "file": "tiles/ore.png",
-      "source": "vault:2026-08-04_v2_detailed/desert_ore",
-      "status": "approved"
+    "overlays/fringe_e.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_town#26 (Differenz)"
     },
-    "empty": {
-      "file": "tiles/empty.png",
-      "source": "vault:2026-08-12_auftrag-fehlende-assets",
-      "status": "approved"
+    "overlays/nub_nw.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_town#39 (Differenz)"
     },
-    "slope": {
-      "file": "tiles/slope.png",
-      "source": "vault:2026-08-12_auftrag-fehlende-assets",
-      "status": "approved"
+    "overlays/nub_ne.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_town#40 (Differenz)"
+    },
+    "overlays/nub_se.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_town#41 (Differenz)"
+    },
+    "overlays/nub_sw.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_town#42 (Differenz)"
+    },
+    "tiles/cave_floor_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_dungeon#48"
+    },
+    "tiles/cave_floor_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_dungeon#49"
+    },
+    "tiles/cave_floor_2.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_dungeon#51"
+    },
+    "tiles/slope.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_dungeon#37"
+    },
+    "tiles/empty.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "eigen"
+    },
+    "tiles/water_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "eigen"
+    },
+    "tiles/water_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "eigen"
+    },
+    "overlays/foam_n.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "eigen"
+    },
+    "overlays/foam_s.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "eigen"
+    },
+    "overlays/foam_w.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "eigen"
+    },
+    "overlays/foam_e.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "eigen"
+    },
+    "tiles/farmland.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "eigen"
+    },
+    "tiles/rock_wall_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "eigen"
+    },
+    "tiles/rock_wall_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "eigen"
+    },
+    "objects/tree_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_town#4"
+    },
+    "objects/tree_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_town#16"
+    },
+    "objects/tree_2.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_town#28"
+    },
+    "objects/tree_3.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_town#4"
+    },
+    "objects/tree_autumn_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_town#3"
+    },
+    "objects/tree_autumn_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_town#15"
+    },
+    "objects/tree_autumn_2.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_town#27"
+    },
+    "objects/bush.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_town#5"
+    },
+    "objects/sprout.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_town#17"
+    },
+    "objects/mushroom.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_town#29"
+    },
+    "objects/rock_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "eigen"
+    },
+    "objects/rock_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "eigen"
+    },
+    "objects/ore.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "eigen"
+    },
+    "objects/cave_entrance.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "eigen"
+    },
+    "crops/crop_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "eigen"
+    },
+    "crops/crop_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "eigen"
+    },
+    "crops/crop_2.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "eigen"
+    },
+    "crops/crop_3.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "eigen"
+    },
+    "buildings/house_red.png": {
+      "size": [
+        48,
+        48
+      ],
+      "source": "kenney_tiny_town (zusammengesetzt)"
+    },
+    "buildings/house_blue.png": {
+      "size": [
+        48,
+        48
+      ],
+      "source": "kenney_tiny_town (zusammengesetzt)"
+    },
+    "buildings/workshop.png": {
+      "size": [
+        48,
+        48
+      ],
+      "source": "kenney_tiny_town (zusammengesetzt)"
+    },
+    "buildings/hut.png": {
+      "size": [
+        32,
+        32
+      ],
+      "source": "kenney_tiny_town (zusammengesetzt)"
+    },
+    "buildings/well.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_town#104"
+    },
+    "buildings/notice_board.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_town#83"
+    },
+    "buildings/ladder.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_town#103"
+    },
+    "objects/beehive.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_town#94"
+    },
+    "buildings/storage.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_dungeon#89"
+    },
+    "objects/barrel.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_dungeon#82"
+    },
+    "buildings/wall.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_dungeon#57"
+    },
+    "buildings/fence_h.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_town#81"
+    },
+    "buildings/fence_v.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_town#58"
+    },
+    "buildings/fence_post.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_town#47"
+    },
+    "buildings/workbench.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "eigen"
+    },
+    "buildings/market.png": {
+      "size": [
+        32,
+        32
+      ],
+      "source": "eigen"
+    },
+    "buildings/terminal.png": {
+      "size": [
+        32,
+        32
+      ],
+      "source": "eigen"
+    },
+    "buildings/smelter.png": {
+      "size": [
+        32,
+        32
+      ],
+      "source": "eigen"
+    },
+    "buildings/generator.png": {
+      "size": [
+        32,
+        32
+      ],
+      "source": "eigen"
+    },
+    "buildings/refinery.png": {
+      "size": [
+        32,
+        32
+      ],
+      "source": "eigen"
+    },
+    "buildings/pump.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "eigen"
+    },
+    "buildings/mining_drone.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "eigen"
+    },
+    "buildings/landing_pad.png": {
+      "size": [
+        48,
+        48
+      ],
+      "source": "eigen"
+    },
+    "buildings/shipyard.png": {
+      "size": [
+        48,
+        48
+      ],
+      "source": "eigen"
+    },
+    "buildings/wreck.png": {
+      "size": [
+        48,
+        48
+      ],
+      "source": "eigen"
+    },
+    "buildings/ship.png": {
+      "size": [
+        48,
+        48
+      ],
+      "source": "eigen"
+    },
+    "characters/player.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_dungeon#112"
+    },
+    "characters/villager_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_dungeon#85"
+    },
+    "characters/villager_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_dungeon#86"
+    },
+    "characters/villager_2.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_dungeon#87"
+    },
+    "characters/villager_3.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_dungeon#88"
+    },
+    "characters/villager_4.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_dungeon#97"
+    },
+    "characters/villager_5.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_dungeon#98"
+    },
+    "characters/villager_6.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_dungeon#99"
+    },
+    "characters/villager_7.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_dungeon#100"
+    },
+    "characters/scholar.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_dungeon#84"
+    },
+    "characters/guard.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "kenney_tiny_dungeon#96"
     }
-  },
-  "characters": {
-    "player": {
-      "file": "characters/colonist.png",
-      "source": "vault:2026-08-04_v2_detailed/colonist",
-      "status": "approved"
-    }
-  },
-  "buildings": {
-    "market": {
-      "file": "buildings/market_kiosk.png",
-      "source": "vault:2026-08-04_startpack_sorted/market_kiosk",
-      "status": "approved"
-    },
-    "workbench": {
-      "file": "buildings/workbench.png",
-      "source": "vault:2026-08-12_auftrag-fehlende-assets",
-      "status": "approved"
-    },
-    "wall": {
-      "file": "buildings/wall.png",
-      "source": "vault:2026-08-12_auftrag-fehlende-assets",
-      "status": "approved"
-    },
-    "landingPad": {
-      "file": "buildings/landing_pad.png",
-      "source": "vault:2026-08-04_startpack_sorted/landing_pad",
-      "status": "approved"
-    },
-    "storage": {
-      "file": "buildings/storage.png",
-      "source": "vault:2026-08-04_startpack_sorted/cargo_crate",
-      "status": "approved"
-    },
-    "miningDrone": {
-      "file": "buildings/mining_drone.png",
-      "source": "vault:2026-08-04_startpack_sorted/ore_drill",
-      "status": "approved"
-    }
-  },
-  "updated": "2026-08-12"
+  }
 }
