@@ -52,7 +52,11 @@ extension VoidTraderDrones on VoidTraderGame {
 
   /// Nach dem Laden: neue Drohnen bekommen Nummern hinter den vorhandenen.
   void restoreDroneIds() {
-    _nextDroneId = drones.fold(0, (highest, drone) => math.max(highest, drone.id)) + 1;
+    var highest = 0;
+    for (final settlement in settlements.values) {
+      highest = settlement.drones.fold(highest, (h, drone) => math.max(h, drone.id));
+    }
+    _nextDroneId = highest + 1;
   }
 
   /// Gibt [drone] den nächsten freigeschalteten Auftrag.

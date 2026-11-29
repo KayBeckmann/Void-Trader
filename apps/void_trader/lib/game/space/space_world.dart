@@ -5,6 +5,7 @@ import 'package:vt_system/vt_system.dart';
 import '../tutorial_marker_component.dart';
 import '../void_trader_game.dart';
 import 'combat_layer_component.dart';
+import 'freighter_layer_component.dart';
 import 'lane_layer_component.dart';
 import 'ship_component.dart';
 import 'space_sprites.dart';
@@ -38,6 +39,7 @@ class SpaceWorld extends World {
   final bool Function(SpaceSite site) siteVisible;
   final bool Function(SpaceSite site) siteLooted;
   final Vector2? Function() tutorialTarget;
+  final List<({double x, double y, double angle, int id})> Function() freighters;
 
   SpaceWorld({
     required this.system,
@@ -63,6 +65,7 @@ class SpaceWorld extends World {
     required this.siteVisible,
     required this.siteLooted,
     required this.tutorialTarget,
+    required this.freighters,
   });
 
   late SpaceSprites sprites;
@@ -83,6 +86,7 @@ class SpaceWorld extends World {
       ),
       LaneLayerComponent(lanes: lanes, sprites: spritesNow, visibleRect: visibleRect, travel: laneTravel),
       AsteroidLayerComponent(asteroids: asteroids, sprites: spritesNow, visibleRect: visibleRect),
+      FreighterLayerComponent(freighters: freighters, sprites: spritesNow, visibleRect: visibleRect),
       ShipComponent(
         flight: flight,
         input: input,

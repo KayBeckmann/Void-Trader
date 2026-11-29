@@ -13,7 +13,8 @@ import 'void_trader_game.dart';
 /// Änderungen (Kacheltypen, eigene Gebäude) und der Spielerzustand.
 abstract final class SaveGame {
   /// 2: Lager mit Inhalt, fliegende Drohnen, Dauerbetrieb, Laborstufe.
-  static const int version = 2;
+  /// 3: Außenposten in Landezonen (`outposts`), Transporter.
+  static const int version = 3;
 
   static Map<String, Object?> capture(VoidTraderGame game) => {
     'version': version,
@@ -34,6 +35,30 @@ abstract final class SaveGame {
     'stamina': game.stamina.value,
     'research': game.research.toJson(),
     'quests': game.quests.toJson(),
+    // Die Heimatwelt liegt aus Kompatibilitätsgründen auf oberster Ebene.
+    ...game.inSettlement(game.home, () => _captureSettlement(game)),
+    'outposts': {
+      for (final settlement in game.settlements.values)
+        if (!settlement.isHome)
+          settlement.id: game.inSettlement(settlement, () => _captureSettlement(game)),
+    },
+    'freighters': [for (final f in game.freighters) f.toJson()],
+    'tutorial': game.tutorial.toJson(),
+    'flags': {
+      'shipAssembled': game.shipAssembled,
+      'launched': game.launched,
+      'totalCrafted': game.totalCrafted,
+      'minedResourceCount': game.minedResourceCount,
+      'foodEverHarvested': game.foodEverHarvested,
+      'cargoEverLoaded': game.cargoEverLoaded,
+      'workedAtWorkshopEver': game.workedAtWorkshopEver,
+      'built': [for (final type in game.builtBuildingTypes) type.name],
+    },
+  };
+
+  /// Bauten, Lager, Strom, Drohnen, Felder und Erkundung der gerade aktiven
+  /// Siedlung.
+  static Map<String, Object?> _captureSettlement(VoidTraderGame game) => {
     'tiles': [
       for (final entry in game.simulationWorld.tileTypeChanges.entries)
         [entry.key.x, entry.key.y, entry.key.z, entry.value.name],
@@ -70,17 +95,6 @@ abstract final class SaveGame {
       for (final entry in game.explorationTracker.discoveredByLevel.entries)
         '${entry.key}': [for (final tile in entry.value) ...[tile.x, tile.y]],
     },
-    'tutorial': game.tutorial.toJson(),
-    'flags': {
-      'shipAssembled': game.shipAssembled,
-      'launched': game.launched,
-      'totalCrafted': game.totalCrafted,
-      'minedResourceCount': game.minedResourceCount,
-      'foodEverHarvested': game.foodEverHarvested,
-      'cargoEverLoaded': game.cargoEverLoaded,
-      'workedAtWorkshopEver': game.workedAtWorkshopEver,
-      'built': [for (final type in game.builtBuildingTypes) type.name],
-    },
   };
 
   /// Kurzbeschreibung für den Startdialog, z. B. „Tag 4“.
@@ -92,6 +106,68 @@ abstract final class SaveGame {
   /// Überträgt einen gespeicherten Stand auf ein frisch geladenes Spiel mit
   /// demselben Seed.
   static void restore(VoidTraderGame game, Map<String, dynamic> json) {
+    game.inSettlement(game.home, () => _restoreSettlement(game, json));
+    final outposts = json['outposts'];
+    if (outposts is Map) {
+      for (final entry in outposts.entries) {
+        final settlement = game.settlementForId(entry.key as String);
+        if (settlement == null || settlement.isHome) continue;
+        game.inSettlement(settlement, () => _restoreSettlement(game, (entry.value as Map).cast<String, dynamic>()));
+      }
+    }
+
+    game.freighters
+      ..clear()
+      ..addAll([for (final raw in (json['freighters'] as List? ?? const [])) Freighter.fromJson((raw as Map).cast<String, dynamic>())]);
+
+    game.inventory.restoreFromJson((json['inventory'] as Map).cast<String, dynamic>());
+    game.ship.cargo.restoreFromJson((json['shipCargo'] as Map).cast<String, dynamic>());
+    game.stamina.set((json['stamina'] as num?)?.toDouble() ?? Stamina.max);
+    game.research = ResearchState.fromJson((json['research'] as Map).cast<String, dynamic>());
+    game.restoreQuests(QuestLog.fromJson((json['quests'] as Map).cast<String, dynamic>()));
+
+    final flags = (json['flags'] as Map? ?? const {}).cast<String, dynamic>();
+    game.shipAssembled = flags['shipAssembled'] as bool? ?? false;
+    game.launched = flags['launched'] as bool? ?? false;
+    game.totalCrafted = flags['totalCrafted'] as int? ?? 0;
+    game.minedResourceCount = flags['minedResourceCount'] as int? ?? 0;
+    game.foodEverHarvested = flags['foodEverHarvested'] as bool? ?? false;
+    game.cargoEverLoaded = flags['cargoEverLoaded'] as bool? ?? false;
+    game.workedAtWorkshopEver = flags['workedAtWorkshopEver'] as bool? ?? false;
+    for (final name in (flags['built'] as List? ?? const [])) {
+      final type = BuildingType.values.where((t) => t.name == name).firstOrNull;
+      if (type != null) game.builtBuildingTypes.add(type);
+    }
+
+    final tutorial = json['tutorial'];
+    if (tutorial is Map) game.tutorial.restoreFromJson(tutorial.cast<String, dynamic>());
+
+    final player = (json['player'] as Map).cast<String, dynamic>();
+    game.player.position = Vector2((player['x'] as num).toDouble(), (player['y'] as num).toDouble());
+    game.currentZLevel.value = player['z'] as int;
+
+    game.restoreClock((json['clock'] as num).toDouble());
+
+    final loadoutJson = json['loadout'];
+    if (loadoutJson is Map) game.loadout = ShipLoadout.fromJson(loadoutJson.cast<String, dynamic>());
+    game.moduleStorage
+      ..clear()
+      ..addAll([for (final id in (json['moduleStorage'] as List? ?? const []).cast<String>()) if (moduleById(id) != null) id]);
+    game.applyLoadout();
+    game.missileAmmo
+      ..clear()
+      ..addAll({
+        for (final entry in (json['missiles'] as Map? ?? const {}).entries)
+          if (missileById(entry.key as String) != null) entry.key as String: (entry.value as num).toInt(),
+      });
+    game.selectedMissile = missileById(json['selectedMissile'] as String? ?? '')?.id ?? game.selectedMissile;
+
+    final spaceJson = json['space'];
+    if (spaceJson is Map) game.restoreSpaceFromJson(spaceJson.cast<String, dynamic>());
+  }
+
+  /// Gegenstück zu [_captureSettlement] für die gerade aktive Siedlung.
+  static void _restoreSettlement(VoidTraderGame game, Map<String, dynamic> json) {
     final world = game.simulationWorld;
 
     for (final raw in (json['tiles'] as List? ?? const [])) {
@@ -187,50 +263,6 @@ abstract final class SaveGame {
       ], z: int.parse(entry.key as String));
     }
 
-    game.inventory.restoreFromJson((json['inventory'] as Map).cast<String, dynamic>());
-    game.ship.cargo.restoreFromJson((json['shipCargo'] as Map).cast<String, dynamic>());
-    game.stamina.set((json['stamina'] as num?)?.toDouble() ?? Stamina.max);
-    game.research = ResearchState.fromJson((json['research'] as Map).cast<String, dynamic>());
-    game.restoreQuests(QuestLog.fromJson((json['quests'] as Map).cast<String, dynamic>()));
-
-    final flags = (json['flags'] as Map? ?? const {}).cast<String, dynamic>();
-    game.shipAssembled = flags['shipAssembled'] as bool? ?? false;
-    game.launched = flags['launched'] as bool? ?? false;
-    game.totalCrafted = flags['totalCrafted'] as int? ?? 0;
-    game.minedResourceCount = flags['minedResourceCount'] as int? ?? 0;
-    game.foodEverHarvested = flags['foodEverHarvested'] as bool? ?? false;
-    game.cargoEverLoaded = flags['cargoEverLoaded'] as bool? ?? false;
-    game.workedAtWorkshopEver = flags['workedAtWorkshopEver'] as bool? ?? false;
-    for (final name in (flags['built'] as List? ?? const [])) {
-      final type = BuildingType.values.where((t) => t.name == name).firstOrNull;
-      if (type != null) game.builtBuildingTypes.add(type);
-    }
-
-    final tutorial = json['tutorial'];
-    if (tutorial is Map) game.tutorial.restoreFromJson(tutorial.cast<String, dynamic>());
-
-    final player = (json['player'] as Map).cast<String, dynamic>();
-    game.player.position = Vector2((player['x'] as num).toDouble(), (player['y'] as num).toDouble());
-    game.currentZLevel.value = player['z'] as int;
-
-    game.restoreClock((json['clock'] as num).toDouble());
-
-    final loadoutJson = json['loadout'];
-    if (loadoutJson is Map) game.loadout = ShipLoadout.fromJson(loadoutJson.cast<String, dynamic>());
-    game.moduleStorage
-      ..clear()
-      ..addAll([for (final id in (json['moduleStorage'] as List? ?? const []).cast<String>()) if (moduleById(id) != null) id]);
-    game.applyLoadout();
-    game.missileAmmo
-      ..clear()
-      ..addAll({
-        for (final entry in (json['missiles'] as Map? ?? const {}).entries)
-          if (missileById(entry.key as String) != null) entry.key as String: (entry.value as num).toInt(),
-      });
-    game.selectedMissile = missileById(json['selectedMissile'] as String? ?? '')?.id ?? game.selectedMissile;
-
-    final spaceJson = json['space'];
-    if (spaceJson is Map) game.restoreSpaceFromJson(spaceJson.cast<String, dynamic>());
   }
 }
 

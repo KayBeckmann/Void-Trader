@@ -148,6 +148,31 @@ also weiter, während man fliegt.
 - **Zoom**: drei Stufen auf dem Planeten und in Landezonen (Mausrad, +/−,
   Knöpfe neben der Minikarte), möglichst mit ganzzahliger Pixelgröße.
 
+## Siedlungen, Außenposten, Transporter (29.11.2026)
+
+- **`Settlement`** (`parts/settlement.dart`) bündelt alles, was zu einer
+  bebauten Welt gehört: Welt, Lager, Generatoren, Akkus, Netze, Pumpen,
+  Felder, Produktion, eigene Gebäude, Drohnen, Erkundung. Die Heimatwelt ist
+  `home`, jede Landezone eine weitere Siedlung (`settlements[bodyId]`).
+- Die bekannten Felder der Spielklasse (`storages`, `drones`,
+  `simulationWorld` …) sind Getter auf die **aktive** Siedlung (`site`).
+  `_inSite(s, …)` schaltet vorübergehend um; so tickt `update` Produktion,
+  Strom, Drohnen und Pumpen **aller** Siedlungen mit demselben Code.
+- **Landezonen** sind seit Kays Wunsch „Volles Bauen“ normale
+  Planetenszenen (`GameMode.planet`, kein eigener Modus mehr): Beim Landen
+  zeigt die eine `TileSpriteMapComponent` per `show()` die Zonenwelt mit
+  Biom-Bildern und Rand; der Nebel bekommt den Tracker der Zone. Das Schiff
+  steht auf einem fest platzierten Landepad (nicht „eigen“), dazu ein
+  Fundstück. Bewohner und Dorf-Tutorial gibt es nur auf der Heimatwelt.
+- **Transporter** (`parts/freight.dart`, Routen in
+  `vt_system/freight_route.dart`): in der Werft gebaut, am eigenen Landepad
+  eines Außenpostens angefordert. Sie laden aus Lagern in Reichweite dieses
+  Pads, fliegen sichtbar (Flugszene, Radar, Systemkarte) zur Heimatwelt und
+  entladen in Lager in Reichweite des eigenen Heimat-Landepads. Die Route
+  nutzt Reiserouten, wo sie schneller sind, und meidet die Sonne.
+- Spielstand v3: Heimat-Daten wie bisher auf oberster Ebene, Landezonen
+  unter `outposts`, Transporter unter `freighters`.
+
 Spielstand: `lib/game/save_game.dart` sichert Änderungen gegenüber der aus
 dem Seed erzeugten Welt plus Spielerzustand (Autosave alle zwei Minuten und
 nach dem Schlafen, `shared_preferences`, im Web LocalStorage).

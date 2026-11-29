@@ -1,7 +1,7 @@
 part of '../void_trader_game.dart';
 
 /// Wo der Spieler gerade ist: zu Fuß auf dem Planeten oder im Schiff.
-enum GameMode { planet, space, expedition }
+enum GameMode { planet, space }
 
 /// Zustand der Flugszene (Weltraum-Roadmap 29.11.2026): Schiffsposition,
 /// Eingaben, Andockstatus, Navigationsziel und die Asteroiden des Systems.
@@ -251,6 +251,8 @@ extension VoidTraderSpace on VoidTraderGame {
 
   /// Startet das Schiff vom eigenen Landepad in den Orbit der Heimatwelt.
   bool launchShip() {
+    // In einer Landezone steht das Schiff auf seinem Landeplatz dort.
+    if (onExpedition) return takeOffFromExpedition();
     if (!shipAssembled) {
       feedbackMessage.value = 'Du hast noch kein Schiff — es entsteht in der Werft.';
       return false;
@@ -349,12 +351,11 @@ extension VoidTraderSpace on VoidTraderGame {
 
   /// Landet auf der Heimatwelt: zurück aufs eigene Landepad im Dorf.
   bool landOnHomePlanet() {
-    final pad = _ownLandingPad;
+    final pad = _inSite(home, () => _ownLandingPad);
     final spot = pad == null
         ? vt_world.villageSpots[vt_world.VillageSpot.playerSpawn]!
         : (x: pad.x + BuildingType.landingPad.footprint.width, y: pad.y);
-    currentZLevel.value = vt_world.ZLevel.surface;
-    player.position = _pixelForWorldTile(spot.x, spot.y);
+    _enterSettlement(home, spot);
     space.input.clear();
     _setMode(GameMode.planet);
     feedbackMessage.value = 'Gelandet. Dein Schiff steht auf dem Landepad — von dort startest du wieder.';
@@ -381,7 +382,6 @@ extension VoidTraderSpace on VoidTraderGame {
     if (activeTool.value == ToolMode.build) closeBuildMenu();
     camera.world = switch (next) {
       GameMode.space => spaceWorld,
-      GameMode.expedition => expeditionWorld,
       GameMode.planet => world,
     };
     if (hasLayout) {
@@ -690,7 +690,11 @@ extension VoidTraderSpace on VoidTraderGame {
     if (zones is Map) restoreExpeditionsFromJson(zones.cast<String, dynamic>());
     final zoneBody = json['expedition'] is String ? space.system.body(json['expedition'] as String) : null;
     if (zoneBody != null && launched) {
+      // Die Figur bleibt, wo sie beim Speichern stand.
+      final position = player.position.clone();
       landOnPlanet(zoneBody);
+      player.position = position;
+      _updateFieldOfView();
       return;
     }
     if (json['inSpace'] == true && launched) {
@@ -743,6 +747,12 @@ extension VoidTraderSpace on VoidTraderGame {
       if (dx * dx + dy * dy > range * range) continue;
       contacts.add(RadarContact(dx: dx, dy: dy, kind: RadarKind.target, radius: target.radius));
     }
+    for (final f in flyingFreighters) {
+      final dx = f.x - flight.x;
+      final dy = f.y - flight.y;
+      if (dx * dx + dy * dy > range * range) continue;
+      contacts.add(RadarContact(dx: dx, dy: dy, kind: RadarKind.freighter, radius: 10, label: 'Transporter ${f.id}'));
+    }
     for (final lane in space.lanes) {
       for (final ring in lane.rings) {
         final dx = ring.x - flight.x;
@@ -766,7 +776,7 @@ extension VoidTraderSpace on VoidTraderGame {
 }
 
 /// Was ein Radarkontakt ist (Farbe/Form auf dem Radar).
-enum RadarKind { star, planet, station, gate, asteroid, oreAsteroid, crystalAsteroid, ring, wreck, anomaly, target }
+enum RadarKind { star, planet, station, gate, asteroid, oreAsteroid, crystalAsteroid, ring, wreck, anomaly, target, freighter }
 
 /// Ein Kontakt auf dem Radar, relativ zum Schiff.
 class RadarContact {

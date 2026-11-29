@@ -53,6 +53,10 @@ class SpaceUiState {
   final List<SpaceSite> discoveredSites;
   final Set<String> lootedSites;
 
+  /// Fliegende Transporter und Körper mit Außenposten (Systemkarte).
+  final List<({double x, double y})> freighters;
+  final Set<String> outpostIds;
+
   /// Ob ein Werkzeug eingebaut ist (für den Touch-Knopf).
   final bool hasTool;
 
@@ -105,6 +109,8 @@ class SpaceUiState {
     required this.outfitter,
     required this.discoveredSites,
     required this.lootedSites,
+    this.freighters = const [],
+    this.outpostIds = const {},
     required this.hasTool,
     required this.shield,
     required this.shieldCapacity,
@@ -166,6 +172,8 @@ class SpaceUiState {
       outfitter: space.docked ? game.outfitter : null,
       discoveredSites: [for (final site in space.system.sites) if (space.discoveredSites.contains(site.id)) site],
       lootedSites: space.lootedSites,
+      freighters: [for (final f in game.flyingFreighters) (x: f.x, y: f.y)],
+      outpostIds: {for (final s in game.settlements.values) if (!s.isHome && s.ownedBuildings.isNotEmpty) s.id},
       hasTool: game.shipStats.miningLaser != null || game.shipStats.gasCollector != null,
       shield: space.shield,
       shieldCapacity: game.shipStats.shieldCapacity,

@@ -15,7 +15,7 @@ import 'package:vt_world/vt_world.dart' as vt_world;
 /// Tage bleibt der Kontrast stärker, damit Höhlen bedrohlich wirken.
 /// [vt_world.VisibilityState.unseen] bleibt dunkel.
 class FogOfWarComponent extends PositionComponent {
-  final vt_world.ExplorationTracker explorationTracker;
+  vt_world.ExplorationTracker explorationTracker;
   final ({int minX, int minY, int maxX, int maxY}) Function() visibleTilesProvider;
   final double tileSize;
 

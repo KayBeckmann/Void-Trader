@@ -24,6 +24,7 @@ int rotationFrame(double angle) {
 /// Alle Bilder der Flugszene, einmal geladen.
 class SpaceSprites {
   final Image ship;
+  final Image freighter;
   final Image sun;
   final Image gateRing;
   final Image gateCore;
@@ -43,6 +44,7 @@ class SpaceSprites {
 
   SpaceSprites._({
     required this.ship,
+    required this.freighter,
     required this.sun,
     required this.gateRing,
     required this.gateCore,
@@ -69,6 +71,7 @@ class SpaceSprites {
     }
     return SpaceSprites._(
       ship: await img('ship_pionier'),
+      freighter: await img('freighter'),
       sun: await img('sun'),
       gateRing: await img('gate_ring'),
       gateCore: await img('gate_core'),

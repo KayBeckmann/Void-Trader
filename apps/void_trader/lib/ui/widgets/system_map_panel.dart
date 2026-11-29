@@ -23,6 +23,8 @@ class SystemMapPanel extends StatelessWidget {
   /// Entdeckte Wracks und Anomalien; durchsuchte erscheinen blass.
   final List<SpaceSite> sites;
   final Set<String> lootedSites;
+  final List<({double x, double y})> freighters;
+  final Set<String> outpostIds;
   final ValueChanged<String> onSelectBody;
   final VoidCallback onClose;
 
@@ -35,6 +37,8 @@ class SystemMapPanel extends StatelessWidget {
     required this.navTargetId,
     this.sites = const [],
     this.lootedSites = const {},
+    this.freighters = const [],
+    this.outpostIds = const {},
     required this.onSelectBody,
     required this.onClose,
   });
@@ -79,6 +83,8 @@ class SystemMapPanel extends StatelessWidget {
                     final map = _MapCanvas(
                       sites: sites,
                       lootedSites: lootedSites,
+                      freighters: freighters,
+                      outpostIds: outpostIds,
                       system: system,
                       shipX: shipX,
                       shipY: shipY,
@@ -118,6 +124,8 @@ class SystemMapPanel extends StatelessWidget {
 class _MapCanvas extends StatefulWidget {
   final List<SpaceSite> sites;
   final Set<String> lootedSites;
+  final List<({double x, double y})> freighters;
+  final Set<String> outpostIds;
   final StarSystem system;
   final double shipX;
   final double shipY;
@@ -128,6 +136,8 @@ class _MapCanvas extends StatefulWidget {
   const _MapCanvas({
     required this.sites,
     required this.lootedSites,
+    this.freighters = const [],
+    this.outpostIds = const {},
     required this.system,
     required this.shipX,
     required this.shipY,
@@ -188,6 +198,8 @@ class _MapCanvasState extends State<_MapCanvas> {
                     painter: _SystemMapPainter(
                       sites: widget.sites,
                       lootedSites: widget.lootedSites,
+                      freighters: widget.freighters,
+                      outpostIds: widget.outpostIds,
                       system: widget.system,
                       projection: projection,
                       shipX: widget.shipX,
@@ -223,6 +235,8 @@ class _Projection {
 class _SystemMapPainter extends CustomPainter {
   final List<SpaceSite> sites;
   final Set<String> lootedSites;
+  final List<({double x, double y})> freighters;
+  final Set<String> outpostIds;
   final StarSystem system;
   final _Projection projection;
   final double shipX;
@@ -237,6 +251,8 @@ class _SystemMapPainter extends CustomPainter {
   _SystemMapPainter({
     this.sites = const [],
     this.lootedSites = const {},
+    this.freighters = const [],
+    this.outpostIds = const {},
     required this.system,
     required this.projection,
     required this.shipX,
@@ -308,6 +324,16 @@ class _SystemMapPainter extends CustomPainter {
       } else {
         canvas.drawCircle(p, r, paint);
       }
+      if (outpostIds.contains(body.id)) {
+        // Außenposten: oranger Rahmen.
+        canvas.drawRect(
+          Rect.fromCenter(center: p, width: r * 2 + 8 / z, height: r * 2 + 8 / z),
+          Paint()
+            ..color = const Color(0xFFE38628)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5 / z,
+        );
+      }
       if (body.id == navTargetId) {
         canvas.drawCircle(
           p,
@@ -330,6 +356,21 @@ class _SystemMapPainter extends CustomPainter {
       }
     }
 
+    // Transporter als kleine orange Rauten.
+    final freighterPaint = Paint()..color = const Color(0xFFE38628);
+    for (final f in freighters) {
+      final p = projection.toScreen(f.x, f.y);
+      final d = 3.5 / z;
+      canvas.drawPath(
+        Path()
+          ..moveTo(p.dx, p.dy - d)
+          ..lineTo(p.dx + d, p.dy)
+          ..lineTo(p.dx, p.dy + d)
+          ..lineTo(p.dx - d, p.dy)
+          ..close(),
+        freighterPaint,
+      );
+    }
     for (final site in sites) {
       final p = projection.toScreen(site.x, site.y);
       final looted = lootedSites.contains(site.id);
