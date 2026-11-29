@@ -118,6 +118,14 @@ also weiter, während man fliegt.
   und Übungsdrohnen; das eigene Schiff nimmt keinen Schaden, der Schild fängt
   Zusammenstöße ab und lädt nach. Drohnenbuchten (Prospektor, Falke) setzen
   Drohnen für Bergbau oder Kampf aus.
+- **Landezonen** (`parts/expedition.dart`, `expedition_world.dart`): Auf den
+  anderen Planeten und Monden landet man mit E in einer 64×64-Kacheln-Zone
+  (dritte Szene, `GameMode.expedition`). Die Welt kommt aus `vt_world` mit
+  eigenem Seed, ohne Hänge und Höhlen, plus Erz- und Kristall-/Kohleadern und
+  einem Fundstück (Beute samt Modul). Biome Wüste, Eis, Vulkan und Gestein
+  nutzen Farbtausch-Kachelsätze (`assets/pixel-art/biomes/`). Abgebautes
+  geht in den Rucksack, L am Schiff lädt es in den Frachtraum, E am Schiff
+  hebt ab. Abgebaute Kacheln bleiben im Spielstand.
 - **HUD** (`lib/ui/space_hud.dart`): Statusleiste, Radar, Systemkarte (M,
   zoombar), Stationsmenü, Tutorial, bei Touch Stick und Aktionsknöpfe.
 - **Grafik**: `tools/art/space_art.py` zeichnet Schiff (32 Drehrichtungen),
@@ -149,6 +157,9 @@ R Rakete · T Raketentyp · G Drohnen ·
 E andocken, abdocken, landen, Reiseroute ein-/aussteigen, Wrack durchsuchen ·
 M Systemkarte · Klick/Tipp auf einen Ort setzt das Ziel · H Tutorial ·
 Esc schließen.
+
+In einer Landezone: WASD laufen · Leertaste abbauen · E Fundstück durchsuchen
+bzw. am Schiff abheben · L Rucksack in den Frachtraum.
 
 Details zur Rollenverteilung: siehe Vault-Notizen
 Framework_Vermerk_Dart_Flutter_Flame_2026-08-04,

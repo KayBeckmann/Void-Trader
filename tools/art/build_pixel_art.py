@@ -677,13 +677,14 @@ def contact_sheet() -> None:
 
 
 def main() -> None:
-    for sub in ("tiles", "overlays", "objects", "crops", "buildings", "characters", "space"):
+    for sub in ("tiles", "overlays", "objects", "crops", "buildings", "characters", "space", "biomes"):
         shutil.rmtree(OUT / sub, ignore_errors=True)
     build_terrain()
     build_objects()
     build_buildings()
     build_characters()
     space_art.build(sys.modules[__name__])
+    space_art.build_biomes(sys.modules[__name__])
     (OUT / "manifest.json").write_text(
         json.dumps(
             {

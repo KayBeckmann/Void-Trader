@@ -82,6 +82,18 @@ flutter:
     - assets/pixel-art/characters/
     - assets/pixel-art/buildings/
     - assets/pixel-art/space/
+    - assets/pixel-art/biomes/desert/tiles/
+    - assets/pixel-art/biomes/desert/overlays/
+    - assets/pixel-art/biomes/desert/objects/
+    - assets/pixel-art/biomes/ice/tiles/
+    - assets/pixel-art/biomes/ice/overlays/
+    - assets/pixel-art/biomes/ice/objects/
+    - assets/pixel-art/biomes/volcanic/tiles/
+    - assets/pixel-art/biomes/volcanic/overlays/
+    - assets/pixel-art/biomes/volcanic/objects/
+    - assets/pixel-art/biomes/rocky/tiles/
+    - assets/pixel-art/biomes/rocky/overlays/
+    - assets/pixel-art/biomes/rocky/objects/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

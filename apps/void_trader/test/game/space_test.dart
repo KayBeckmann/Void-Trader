@@ -261,7 +261,7 @@ void main() {
       expect(game.buyAtStation(Resource.crystal, 1), 0, reason: 'Kristall verkauft die Handelsstation nicht');
     });
 
-    test('Gasriese, fremde Planeten und Sternentor geben Hinweise', () async {
+    test('Gasriese und Sternentor geben Hinweise, fremde Planeten bieten Landen an', () async {
       final game = await gameInSpace();
       placeShipNear(game, 'stargate');
       expect(game.spaceInteract(), isFalse);
@@ -270,8 +270,7 @@ void main() {
       expect(game.spaceInteract(), isFalse);
       expect(game.feedbackMessage.value, contains('Gas-Sammler'));
       placeShipNear(game, 'ferrum');
-      expect(game.spaceInteract(), isFalse);
-      expect(game.feedbackMessage.value, contains('Landezonen'));
+      expect(game.spaceInteractionHint, contains('Landen'));
     });
   });
 

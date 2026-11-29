@@ -327,7 +327,8 @@ final List<TutorialStep> spaceTutorialSteps = [
     text:
         'Mehr musst du zum Fliegen nicht wissen. Zurück aufs Dorf kommst du, indem du an der Heimatwelt mit E landest. '
         'An Stationen rüstest du dein Schiff beim Ausrüster um: besseres Radar zeigt Wracks und Erz, '
-        'in Wracks findest du Module. Am Rand wartet das Sternentor.',
+        'in Wracks findest du Module. Auf den anderen Planeten und Monden landest du mit E und erkundest '
+        'kleine Landezonen mit seltenen Rohstoffen. Am Rand wartet das Sternentor.',
     controls: 'Weiter',
   ),
 ];

@@ -187,7 +187,7 @@ extension VoidTraderProduction on VoidTraderGame {
   /// Anker des eigenen Landepads, auf dem das fertige Schiff steht (für den
   /// Renderer), oder `null`.
   ({int x, int y})? get parkedShipAnchor {
-    if (!shipAssembled || inSpace) return null;
+    if (!shipAssembled || mode.value != GameMode.planet) return null;
     for (final owned in ownedBuildings) {
       if (owned.z != currentZLevel.value) continue;
       if (simulationWorld.buildingAt(owned.x, owned.y, owned.z) == BuildingType.landingPad) {

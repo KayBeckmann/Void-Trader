@@ -21,5 +21,12 @@ const Map<String, SiteLoot> siteLoot = {
   'wreck-glacis': SiteLoot(resources: {Resource.ingot: 6, Resource.crystal: 2}, moduleId: 'engine_m2'),
   'anomaly-corona': SiteLoot(resources: {Resource.sample: 3, Resource.crystal: 2}),
   'anomaly-belt': SiteLoot(resources: {Resource.sample: 3, Resource.crystal: 3}, moduleId: 'core_m2'),
+  // Fundstücke in den Landezonen (Etappe 5)
+  'zone-ignis': SiteLoot(resources: {Resource.sample: 3, Resource.coal: 6}, moduleId: 'laser_s2'),
+  'zone-ferrum': SiteLoot(resources: {Resource.sample: 2, Resource.ore: 8}, moduleId: 'mining_s2'),
+  'zone-sandor': SiteLoot(resources: {Resource.sample: 3, Resource.crystal: 2}, moduleId: 'radar_s2'),
+  'zone-glacis': SiteLoot(resources: {Resource.sample: 3, Resource.crystal: 3}, moduleId: 'shield_s2'),
+  'zone-lyra': SiteLoot(resources: {Resource.sample: 2, Resource.ingot: 4}, moduleId: 'engine_s2'),
+  'zone-mira': SiteLoot(resources: {Resource.sample: 2, Resource.crystal: 2}, moduleId: 'cargo_s2'),
   'anomaly-edge': SiteLoot(resources: {Resource.sample: 5, Resource.crystal: 4}, moduleId: 'railgun_m1'),
 };

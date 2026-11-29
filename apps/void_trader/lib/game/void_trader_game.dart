@@ -20,6 +20,7 @@ import '../ui/tile_inspector_info.dart';
 import '../ui/tool_mode.dart';
 import 'day_night_tint_component.dart';
 import 'drone_layer_component.dart';
+import 'expedition_world.dart';
 import 'debug_map_component.dart';
 import 'fog_of_war_component.dart';
 import 'npc_component.dart';
@@ -32,6 +33,7 @@ import 'tutorial_marker_component.dart';
 
 part 'parts/daily_life.dart';
 part 'parts/drones.dart';
+part 'parts/expedition.dart';
 part 'parts/interaction.dart';
 part 'parts/logistics.dart';
 part 'parts/outfitting.dart';
@@ -313,6 +315,16 @@ class VoidTraderGame extends FlameGame
   int _frame = 0;
   int _modeSwitchFrame = -1;
 
+  /// Aktuelle Landezone (siehe [VoidTraderExpedition]), sonst `null`.
+  ExpeditionState? expedition;
+
+  /// Besuchte Landezonen bleiben erhalten (abgebaute Kacheln).
+  final Map<String, ExpeditionState> _expeditions = {};
+
+  /// Flame-Welt und Spielfigur der Landezonen.
+  late final ExpeditionWorld expeditionWorld;
+  late final PlayerComponent expeditionPlayer;
+
   /// Ausrüstung des Schiffs: Rumpf und Module (siehe [VoidTraderOutfitting]).
   ShipLoadout loadout = ShipLoadout.starter();
 
@@ -397,7 +409,7 @@ class VoidTraderGame extends FlameGame
       position: _pixelForWorldTile(spawn.x, spawn.y),
       onAction: _handleAction,
       canMoveTo: _canPlayerMoveTo,
-      isActive: () => !inSpace && _modeSwitchFrame != _frame,
+      isActive: () => mode.value == GameMode.planet && _modeSwitchFrame != _frame,
     );
 
     spriteMap = TileSpriteMapComponent(
@@ -521,6 +533,15 @@ class VoidTraderGame extends FlameGame
     );
     await add(spaceWorld);
 
+    expeditionPlayer = PlayerComponent(
+      position: Vector2.zero(),
+      onAction: _handleExpeditionAction,
+      canMoveTo: _canExplorerMoveTo,
+      isActive: () => onExpedition && _modeSwitchFrame != _frame,
+    );
+    expeditionWorld = ExpeditionWorld(player: expeditionPlayer, visibleTiles: visibleTileRect, visibleRect: () => camera.visibleWorldRect);
+    await add(expeditionWorld);
+
     _updateCamera();
 
     // Sofort einmal berechnen, statt bis zum ersten Visibility-Tick zu
@@ -534,7 +555,7 @@ class VoidTraderGame extends FlameGame
     super.update(dt);
     _frame++;
 
-    if (!inSpace) _checkTileTransitions();
+    if (mode.value == GameMode.planet) _checkTileTransitions();
 
     dayNightCycle.update(dt);
     _checkDayRollover();
@@ -546,6 +567,8 @@ class VoidTraderGame extends FlameGame
     if (inSpace) {
       _tickSpace(dt);
       _updateSpaceCamera(dt);
+    } else if (onExpedition) {
+      _updateExpeditionCamera();
     } else {
       _closeDistantPanels();
       _updateCamera();
@@ -638,6 +661,7 @@ class VoidTraderGame extends FlameGame
       selectBodyAt(worldPosition);
       return;
     }
+    if (onExpedition) return;
     selectedTile.value = _worldTileFor(worldPosition);
     performActionAt(worldPosition);
   }
@@ -645,7 +669,7 @@ class VoidTraderGame extends FlameGame
   @override
   void onPointerMove(PointerMoveEvent event) {
     super.onPointerMove(event);
-    if (inSpace) return;
+    if (mode.value != GameMode.planet) return;
     final worldPosition = camera.globalToLocal(event.canvasPosition);
     hoveredTile.value = _worldTileFor(worldPosition);
   }
