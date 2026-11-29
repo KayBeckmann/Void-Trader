@@ -12,10 +12,11 @@ class TutorialMarkerComponent extends PositionComponent {
   /// Sichtbarer Weltausschnitt (Kamera); `null` oder leer: kein Randpfeil.
   final Rect Function()? visibleRectProvider;
 
-  TutorialMarkerComponent({required this.targetProvider, this.visibleRectProvider});
+  TutorialMarkerComponent({required this.targetProvider, this.visibleRectProvider, Color color = const Color(0xFFFDBE53)})
+    : _fill = Paint()..color = color;
 
   double _time = 0;
-  final Paint _fill = Paint()..color = const Color(0xFFFDBE53);
+  final Paint _fill;
   final Paint _outline = Paint()
     ..color = const Color(0xFF3F2631)
     ..style = PaintingStyle.stroke

@@ -40,7 +40,7 @@ JourneyObjectives buildJourneyObjectives({
     return const JourneyObjectives(
       title: 'Void Trader',
       objectives: [
-        ObjectiveStatus(description: 'Abgehoben — das All wartet (M: Systemkarte)', isComplete: true),
+        ObjectiveStatus(description: 'Abgehoben — dein Schiff startet vom eigenen Landepad', isComplete: true),
         ObjectiveStatus(description: 'Deine eigene Kolonie entsteht auf einer neuen Welt (kommt bald)', isComplete: false),
       ],
     );

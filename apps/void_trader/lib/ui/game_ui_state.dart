@@ -1,7 +1,6 @@
 import 'package:vt_content/vt_content.dart';
 import 'package:vt_core/vt_core.dart';
 import 'package:vt_physics/vt_physics.dart';
-import 'package:vt_system/vt_system.dart';
 
 import '../game/void_trader_game.dart';
 import 'minimap_data.dart';
@@ -68,6 +67,7 @@ class GameUiState {
   /// und seine Position in der Kette.
   final TutorialStep? tutorialStep;
   final int tutorialIndex;
+  final int tutorialTotal;
 
   /// Noch nicht erforschte Gebäude mit Grund, fürs Baumenü.
   final Map<BuildingType, String> lockedBuildings;
@@ -108,17 +108,6 @@ class GameUiState {
   final double facingX;
   final double facingY;
 
-  /// Ob die Systemkarte gerade als Vollbild-Overlay angezeigt wird
-  /// (Roadmap Phase 9, V1-Slice "Systemkarte") und welches System sie
-  /// zeigt — siehe [VoidTraderGame.showSystemMap]/[VoidTraderGame.
-  /// currentSystem].
-  final bool showSystemMap;
-  final StarSystem system;
-
-  /// An welchem Himmelskörper das Schiff gerade steht (Roadmap Phase 9,
-  /// V2) — siehe [VoidTraderGame.shipLocationBodyId].
-  final String shipLocationBodyId;
-
   const GameUiState({
     required this.inventory,
     this.backpackUsed = 0,
@@ -145,6 +134,7 @@ class GameUiState {
     this.dialog,
     this.tutorialStep,
     this.tutorialIndex = 0,
+    this.tutorialTotal = 0,
     this.lockedBuildings = const {},
     required this.zLevelLabel,
     required this.credits,
@@ -154,9 +144,6 @@ class GameUiState {
     required this.minimapGrid,
     required this.facingX,
     required this.facingY,
-    required this.showSystemMap,
-    required this.system,
-    required this.shipLocationBodyId,
   });
 
   factory GameUiState.from(VoidTraderGame game) {
@@ -207,6 +194,7 @@ class GameUiState {
       dialog: game.dialog.value,
       tutorialStep: game.tutorial.hidden ? null : game.tutorial.currentStep,
       tutorialIndex: game.tutorial.stepIndex,
+      tutorialTotal: game.tutorial.steps.length,
       lockedBuildings: {
         for (final type in playerBuildableTypes)
           if (!game.research.isBuildingUnlocked(type))
@@ -215,7 +203,7 @@ class GameUiState {
       zLevelLabel: VoidTraderGame.zLevelLabel(game.currentZLevel.value),
       credits: game.inventory.count(Resource.credits),
       shipCargoCount: game.ship.cargoUsed,
-      shipCargoCapacity: Ship.cargoCapacity,
+      shipCargoCapacity: game.ship.cargoCapacity,
       shipFuel: game.ship.cargo.count(Resource.fuel),
       minimapGrid: buildMinimapGrid(
         world: game.simulationWorld,
@@ -227,9 +215,6 @@ class GameUiState {
       ),
       facingX: game.player.facingDirection.x,
       facingY: game.player.facingDirection.y,
-      showSystemMap: game.showSystemMap.value,
-      system: game.currentSystem,
-      shipLocationBodyId: game.shipLocationBodyId.value,
     );
   }
 

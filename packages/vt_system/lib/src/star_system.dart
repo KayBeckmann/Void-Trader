@@ -1,62 +1,210 @@
+import 'dart:math' as math;
+
+import 'asteroid_field.dart';
 import 'celestial_body.dart';
 
-/// Ein Sternensystem: Name + die darin enthaltenen Himmelskörper.
-class StarSystem {
-  final String name;
-  final List<CelestialBody> bodies;
+/// Ein ringförmiger Asteroidengürtel um die Systemmitte.
+class AsteroidBelt {
+  final double innerRadius;
+  final double outerRadius;
 
-  const StarSystem({required this.name, required this.bodies});
+  /// Wie viele Asteroiden der Gürtel hat.
+  final int count;
 
-  /// Der Heimatplanet dieses Systems — genau einer pro System (Roadmap
-  /// Phase 9 V1: nur ein Startpunkt, keine Mehrfachbesiedlung). Wirft,
-  /// statt still `null` zu liefern, wenn ein System diese Invariante
-  /// verletzt.
-  CelestialBody get homePlanet =>
-      bodies.firstWhere((body) => body.type == CelestialBodyType.homePlanet);
+  /// Startwert für die Erzeugung (gleicher Seed → gleiche Asteroiden).
+  final int seed;
+
+  const AsteroidBelt({required this.innerRadius, required this.outerRadius, required this.count, required this.seed});
+
+  /// Ob der Punkt ([x], [y]) im Gürtel liegt.
+  bool contains(double x, double y) {
+    final r = math.sqrt(x * x + y * y);
+    return r >= innerRadius && r <= outerRadius;
+  }
 }
 
-/// Standard-Heimatsystem, in dem der Spieler startet (Roadmap Phase 9,
-/// V1-Slice "Systemkarte") — bewusst statisch/deterministisch statt
-/// prozedural generiert, analog zum bewusst schmalen Umfang der ersten
-/// Minendrohne in Phase 8. Prozedurale Systemgenerierung, mehrere
-/// Systeme und eine Galaxykarte sind spätere Phase-9-Schritte.
-const defaultHomeSystem = StarSystem(
+/// Ein Sternsystem: Himmelskörper und Asteroidengürtel.
+class StarSystem {
+  final String id;
+  final String name;
+  final List<CelestialBody> bodies;
+  final List<AsteroidBelt> belts;
+
+  /// Bis hierher reicht das System; weiter draußen zieht der Bordcomputer
+  /// das Schiff sanft zurück.
+  final double boundaryRadius;
+
+  const StarSystem({
+    this.id = 'system',
+    required this.name,
+    required this.bodies,
+    this.belts = const [],
+    this.boundaryRadius = 15000,
+  });
+
+  /// Der Heimatplanet — genau einer pro Startsystem. Wirft, statt still
+  /// `null` zu liefern, wenn ein System diese Regel verletzt.
+  CelestialBody get homePlanet => bodies.firstWhere((body) => body.type == CelestialBodyType.homePlanet);
+
+  /// Körper mit der [id], oder `null`.
+  CelestialBody? body(String id) {
+    for (final body in bodies) {
+      if (body.id == id) return body;
+    }
+    return null;
+  }
+
+  Iterable<CelestialBody> get stations => bodies.where((b) => b.type == CelestialBodyType.station);
+
+  /// Der nächste Körper, in dessen [CelestialBody.interactionRadius] der
+  /// Punkt liegt, oder `null`.
+  CelestialBody? interactableAt(double x, double y) {
+    CelestialBody? best;
+    var bestDistance = double.infinity;
+    for (final body in bodies) {
+      if (body.type == CelestialBodyType.star) continue;
+      final distance = body.distanceTo(x, y) - body.radius;
+      if (body.distanceTo(x, y) <= body.interactionRadius && distance < bestDistance) {
+        best = body;
+        bestDistance = distance;
+      }
+    }
+    return best;
+  }
+
+  /// Alle Asteroiden aller Gürtel, ohne die Umgebung von Körpern (Stationen
+  /// im Gürtel bleiben frei anfliegbar).
+  List<Asteroid> generateAsteroids() => [
+    for (final belt in belts)
+      ...generateBeltAsteroids(belt, keepClear: [for (final b in bodies) (x: b.x, y: b.y, radius: b.radius + 260)]),
+  ];
+}
+
+/// Das Startsystem (Weltraum-Roadmap 29.11.2026): Sonne, Heimatwelt mit
+/// Handelsstation, vier weitere Planeten, ein Gasriese mit zwei Monden, ein
+/// Asteroidengürtel mit Außenposten und das Sternentor am Rand.
+const starterSystem = StarSystem(
+  id: 'kepler-9',
   name: 'Kepler-9-System',
+  boundaryRadius: 15000,
+  belts: [AsteroidBelt(innerRadius: 5700, outerRadius: 6700, count: 460, seed: 9)],
   bodies: [
     CelestialBody(
-      id: 'home-planet',
-      name: 'Void Trader Heimatwelt',
-      type: CelestialBodyType.homePlanet,
+      id: 'kepler-9',
+      name: 'Kepler-9',
+      type: CelestialBodyType.star,
       x: 0,
       y: 0,
+      radius: 170,
+      description: 'Gelber Zwergstern',
+    ),
+    CelestialBody(
+      id: 'ignis',
+      name: 'Ignis',
+      type: CelestialBodyType.planet,
+      kind: PlanetKind.volcanic,
+      x: -1350,
+      y: -520,
+      radius: 38,
+      description: 'Vulkanwelt nahe der Sonne',
+    ),
+    CelestialBody(
+      id: 'home-planet',
+      name: 'Heimatwelt',
+      type: CelestialBodyType.homePlanet,
+      kind: PlanetKind.terran,
+      x: 2600,
+      y: 420,
+      radius: 56,
+      description: 'Dein Startdorf',
     ),
     CelestialBody(
       id: 'trading-station',
-      name: 'Handelsstation Kepler-9b',
+      name: 'Handelsstation Kepler',
       type: CelestialBodyType.station,
-      x: 120,
-      y: -60,
+      x: 3060,
+      y: 120,
+      radius: 44,
+      description: 'Markt und Treibstoff',
     ),
     CelestialBody(
-      id: 'asteroid-field',
-      name: 'Asteroidengürtel Kepler-9c',
-      type: CelestialBodyType.asteroidField,
-      x: -100,
-      y: 80,
+      id: 'ferrum',
+      name: 'Ferrum',
+      type: CelestialBodyType.planet,
+      kind: PlanetKind.rocky,
+      x: -1500,
+      y: 3300,
+      radius: 44,
+      description: 'Kraterwelt, reich an Erz',
     ),
-
-    /// Zweite Station, weiter vom Heimatplaneten entfernt als die erste
-    /// (Roadmap Phase 9 V5: "Zweite Station mit eigenem Preisniveau") —
-    /// zahlt spürbar besser (siehe [CelestialBody.priceMultiplier]),
-    /// damit "wohin verkaufe ich meine Fracht" eine echte Entscheidung
-    /// wird statt einer beliebigen zweiten Verkaufsstelle.
+    CelestialBody(
+      id: 'sandor',
+      name: 'Sandor',
+      type: CelestialBodyType.planet,
+      kind: PlanetKind.desert,
+      x: 4300,
+      y: -3000,
+      radius: 50,
+      description: 'Wüstenplanet',
+    ),
     CelestialBody(
       id: 'outpost-station',
-      name: 'Außenposten Kepler-9d',
+      name: 'Außenposten Gürtel',
       type: CelestialBodyType.station,
-      x: -220,
-      y: -170,
+      x: -4300,
+      y: -4400,
+      radius: 40,
       priceMultiplier: 1.5,
+      description: 'Bergbau-Außenposten, zahlt gut',
+    ),
+    CelestialBody(
+      id: 'titanor',
+      name: 'Titanor',
+      type: CelestialBodyType.gasGiant,
+      kind: PlanetKind.gas,
+      x: 8800,
+      y: 3000,
+      radius: 150,
+      description: 'Gasriese',
+    ),
+    CelestialBody(
+      id: 'lyra',
+      name: 'Lyra',
+      type: CelestialBodyType.moon,
+      kind: PlanetKind.rocky,
+      x: 9200,
+      y: 2700,
+      radius: 22,
+      description: 'Mond des Titanor',
+    ),
+    CelestialBody(
+      id: 'mira',
+      name: 'Mira',
+      type: CelestialBodyType.moon,
+      kind: PlanetKind.ice,
+      x: 8470,
+      y: 3430,
+      radius: 18,
+      description: 'Eismond des Titanor',
+    ),
+    CelestialBody(
+      id: 'glacis',
+      name: 'Glacis',
+      type: CelestialBodyType.planet,
+      kind: PlanetKind.ice,
+      x: -9600,
+      y: 4600,
+      radius: 46,
+      description: 'Eisplanet am Rand',
+    ),
+    CelestialBody(
+      id: 'stargate',
+      name: 'Sternentor',
+      type: CelestialBodyType.stargate,
+      x: 11800,
+      y: -7200,
+      radius: 70,
+      description: 'Tor zu anderen Systemen',
     ),
   ],
 );

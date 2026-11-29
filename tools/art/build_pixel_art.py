@@ -22,9 +22,12 @@ from __future__ import annotations
 
 import json
 import shutil
+import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw
+
+import space_art
 
 ROOT = Path(__file__).resolve().parents[2]
 VENDOR = Path(__file__).resolve().parent / "vendor"
@@ -674,12 +677,13 @@ def contact_sheet() -> None:
 
 
 def main() -> None:
-    for sub in ("tiles", "overlays", "objects", "crops", "buildings", "characters"):
+    for sub in ("tiles", "overlays", "objects", "crops", "buildings", "characters", "space"):
         shutil.rmtree(OUT / sub, ignore_errors=True)
     build_terrain()
     build_objects()
     build_buildings()
     build_characters()
+    space_art.build(sys.modules[__name__])
     (OUT / "manifest.json").write_text(
         json.dumps(
             {

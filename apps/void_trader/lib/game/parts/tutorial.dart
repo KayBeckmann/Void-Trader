@@ -24,6 +24,12 @@ class TileTarget extends TutorialTarget {
   const TileTarget(this.x, this.y);
 }
 
+/// Auf einen Himmelskörper in der Flugszene.
+class BodyTarget extends TutorialTarget {
+  final String bodyId;
+  const BodyTarget(this.bodyId);
+}
+
 /// Ein Schritt des Einführungs-Tutorials (Feedback 28.11.2026: „ein
 /// Einführungs-Tutorial, in dem man die Spielmechanik und die Bedienung
 /// lernt“). Ein Schritt ist erledigt, sobald [isDone] wahr wird; Schritte
@@ -214,8 +220,75 @@ bool _plantedSomething(VoidTraderGame game) => game.crops.isNotEmpty || game.foo
 
 bool _sleptOnce(VoidTraderGame game) => game.research.stat(StatId.daysPassed) > 0;
 
+/// Die Schritte des Flugtutorials (Weltraum-Roadmap 29.11.2026: „ein
+/// kleines Tutorial, in dem man die Steuerung kennenlernt, wie auf dem
+/// Planeten“). Startet beim ersten Abheben.
+final List<TutorialStep> spaceTutorialSteps = [
+  const TutorialStep(
+    title: 'Im Orbit',
+    text:
+        'Du schwebst im Orbit deiner Heimatwelt. Das Schiff fliegt wie ein Gleiter: '
+        'Schub schiebt es nach vorn, ohne Schub bremst es von selbst ab. '
+        'Im Startsystem nimmt es keinen Schaden — probier ruhig alles aus.',
+    controls: 'Weiter',
+  ),
+  TutorialStep(
+    title: 'Schub geben',
+    text: 'Gib Schub, bis das Schiff richtig Fahrt aufnimmt. Hinten leuchten die Triebwerke.',
+    controls: 'W / ↑ · Touch: Stick in Flugrichtung',
+    isDone: (game) => game.space.topSpeed > 150,
+  ),
+  TutorialStep(
+    title: 'Drehen',
+    text: 'Dreh das Schiff einmal ganz im Kreis. Wer im Flug dreht, rutscht kurz weiter und schwenkt dann ein.',
+    controls: 'A / D bzw. ← / → · Touch: Stick in die neue Richtung',
+    isDone: (game) => game.space.turnedRadians > math.pi * 2,
+  ),
+  TutorialStep(
+    title: 'Abbremsen',
+    text: 'Lass den Schub los — das Schiff bremst von selbst. Mit S geht es schneller. Komm einmal zum Stillstand.',
+    controls: 'W loslassen, S bremst · Touch: Stick loslassen',
+    isDone: (game) => game.space.brakedAfterThrust,
+  ),
+  TutorialStep(
+    title: 'Systemkarte',
+    text:
+        'Die Systemkarte zeigt Sonne, Planeten, den Gasriesen, den Asteroidengürtel und das Sternentor am Rand. '
+        'Tippe einen Ort an, um ihn als Ziel zu setzen — ein blauer Pfeil zeigt dann den Weg. '
+        'Oben rechts siehst du das Radar mit allem in der Nähe.',
+    controls: 'M · Touch: Kartenknopf',
+    isDone: (game) => game.space.mapOpened,
+  ),
+  TutorialStep(
+    title: 'Zur Handelsstation',
+    text: 'Flieg zur Handelsstation Kepler gleich neben deiner Heimatwelt. Der gelbe Pfeil zeigt den Weg.',
+    controls: 'W/A/S/D',
+    target: const BodyTarget('trading-station'),
+    isDone: (game) => game.space.nearbyBody?.id == 'trading-station' || game.space.docked,
+  ),
+  TutorialStep(
+    title: 'Andocken',
+    text: 'Dock an. An der Station verkaufst du Fracht, kaufst Vorräte und tankst.',
+    controls: 'E · Touch: Aktionsknopf',
+    target: const BodyTarget('trading-station'),
+    isDone: (game) => game.space.docked,
+  ),
+  const TutorialStep(
+    title: 'Frei fliegen',
+    text:
+        'Mehr musst du zum Fliegen nicht wissen. Zurück aufs Dorf kommst du, indem du an der Heimatwelt mit E landest. '
+        'Draußen warten der Asteroidengürtel, der Gasriese Titanor und am Rand das Sternentor.',
+    controls: 'E abdocken · Weiter',
+  ),
+];
+
 /// Fortschritt im Tutorial; gehört zum Spielstand.
 class TutorialState {
+  /// Die Schritte dieses Tutorials (Dorf oder Flug).
+  final List<TutorialStep> steps;
+
+  TutorialState({List<TutorialStep>? steps}) : steps = steps ?? tutorialSteps;
+
   int stepIndex = 0;
 
   /// Vom Spieler übersprungen oder beendet.
@@ -231,10 +304,10 @@ class TutorialState {
   /// Schon einmal etwas ins Lager gebracht.
   bool deposited = false;
 
-  bool get isFinished => stepIndex >= tutorialSteps.length;
+  bool get isFinished => stepIndex >= steps.length;
   bool get isActive => !dismissed && !isFinished;
 
-  TutorialStep? get currentStep => isActive ? tutorialSteps[stepIndex] : null;
+  TutorialStep? get currentStep => isActive ? steps[stepIndex] : null;
 
   Map<String, Object> toJson() => {
     'step': stepIndex,
@@ -266,53 +339,64 @@ extension VoidTraderTutorial on VoidTraderGame {
   /// automatisch.
   void _tickTutorial() {
     if (showTechTree.value) tutorial.openedTechTree = true;
+    final state = activeTutorial;
     var advanced = false;
     while (true) {
-      final step = tutorial.currentStep;
+      final step = state.currentStep;
       if (step == null || step.needsConfirmation || !step.isDone!(this)) break;
-      tutorial.stepIndex++;
+      state.stepIndex++;
       advanced = true;
     }
     if (advanced) tutorialRevision.value++;
   }
 
+  /// Das Tutorial der aktuellen Szene: Flugtutorial im Weltraum, sonst das
+  /// Dorf-Tutorial.
+  TutorialState get activeTutorial => inSpace ? spaceTutorial : tutorial;
+
   /// „Weiter“ für reine Erklärschritte; bei Schritten mit Aufgabe passiert
   /// nichts.
   void confirmTutorialStep() {
-    final step = tutorial.currentStep;
+    final state = activeTutorial;
+    final step = state.currentStep;
     if (step == null || !step.needsConfirmation) return;
-    tutorial.stepIndex++;
+    state.stepIndex++;
     tutorialRevision.value++;
   }
 
   /// Beendet das Tutorial vorzeitig.
   void skipTutorial() {
-    tutorial.dismissed = true;
+    activeTutorial.dismissed = true;
     tutorialRevision.value++;
   }
 
   /// Taste H: Panel ein-/ausblenden; nach dem Ende oder Überspringen
   /// startet H das Tutorial neu.
   void toggleTutorial() {
-    if (!tutorial.isActive) {
-      tutorial
+    final state = activeTutorial;
+    if (!state.isActive) {
+      state
         ..dismissed = false
         ..hidden = false
         ..stepIndex = 0;
       _tickTutorial();
     } else {
-      tutorial.hidden = !tutorial.hidden;
+      state.hidden = !state.hidden;
     }
     tutorialRevision.value++;
   }
 
   /// Weltposition (Pixel), auf die der Tutorial-Pfeil zeigt, oder `null`.
   Vector2? get tutorialTargetPosition {
-    final step = tutorial.currentStep;
-    if (step == null || tutorial.hidden) return null;
+    final state = activeTutorial;
+    final step = state.currentStep;
+    if (step == null || state.hidden) return null;
     switch (step.target) {
       case null:
         return null;
+      case BodyTarget(:final bodyId):
+        final body = space.system.body(bodyId);
+        return body == null ? null : Vector2(body.x, body.y - body.radius + 12);
       case VillagerTarget(:final villagerId):
         for (final component in npcComponents) {
           if (component.villager?.id == villagerId && !component.hidden) {

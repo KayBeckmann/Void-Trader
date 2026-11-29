@@ -27,7 +27,15 @@ class Ship {
   /// liegen beim Spieler, beides belegt keinen Laderaum. Ein Einkauf
   /// ([stationBuyBundle], 12 Einheiten Fracht) passt so mehrmals hinein,
   /// ein voll beladenes Schiff zwingt aber zum Verkaufen/Entladen.
-  static const int cargoCapacity = 50;
+  static const int defaultCargoCapacity = 50;
+
+  /// Aktuelle Kapazität des Laderaums — Frachtmodule ändern sie (Weltraum-
+  /// Roadmap 29.11.2026, Etappe 3).
+  int cargoCapacity = defaultCargoCapacity;
+
+  /// So viel Treibstoff fasst der Tank (Tanken an der Station füllt bis
+  /// hierher auf).
+  static const int fuelCapacity = 60;
 
   /// Belegter Laderaum: Summe aller Frachteinheiten ohne Treibstoff und
   /// Credits.

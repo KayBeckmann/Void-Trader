@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../game/void_trader_game.dart';
 import 'design_tokens.dart';
 import 'game_ui_state.dart';
+import 'space_hud.dart';
 import 'tool_mode.dart';
 import 'widgets/build_menu.dart';
 import 'widgets/building_panel_view.dart';
@@ -13,7 +14,6 @@ import 'widgets/inspector_panel.dart';
 import 'widgets/minimap_panel.dart';
 import 'widgets/objective_panel.dart';
 import 'widgets/resource_bar.dart';
-import 'widgets/system_map_panel.dart';
 import 'widgets/tech_tree_panel.dart';
 import 'widgets/tutorial_panel.dart';
 import 'widgets/toolbelt_panel.dart';
@@ -46,29 +46,15 @@ class GameHud extends StatelessWidget {
         game.feedbackMessage,
         game.currentZLevel,
         game.showSystemMap,
-        game.shipLocationBodyId,
+        game.mode,
         game.showTechTree,
         game.openBuilding,
         game.dialog,
         game.tutorialRevision,
       ]),
       builder: (context, _) {
+        if (game.inSpace) return SpaceHud(game: game);
         final state = GameUiState.from(game);
-        if (state.showSystemMap) {
-          // Vollbild-Overlay (Roadmap Phase 9) — ersetzt bewusst das
-          // gesamte übrige HUD statt es zu überlagern, damit während der
-          // Kartenansicht keine Spielinteraktion (Bauen/Graben/…)
-          // versehentlich durchschlägt.
-          return SystemMapPanel(
-            system: state.system,
-            currentBodyId: state.shipLocationBodyId,
-            shipFuel: state.shipFuel,
-            onSelectBody: (id) => game.travelTo(id),
-            onSellCargo: () => game.sellDockedShipCargo(),
-            onBuySupplies: () => game.buyStationSupplies(),
-            onClose: () => game.showSystemMap.value = false,
-          );
-        }
         if (state.showTechTree) {
           return TechTreePanel(
             techs: state.techs,
@@ -149,7 +135,7 @@ class GameHud extends StatelessWidget {
                         child: TutorialPanel(
                           step: state.tutorialStep!,
                           index: state.tutorialIndex,
-                          total: tutorialSteps.length,
+                          total: state.tutorialTotal,
                           onNext: game.confirmTutorialStep,
                           onSkip: game.skipTutorial,
                           onHide: game.toggleTutorial,
