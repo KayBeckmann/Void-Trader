@@ -27,7 +27,7 @@ enum GroundStyle { grass, dirt, farmland, water, pathStone, caveFloor, rockWall,
 /// Jede Welt-Kachel liegt fest bei `worldX * tileSize`; die Kamera scrollt
 /// darüber.
 class TileSpriteMapComponent extends PositionComponent {
-  final vt_world.World gameWorld;
+  vt_world.World gameWorld;
 
   /// Sichtbarer Ausschnitt in Welt-Kacheln (inklusive Rand), meist aus dem
   /// Kamerarechteck abgeleitet — siehe VoidTraderGame.visibleTileRect.
@@ -41,7 +41,7 @@ class TileSpriteMapComponent extends PositionComponent {
   final int? Function(int x, int y, int z)? cropStageProvider;
 
   /// Anker des eigenen Landepads, auf dem das fertige Schiff steht.
-  final ({int x, int y})? Function()? shipAnchorProvider;
+  ({int x, int y})? Function()? shipAnchorProvider;
 
   /// Ausbaustufe des Forschungsterminals (eigenes Sprite je Stufe).
   final int Function()? labLevelProvider;
@@ -49,11 +49,11 @@ class TileSpriteMapComponent extends PositionComponent {
   /// Biom einer Landezone (`desert`, `ice`, `volcanic`, `rocky`): Boden,
   /// Bewuchs und Objekte kommen dann aus `biomes/<biom>/` (Farbtausch, siehe
   /// tools/art/space_art.py). `null` ist die Heimatwelt.
-  final String? biome;
+  String? biome;
 
   /// Bis zu diesem Abstand vom Ursprung (Chebyshev, in Kacheln) wird
   /// gezeichnet; dahinter ist es dunkel. `null`: unbegrenzt.
-  final int? boundsRadius;
+  int? boundsRadius;
 
   TileSpriteMapComponent({
     required this.gameWorld,
@@ -326,15 +326,57 @@ class TileSpriteMapComponent extends PositionComponent {
   @override
   Future<void> onLoad() async {
     await super.onLoad();
-    if (gameWorld.polarLatitude != null) {
-      for (final name in const ['tiles/grass_0.png', 'tiles/grass_1.png', 'objects/rock_0.png', 'objects/rock_1.png']) {
-        _images['polar/$name'] = await Flame.images.load('biomes/ice/$name');
-      }
+    for (final name in const ['tiles/grass_0.png', 'tiles/grass_1.png', 'objects/rock_0.png', 'objects/rock_1.png']) {
+      _images['polar/$name'] = await Flame.images.load('biomes/ice/$name');
     }
     for (final file in spriteFiles) {
-      final themed = biome != null && (file.startsWith('tiles/') || file.startsWith('overlays/') || file.startsWith('objects/'));
-      _images[file] = await Flame.images.load(themed ? 'biomes/$biome/$file' : file);
+      _images[file] = await Flame.images.load(file);
     }
+    final current = biome;
+    if (current != null) await _loadBiome(current);
+    // Die übrigen Biome im Hintergrund vorladen, damit die Landezone beim
+    // Landen gleich richtig aussieht.
+    _preloadBiomes();
+  }
+
+  static const List<String> biomes = ['rocky', 'desert', 'ice', 'volcanic'];
+
+  Future<void> _preloadBiomes() async {
+    for (final name in biomes) {
+      await _loadBiome(name);
+    }
+  }
+
+  /// Biom-Bilder (Boden, Ränder, Objekte) je Biom, bei Bedarf geladen.
+  final Map<String, Map<String, Image>> _biomeImages = {};
+  final Set<String> _loadingBiomes = {};
+
+  static bool _isThemed(String file) => file.startsWith('tiles/') || file.startsWith('overlays/') || file.startsWith('objects/');
+
+  Future<void> _loadBiome(String name) async {
+    if (_biomeImages.containsKey(name) || !_loadingBiomes.add(name)) return;
+    final images = <String, Image>{};
+    for (final file in spriteFiles.where(_isThemed)) {
+      images[file] = await Flame.images.load('biomes/$name/$file');
+    }
+    _biomeImages[name] = images;
+    _loadingBiomes.remove(name);
+  }
+
+  /// Zeigt eine andere Welt (Heimatwelt oder Landezone) — dieselbe
+  /// Komponente, nur mit anderer Welt, Biom und Grenze. Bis die Biom-Bilder
+  /// geladen sind, wird mit den normalen gezeichnet.
+  void show({
+    required vt_world.World world,
+    String? biome,
+    int? boundsRadius,
+    ({int x, int y})? Function()? shipAnchorProvider,
+  }) {
+    gameWorld = world;
+    this.biome = biome;
+    this.boundsRadius = boundsRadius;
+    this.shipAnchorProvider = shipAnchorProvider;
+    if (biome != null && isLoaded) _loadBiome(biome);
   }
 
   @override
@@ -344,7 +386,8 @@ class TileSpriteMapComponent extends PositionComponent {
   }
 
   void _draw(Canvas canvas, String file, double x, double y, {double w = 1, double h = 1}) {
-    final image = _images[file];
+    final themed = biome == null || !_isThemed(file) ? null : _biomeImages[biome]?[file];
+    final image = themed ?? _images[file];
     if (image == null) return;
     canvas.drawImageRect(
       image,

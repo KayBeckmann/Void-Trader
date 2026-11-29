@@ -192,7 +192,8 @@ class GameUiState {
       nearTerminal: game.isNearTerminal,
       buildingPanel: game.buildingPanel(),
       dialog: game.dialog.value,
-      tutorialStep: game.tutorial.hidden ? null : game.tutorial.currentStep,
+      // Das Dorf-Tutorial gehört auf die Heimatwelt.
+      tutorialStep: game.tutorial.hidden || game.onExpedition ? null : game.tutorial.currentStep,
       tutorialIndex: game.tutorial.stepIndex,
       tutorialTotal: game.tutorial.steps.length,
       lockedBuildings: {

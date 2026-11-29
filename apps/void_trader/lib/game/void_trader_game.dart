@@ -215,10 +215,7 @@ class VoidTraderGame extends FlameGame
   final WeatherSystem weather;
   final List<Npc> npcs = [];
   WorldFluidBridge get fluidBridge => _site.fluidBridge;
-  late TileSpriteMapComponent spriteMap;
-
-  /// Kartendarstellung je Siedlung (beim ersten Betreten erzeugt).
-  final Map<String, TileSpriteMapComponent> _siteMaps = {};
+  late final TileSpriteMapComponent spriteMap;
   late final DebugMapComponent map;
   late final FogOfWarComponent fogOfWar;
   late final TileHighlightComponent tileHighlight;
@@ -434,7 +431,15 @@ class VoidTraderGame extends FlameGame
       isActive: () => mode.value == GameMode.planet && _modeSwitchFrame != _frame,
     );
 
-    spriteMap = _siteMaps[home.id] = _createSpriteMap(home);
+    spriteMap = TileSpriteMapComponent(
+      gameWorld: home.world,
+      visibleTilesProvider: visibleTileRect,
+      zProvider: () => currentZLevel.value,
+      cropStageProvider: cropStageAt,
+      shipAnchorProvider: () => parkedShipAnchor,
+      labLevelProvider: () => research.labLevel,
+      tileSize: tileSize,
+    );
 
     // Schaltbares Debug-Overlay (F1) — dasselbe mitscrollende Fenster wie
     // spriteMap, standardmäßig aus (siehe DebugMapComponent-Doc).
@@ -1333,28 +1338,19 @@ class VoidTraderGame extends FlameGame
     return null;
   }
 
-  /// Kartendarstellung einer Siedlung: auf der Heimatwelt mit Polen und dem
-  /// geparkten Schiff, in Landezonen im Biom-Look mit Rand.
-  TileSpriteMapComponent _createSpriteMap(Settlement settlement) => TileSpriteMapComponent(
-    gameWorld: settlement.world,
-    visibleTilesProvider: visibleTileRect,
-    zProvider: () => currentZLevel.value,
-    cropStageProvider: cropStageAt,
-    shipAnchorProvider: settlement.isHome ? () => parkedShipAnchor : () => ExpeditionState.shipAnchor,
-    labLevelProvider: () => research.labLevel,
-    biome: settlement.biome,
-    boundsRadius: settlement.boundsRadius,
-    tileSize: tileSize,
-  )..priority = -10;
-
   /// Stellt die Spielfigur auf [tile] in [next] — Karte, Nebel und
   /// Debug-Ansicht zeigen ab jetzt diese Welt.
   void _enterSettlement(Settlement next, ({int x, int y}) tile) {
     if (next != _site) {
       _site = next;
-      spriteMap.removeFromParent();
-      spriteMap = _siteMaps.putIfAbsent(next.id, () => _createSpriteMap(next));
-      world.add(spriteMap);
+      // Eine Karte für alle Welten: auf der Heimatwelt mit Polen und dem
+      // geparkten Schiff, in Landezonen im Biom-Look mit Rand.
+      spriteMap.show(
+        world: next.world,
+        biome: next.biome,
+        boundsRadius: next.boundsRadius,
+        shipAnchorProvider: next.isHome ? () => parkedShipAnchor : () => ExpeditionState.shipAnchor,
+      );
       map.gameWorld = next.world;
       fogOfWar.explorationTracker = next.explorationTracker;
       openBuilding.value = null;

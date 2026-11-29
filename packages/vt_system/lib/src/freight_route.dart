@@ -33,9 +33,13 @@ class FreightRoute {
 
   const FreightRoute(this.segments);
 
-  /// Freie Fluggeschwindigkeit eines Transporters (etwas schneller als der
-  /// Pionier ohne Antriebsmodul).
-  static const double freeSpeed = 300;
+  /// Freie Fluggeschwindigkeit eines beladenen Transporters (etwas
+  /// langsamer als der Pionier).
+  static const double freeSpeed = 220;
+
+  /// Auf Reiserouten halb so schnell wie ein Schiff — schwere Frachter, und
+  /// so sieht man sie auch fliegen.
+  static const double laneSpeed = TradeLane.cruiseSpeed / 2;
 
   /// Abstand von der Planetenoberfläche beim Ab- und Anflug.
   static const double surfaceClearance = 40;
@@ -106,7 +110,7 @@ class FreightRoute {
     for (var k = 0; k < lanes.length; k++) {
       final a = 2 + k * 2;
       final b = a + 1;
-      final cost = lanes[k].length / TradeLane.cruiseSpeed;
+      final cost = lanes[k].length / laneSpeed;
       edges[a].add((to: b, cost: cost, laneId: lanes[k].route.id));
       edges[b].add((to: a, cost: cost, laneId: lanes[k].route.id));
     }
@@ -154,7 +158,7 @@ class FreightRoute {
           fromY: current.y,
           toX: target.x,
           toY: target.y,
-          speed: step.laneId == null ? speed : TradeLane.cruiseSpeed,
+          speed: step.laneId == null ? speed : laneSpeed,
           laneId: step.laneId,
         ),
       );
