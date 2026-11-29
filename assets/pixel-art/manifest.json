@@ -820,6 +820,20 @@
         32
       ],
       "source": "eigen (32 Drehrichtungen)"
+    },
+    "space/wreck.png": {
+      "size": [
+        32,
+        32
+      ],
+      "source": "eigen"
+    },
+    "space/anomaly.png": {
+      "size": [
+        40,
+        40
+      ],
+      "source": "eigen"
     }
   }
 }

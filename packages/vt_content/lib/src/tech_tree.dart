@@ -341,7 +341,7 @@ const Map<TechId, TechDefinition> techTree = {
     prerequisites: [TechId.energy, TechId.farming],
     milestone: Milestone(StatId.foodHarvested, 15, 'Nahrung geerntet'),
     unlocksBuildings: [BuildingType.refinery],
-    unlocksRecipes: ['fuel'],
+    unlocksRecipes: ['fuel', 'fuelFromGas'],
   ),
   TechId.shipyard: TechDefinition(
     id: TechId.shipyard,

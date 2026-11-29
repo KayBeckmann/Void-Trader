@@ -296,12 +296,21 @@ final List<TutorialStep> spaceTutorialSteps = [
     controls: 'E · Touch: Aktionsknopf',
     isDone: (game) => game.space.lanesExited > 0,
   ),
+  TutorialStep(
+    title: 'Bergbau',
+    text:
+        'Im Asteroidengürtel steckt Erz, Gestein und selten Kristall. Dreh die Nase auf einen Brocken und halte die '
+        'Leertaste: der Bergbau-Laser baut ihn Stück für Stück in deinen Frachtraum ab. Am Außenposten im Gürtel '
+        'bekommst du dafür gute Preise.',
+    controls: 'Leertaste halten · Touch: Werkzeug-Knopf halten',
+    isDone: (game) => game.space.minedUnits > 0,
+  ),
   const TutorialStep(
     title: 'Frei fliegen',
     text:
         'Mehr musst du zum Fliegen nicht wissen. Zurück aufs Dorf kommst du, indem du an der Heimatwelt mit E landest. '
-        'Handel lohnt sich: Der Außenposten im Gürtel zahlt gut für Erz und braucht Nahrung. '
-        'Am Rand wartet das Sternentor.',
+        'An Stationen rüstest du dein Schiff beim Ausrüster um: besseres Radar zeigt Wracks und Erz, '
+        'in Wracks findest du Module. Am Rand wartet das Sternentor.',
     controls: 'Weiter',
   ),
 ];

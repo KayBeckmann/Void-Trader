@@ -33,6 +33,8 @@ class SpaceSprites {
   final Map<int, Image> asteroids;
   final List<Image> nebulae;
   final Image laneRing;
+  final Image wreck;
+  final Image anomaly;
 
   SpaceSprites._({
     required this.ship,
@@ -45,6 +47,8 @@ class SpaceSprites {
     required this.asteroids,
     required this.nebulae,
     required this.laneRing,
+    required this.wreck,
+    required this.anomaly,
   });
 
   static Future<SpaceSprites> load(StarSystem system) async {
@@ -64,6 +68,8 @@ class SpaceSprites {
       asteroids: {for (final size in const [16, 24, 32]) size: await img('asteroids_$size')},
       nebulae: [for (var i = 0; i < 3; i++) await img('nebula_$i')],
       laneRing: await img('lane_ring'),
+      wreck: await img('wreck'),
+      anomaly: await img('anomaly'),
     );
   }
 }

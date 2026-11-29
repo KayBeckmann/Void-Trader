@@ -97,6 +97,20 @@ also weiter, während man fliegt.
   Stationsmenü (Markt, Dienste), Reiserouten, Navigationsziel, Radar,
   Flugtutorial (`spaceTutorialSteps`), Spielstand (`spaceToJson`).
 - **Sternentor**: steht am Rand, ist vorerst gesperrt (Gate-Lizenz).
+- **Modulares Schiff** (`vt_content/ship_modules.dart`, `ship_loadout.dart`,
+  `parts/outfitting.dart`): Rümpfe (Pionier, Prospektor, Falke) mit
+  Slot-Typen (Kern, Antrieb, Waffe, Werkzeug, Verteidigung, Fracht, Sensor,
+  Drohnen) und Größen S/M/L; Module mit Stufen Mk I–III. Der Energiekern
+  liefert Leistung, Module verbrauchen sie. `ShipLoadout.stats` berechnet
+  Flugwerte, Laderaum, Radar, Werkzeuge. Module gibt es am Ausrüster der
+  Stationen, in der Werft im Dorf (aus Material) und in Wracks; nicht
+  eingebaute liegen im Modullager.
+- **Werkzeuge und Fundorte** (`parts/space_tools.dart`): Leertaste hält den
+  Bergbau-Laser auf den Asteroiden vor der Nase (Erz, Gestein, Kristall;
+  Asteroiden wachsen nach), am Gasriesen sammelt der Gas-Sammler Gas (die
+  Raffinerie macht Treibstoff daraus). Wracks liefern feste Beute samt
+  Modul, Anomalien sieht und scannt nur ein Tiefenradar. Das Radar zeigt je
+  Detailgrad Punkte, Art (Erz/Kristall, Wracks) oder Anomalien.
 - **HUD** (`lib/ui/space_hud.dart`): Statusleiste, Radar, Systemkarte (M,
   zoombar), Stationsmenü, Tutorial, bei Touch Stick und Aktionsknöpfe.
 - **Grafik**: `tools/art/space_art.py` zeichnet Schiff (32 Drehrichtungen),
@@ -123,8 +137,8 @@ Q essen · Z schlafen (an der Hütte) · K Tech-Tree · H Tutorial · Esc schlie
 F1 Debug-Karte · F2 drei Stunden vorspulen · F3 Entwicklermodus (alles
 freigeschaltet).
 
-Im Schiff: W/S Schub und Bremse · A/D drehen · E andocken, abdocken, landen,
-Reiseroute ein-/aussteigen ·
+Im Schiff: W/S Schub und Bremse · A/D drehen · Leertaste Werkzeug ·
+E andocken, abdocken, landen, Reiseroute ein-/aussteigen, Wrack durchsuchen ·
 M Systemkarte · Klick/Tipp auf einen Ort setzt das Ziel · H Tutorial ·
 Esc schließen.
 

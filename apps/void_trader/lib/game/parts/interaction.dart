@@ -178,6 +178,13 @@ extension VoidTraderInteraction on VoidTraderGame {
                   : 'Es fehlt: ${missingText(shipAssemblyCost, supplyAt(anchor, type))}',
               run: assembleShip,
             ),
+            BuildingAction(
+              label: 'Schiff ausrüsten und Module bauen',
+              detail: 'Rumpf, Slots, Modullager',
+              enabled: shipAssembled,
+              blockedReason: 'Erst das Schiff montieren',
+              run: () => showOutfitter.value = true,
+            ),
           ],
         );
       case BuildingType.market:

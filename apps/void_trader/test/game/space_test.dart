@@ -370,6 +370,9 @@ void main() {
       expect(game.spaceTutorial.currentStep!.title, 'Aussteigen');
       game.spaceInteract();
       fly(game, 0.1);
+      expect(game.spaceTutorial.currentStep!.title, 'Bergbau');
+      game.space.minedUnits = 1;
+      fly(game, 0.1);
       expect(game.spaceTutorial.currentStep!.title, 'Frei fliegen');
       game.confirmTutorialStep();
       expect(game.spaceTutorial.isFinished, isTrue);

@@ -95,6 +95,7 @@ def build(ctx) -> None:
     build_asteroids(ctx)
     build_nebulae(ctx)
     build_lane_ring(ctx)
+    build_sites(ctx)
 
 
 # --------------------------------------------------------------------------
@@ -567,3 +568,42 @@ def build_lane_ring(ctx) -> None:
         frame = ctx.outline(rot_sprite(base, i * 360 / SHIP_FRAMES))
         strip.alpha_composite(frame, (i * RING_SIZE, 0))
     ctx.save(strip, "space/lane_ring.png", "eigen (32 Drehrichtungen)")
+
+
+# --------------------------------------------------------------------------
+# Fundorte: Wrack und Anomalie
+# --------------------------------------------------------------------------
+
+def build_sites(ctx) -> None:
+    w = ctx.new(32, 32)
+    dr = ImageDraw.Draw(w)
+    # Rumpfhälfte, schräg
+    dr.polygon([(6, 10), (16, 5), (20, 9), (12, 20), (7, 17)], fill=ctx.STONE)
+    dr.line((8, 12, 15, 8), fill=ctx.STONE_LIGHT)
+    dr.polygon([(9, 15), (12, 13), (13, 16)], fill=ctx.NAVY)
+    # abgerissener Flügel
+    dr.polygon([(19, 17), (28, 21), (26, 24), (18, 21)], fill=ctx.RED_DARK)
+    dr.line((20, 18, 27, 21), fill=ctx.RED)
+    # Trümmer
+    for (x, y) in ((24, 8), (27, 11), (4, 24), (14, 26), (22, 27)):
+        dr.rectangle((x, y, x + 1, y + 1), fill=ctx.STONE_DARK)
+    dr.point((15, 12), fill=ctx.ORANGE)
+    ctx.save(ctx.outline(w), "space/wreck.png", "eigen")
+
+    a = ctx.new(40, 40)
+    px = a.load()
+    for y in range(40):
+        for x in range(40):
+            dx, dy = x + 0.5 - 20, y + 0.5 - 20
+            dist = math.hypot(dx, dy)
+            if dist > 19:
+                continue
+            ang = math.atan2(dy, dx)
+            swirl = math.sin(ang * 2 + dist * 0.5)
+            t = dist / 19
+            if swirl > 0.35 and (1 - t) > dither(x, y) * 0.9:
+                color = ctx.PURPLE if t > 0.4 else ctx.BLUE_LIGHT
+                px[x, y] = color[:3] + (210,)
+            elif swirl < -0.6 and (1 - t) * 0.6 > dither(x, y):
+                px[x, y] = ctx.TEAL[:3] + (160,)
+    ctx.save(a, "space/anomaly.png", "eigen")

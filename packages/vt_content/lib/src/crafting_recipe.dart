@@ -84,6 +84,15 @@ const List<CraftingRecipe> craftingRecipes = [
     durationSeconds: 12,
   ),
   CraftingRecipe(
+    id: 'fuelFromGas',
+    name: 'Treibstoff aus Gas',
+    input: {Resource.gas: 2},
+    output: Resource.fuel,
+    outputAmount: 4,
+    station: BuildingType.refinery,
+    durationSeconds: 8,
+  ),
+  CraftingRecipe(
     id: 'hullPlate',
     name: 'Rumpfplatte',
     input: {Resource.ingot: 3, Resource.component: 2},

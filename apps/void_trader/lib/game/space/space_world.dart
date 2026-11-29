@@ -25,6 +25,10 @@ class SpaceWorld extends World {
   final void Function(LogicalKeyboardKey key) onAction;
   final bool Function() sputtering;
   final String? Function() navTargetId;
+  final void Function(bool held) onToolHeld;
+  final ({double x, double y, bool gas})? Function() beam;
+  final bool Function(SpaceSite site) siteVisible;
+  final bool Function(SpaceSite site) siteLooted;
   final Vector2? Function() tutorialTarget;
 
   SpaceWorld({
@@ -40,6 +44,10 @@ class SpaceWorld extends World {
     required this.onAction,
     required this.sputtering,
     required this.navTargetId,
+    required this.onToolHeld,
+    required this.beam,
+    required this.siteVisible,
+    required this.siteLooted,
     required this.tutorialTarget,
   });
 
@@ -61,7 +69,17 @@ class SpaceWorld extends World {
       ),
       LaneLayerComponent(lanes: lanes, sprites: spritesNow, visibleRect: visibleRect, travel: laneTravel),
       AsteroidLayerComponent(asteroids: asteroids, sprites: spritesNow, visibleRect: visibleRect),
-      ShipComponent(flight: flight, input: input, sprites: spritesNow, isActive: isActive, onAction: onAction, sputtering: sputtering),
+      ShipComponent(
+        flight: flight,
+        input: input,
+        sprites: spritesNow,
+        isActive: isActive,
+        onAction: onAction,
+        sputtering: sputtering,
+        onToolHeld: onToolHeld,
+        beam: beam,
+      ),
+      SiteLayerComponent(sites: system.sites, sprites: spritesNow, visibleRect: visibleRect, visible: siteVisible, looted: siteLooted),
       TutorialMarkerComponent(
         targetProvider: () {
           final id = navTargetId();

@@ -21,6 +21,12 @@ class ShipComponent extends Component with KeyboardHandler {
   /// Triebwerk ohne Treibstoff (Notantrieb) — die Flamme stottert.
   final bool Function() sputtering;
 
+  /// Werkzeugtaste (Leertaste) gedrückt bzw. losgelassen.
+  final void Function(bool held) onToolHeld;
+
+  /// Ziel des Werkzeugstrahls und ob es Gas ist, oder `null`.
+  final ({double x, double y, bool gas})? Function() beam;
+
   ShipComponent({
     required this.flight,
     required this.input,
@@ -28,6 +34,8 @@ class ShipComponent extends Component with KeyboardHandler {
     required this.isActive,
     required this.onAction,
     required this.sputtering,
+    required this.onToolHeld,
+    required this.beam,
   }) : super(priority: 10);
 
   final List<_Particle> _particles = [];
@@ -44,6 +52,7 @@ class ShipComponent extends Component with KeyboardHandler {
     LogicalKeyboardKey.arrowDown,
     LogicalKeyboardKey.arrowLeft,
     LogicalKeyboardKey.arrowRight,
+    LogicalKeyboardKey.space,
   };
 
   @override
@@ -57,6 +66,7 @@ class ShipComponent extends Component with KeyboardHandler {
     input
       ..thrust = (forward ? 1.0 : 0.0) - (back ? 1.0 : 0.0)
       ..turn = (right ? 1.0 : 0.0) - (left ? 1.0 : 0.0);
+    onToolHeld(keysPressed.contains(LogicalKeyboardKey.space));
     if (event is KeyDownEvent && !_flightKeys.contains(event.logicalKey)) onAction(event.logicalKey);
     return true;
   }
@@ -102,6 +112,7 @@ class ShipComponent extends Component with KeyboardHandler {
 
   @override
   void render(Canvas canvas) {
+    _renderBeam(canvas);
     for (final particle in _particles) {
       final t = particle.age / particle.life;
       final color = t < 0.3 ? const Color(0xFFFDBE53) : (t < 0.65 ? const Color(0xFFE38628) : const Color(0xFFC34B35));
@@ -115,6 +126,49 @@ class ShipComponent extends Component with KeyboardHandler {
     final frame = rotationFrame(flight.angle);
     final src = Rect.fromLTWH(frame * shipFrameSize, 0, shipFrameSize, shipFrameSize);
     drawPixelSprite(canvas, sprites().ship, flight.x, flight.y, src: src);
+  }
+}
+
+extension on ShipComponent {
+  /// Bergbau-Laser: gepixelter Strahl von der Nase zum Asteroiden mit
+  /// Funken; Gas-Sammler: Partikelstrom vom Gasriesen zum Schiff.
+  void _renderBeam(Canvas canvas) {
+    final target = beam();
+    if (target == null) return;
+    final noseX = flight.x + flight.headingX * 20;
+    final noseY = flight.y + flight.headingY * 20;
+    final dx = target.x - noseX;
+    final dy = target.y - noseY;
+    final length = math.sqrt(dx * dx + dy * dy);
+    if (length < 1) return;
+    final time = DateTime.now().millisecondsSinceEpoch / 1000;
+    if (target.gas) {
+      // Strom aus Gaspixeln, die zum Schiff wandern (nur das letzte Stück).
+      final reach = math.min(length, 260.0);
+      for (var i = 0; i < 18; i++) {
+        final t = ((time * 0.8 + i / 18) % 1);
+        final d = reach * (1 - t);
+        final px = noseX + dx / length * d + math.sin(time * 3 + i) * 6;
+        final py = noseY + dy / length * d + math.cos(time * 3 + i) * 6;
+        _paint.color = i.isEven ? const Color(0xCCEAA56C) : const Color(0xCCFCBC8F);
+        canvas.drawRect(Rect.fromLTWH((px / spacePixel).roundToDouble() * spacePixel, (py / spacePixel).roundToDouble() * spacePixel, spacePixel * 2, spacePixel * 2), _paint);
+      }
+      return;
+    }
+    final steps = (length / spacePixel).floor();
+    for (var i = 0; i < steps; i++) {
+      final px = noseX + dx / length * i * spacePixel;
+      final py = noseY + dy / length * i * spacePixel;
+      _paint.color = (i + (time * 30).floor()) % 6 < 3 ? const Color(0xFF43E1B3) : const Color(0xFF76E4FF);
+      canvas.drawRect(Rect.fromLTWH((px / spacePixel).roundToDouble() * spacePixel, (py / spacePixel).roundToDouble() * spacePixel, spacePixel, spacePixel), _paint);
+    }
+    // Funken am Auftreffpunkt
+    for (var i = 0; i < 4; i++) {
+      final a = time * 9 + i * 1.7;
+      final r = 4 + (i * 3 + (time * 20).floor()) % 7;
+      _paint.color = i.isEven ? const Color(0xFFFDBE53) : const Color(0xFFE4EDF9);
+      canvas.drawRect(Rect.fromLTWH(target.x + math.cos(a) * r, target.y + math.sin(a) * r, spacePixel, spacePixel), _paint);
+    }
   }
 }
 
