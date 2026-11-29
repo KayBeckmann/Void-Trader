@@ -681,6 +681,13 @@
       ],
       "source": "eigen (32 Drehrichtungen, 11,25° je Bild)"
     },
+    "space/freighter.png": {
+      "size": [
+        768,
+        24
+      ],
+      "source": "eigen (Transporter, 32 Drehrichtungen)"
+    },
     "space/planet_ignis.png": {
       "size": [
         38,

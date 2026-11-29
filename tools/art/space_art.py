@@ -88,6 +88,7 @@ def fbm(noise_a: ValueNoise, noise_b: ValueNoise, x: float, y: float) -> float:
 def build(ctx) -> None:
     """Zeichnet alle Weltraum-Sprites nach space/."""
     build_ship(ctx)
+    build_freighter(ctx)
     build_planets(ctx)
     build_sun(ctx)
     build_stations(ctx)
@@ -154,6 +155,42 @@ def build_ship(ctx) -> None:
         frame = ctx.outline(rot_sprite(base, i * 360 / SHIP_FRAMES))
         strip.alpha_composite(frame, (i * SHIP_SIZE, 0))
     ctx.save(strip, "space/ship_pionier.png", "eigen (32 Drehrichtungen, 11,25° je Bild)")
+
+
+def freighter_base(ctx) -> Image.Image:
+    """Transporter (Kays Wunsch 29.11.2026): kantiger Frachter mit zwei
+    Containern, zeigt nach oben."""
+    img = ctx.new(SHIP_SIZE, SHIP_SIZE)
+    dr = ImageDraw.Draw(img)
+    # Container links und rechts am Rückgrat
+    dr.rectangle((5, 8, 9, 18), fill=ctx.ORANGE)
+    dr.rectangle((14, 8, 18, 18), fill=ctx.ORANGE)
+    for y in (10, 13, 16):
+        dr.line((5, y, 9, y), fill=ctx.RED_DARK)
+        dr.line((14, y, 18, y), fill=ctx.RED_DARK)
+    dr.line((5, 8, 9, 8), fill=ctx.YELLOW)
+    dr.line((14, 8, 18, 8), fill=ctx.YELLOW)
+    # Rückgrat und Bug
+    dr.rectangle((10, 5, 13, 20), fill=ctx.STONE_LIGHT)
+    dr.polygon([(10, 5), (11, 3), (12, 3), (13, 5)], fill=ctx.STONE_LIGHT)
+    dr.line((10, 6, 10, 20), fill=ctx.STONE)
+    # Brücke
+    dr.rectangle((11, 5, 12, 6), fill=ctx.NAVY)
+    dr.point((11, 5), fill=ctx.BLUE_LIGHT)
+    # Triebwerk
+    dr.rectangle((10, 20, 13, 21), fill=ctx.STONE_DARK)
+    dr.point((11, 21), fill=ctx.ORANGE)
+    dr.point((12, 21), fill=ctx.ORANGE)
+    return img
+
+
+def build_freighter(ctx) -> None:
+    base = freighter_base(ctx)
+    strip = ctx.new(SHIP_SIZE * SHIP_FRAMES, SHIP_SIZE)
+    for i in range(SHIP_FRAMES):
+        frame = ctx.outline(rot_sprite(base, i * 360 / SHIP_FRAMES))
+        strip.alpha_composite(frame, (i * SHIP_SIZE, 0))
+    ctx.save(strip, "space/freighter.png", "eigen (Transporter, 32 Drehrichtungen)")
 
 
 # --------------------------------------------------------------------------
