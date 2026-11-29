@@ -111,6 +111,13 @@ also weiter, während man fliegt.
   Raffinerie macht Treibstoff daraus). Wracks liefern feste Beute samt
   Modul, Anomalien sieht und scannt nur ein Tiefenradar. Das Radar zeigt je
   Detailgrad Punkte, Art (Erz/Kristall, Wracks) oder Anomalien.
+- **Kampf** (`vt_system/combat.dart`, `parts/space_combat.dart`): Laser
+  (sofortiger Strahl), Railgun (schnelles Projektil), Raketenwerfer mit
+  Standard-, Suchkopf- und Streurakete (Magazin, Kauf an Stationen, Bau in
+  der Werft). Im Startsystem gibt es nur den Schießstand mit Zielscheiben
+  und Übungsdrohnen; das eigene Schiff nimmt keinen Schaden, der Schild fängt
+  Zusammenstöße ab und lädt nach. Drohnenbuchten (Prospektor, Falke) setzen
+  Drohnen für Bergbau oder Kampf aus.
 - **HUD** (`lib/ui/space_hud.dart`): Statusleiste, Radar, Systemkarte (M,
   zoombar), Stationsmenü, Tutorial, bei Touch Stick und Aktionsknöpfe.
 - **Grafik**: `tools/art/space_art.py` zeichnet Schiff (32 Drehrichtungen),
@@ -137,7 +144,8 @@ Q essen · Z schlafen (an der Hütte) · K Tech-Tree · H Tutorial · Esc schlie
 F1 Debug-Karte · F2 drei Stunden vorspulen · F3 Entwicklermodus (alles
 freigeschaltet).
 
-Im Schiff: W/S Schub und Bremse · A/D drehen · Leertaste Werkzeug ·
+Im Schiff: W/S Schub und Bremse · A/D drehen · Leertaste Werkzeug · F Feuer ·
+R Rakete · T Raketentyp · G Drohnen ·
 E andocken, abdocken, landen, Reiseroute ein-/aussteigen, Wrack durchsuchen ·
 M Systemkarte · Klick/Tipp auf einen Ort setzt das Ziel · H Tutorial ·
 Esc schließen.

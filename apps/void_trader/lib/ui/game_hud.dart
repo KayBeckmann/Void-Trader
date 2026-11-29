@@ -12,6 +12,7 @@ import 'widgets/feedback_toast.dart';
 import 'widgets/hud_panel.dart';
 import 'widgets/inspector_panel.dart';
 import 'widgets/minimap_panel.dart';
+import 'widgets/missile_shop_view.dart';
 import 'widgets/objective_panel.dart';
 import 'widgets/outfitter_view.dart';
 import 'widgets/resource_bar.dart';
@@ -282,6 +283,8 @@ class _WorkshopOutfitter extends StatelessWidget {
                           ),
                         ),
                       ),
+                      const SizedBox(height: 8),
+                      MissileShopView(ammo: game.missileAmmo, workshop: true, onGet: game.craftMissiles),
                       const SizedBox(height: 6),
                       Center(child: FeedbackToast(message: game.feedbackMessage.value)),
                     ],

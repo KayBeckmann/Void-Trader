@@ -357,6 +357,10 @@ void main() {
       expect(game.spaceTutorial.currentStep!.title, 'Andocken');
       game.spaceInteract();
       fly(game, 0.1);
+      expect(game.spaceTutorial.currentStep!.title, 'Schießstand');
+      expect(game.tutorialTargetPosition, isNotNull);
+      game.space.targetsDestroyed = 1;
+      fly(game, 0.1);
       expect(game.spaceTutorial.currentStep!.title, 'Reiseroute');
       expect(game.tutorialTargetPosition, isNotNull);
       game.spaceInteract(); // abdocken

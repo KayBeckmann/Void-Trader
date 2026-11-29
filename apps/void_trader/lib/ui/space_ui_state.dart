@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:vt_content/vt_content.dart';
 import 'package:vt_core/vt_core.dart';
 import 'package:vt_system/vt_system.dart';
 
@@ -55,6 +56,23 @@ class SpaceUiState {
   /// Ob ein Werkzeug eingebaut ist (für den Touch-Knopf).
   final bool hasTool;
 
+  /// Schild und Rumpf.
+  final double shield;
+  final double shieldCapacity;
+  final double hull;
+
+  /// Waffen: Laser/Railgun eingebaut, Raketenwerfer eingebaut, gewählte
+  /// Rakete mit Vorrat, Magazin je Typ.
+  final bool hasGuns;
+  final bool hasLauncher;
+  final String missileName;
+  final int missileCount;
+  final Map<String, int> ammo;
+
+  /// Drohnen: Anzahl Buchtplätze und aktueller Auftrag (Text), `null` ohne Bucht.
+  final String? droneStatus;
+  final int targetsDestroyed;
+
   /// Gerade auf einer Reiseroute unterwegs.
   final bool inLane;
   final bool showMap;
@@ -88,6 +106,16 @@ class SpaceUiState {
     required this.discoveredSites,
     required this.lootedSites,
     required this.hasTool,
+    required this.shield,
+    required this.shieldCapacity,
+    required this.hull,
+    required this.hasGuns,
+    required this.hasLauncher,
+    required this.missileName,
+    required this.missileCount,
+    required this.ammo,
+    required this.droneStatus,
+    required this.targetsDestroyed,
     required this.inLane,
     required this.showMap,
     required this.system,
@@ -139,6 +167,22 @@ class SpaceUiState {
       discoveredSites: [for (final site in space.system.sites) if (space.discoveredSites.contains(site.id)) site],
       lootedSites: space.lootedSites,
       hasTool: game.shipStats.miningLaser != null || game.shipStats.gasCollector != null,
+      shield: space.shield,
+      shieldCapacity: game.shipStats.shieldCapacity,
+      hull: game.shipStats.hullPoints,
+      hasGuns: game.shipStats.weapons.any((w) => w.kind != ModuleKind.missileLauncher),
+      hasLauncher: game.shipStats.weapons.any((w) => w.kind == ModuleKind.missileLauncher),
+      missileName: (missileById(game.selectedMissile) ?? missileTypes.first).name,
+      missileCount: game.missileAmmo[game.selectedMissile] ?? 0,
+      ammo: Map.of(game.missileAmmo),
+      droneStatus: game.shipStats.droneSlots <= 0
+          ? null
+          : '${game.shipStats.droneSlots} Drohne${game.shipStats.droneSlots == 1 ? '' : 'n'}: ${switch (space.droneMode) {
+              SpaceDroneMode.docked => 'eingefahren',
+              SpaceDroneMode.mining => 'Bergbau',
+              SpaceDroneMode.combat => 'Kampf',
+            }}',
+      targetsDestroyed: space.targetsDestroyed,
       inLane: space.inLane,
       showMap: game.showSystemMap.value,
       system: space.system,

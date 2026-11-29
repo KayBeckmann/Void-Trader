@@ -39,6 +39,7 @@ part 'parts/power.dart';
 part 'parts/production.dart';
 part 'parts/progression.dart';
 part 'parts/space.dart';
+part 'parts/space_combat.dart';
 part 'parts/space_tools.dart';
 part 'parts/tutorial.dart';
 
@@ -318,6 +319,12 @@ class VoidTraderGame extends FlameGame
   /// Gekaufte, gefundene oder ausgebaute Module, die nicht eingebaut sind.
   final List<String> moduleStorage = [];
 
+  /// Raketen im Magazin je Typ (siehe `missileTypes`).
+  final Map<String, int> missileAmmo = {};
+
+  /// Gewählter Raketentyp (Taste T wechselt).
+  String selectedMissile = 'standard';
+
   /// Ausrüster der Werft im Dorf als Vollbild.
   final ValueNotifier<bool> showOutfitter = ValueNotifier(false);
 
@@ -498,6 +505,12 @@ class VoidTraderGame extends FlameGame
       sputtering: () => outOfFuel,
       navTargetId: () => space.navTargetId,
       onToolHeld: (held) => space.toolHeld = held,
+      onFireHeld: (held) => space.firing = held,
+      combat: space.combat,
+      laserFlashes: () => space.laserFlashes,
+      explosions: () => space.explosions,
+      drones: () => space.drones,
+      shieldFlash: () => space.shieldFlash,
       beam: () {
         final target = space.beamTarget;
         return target == null ? null : (x: target.x, y: target.y, gas: space.beam == ToolBeam.gas);
@@ -1579,6 +1592,12 @@ class VoidTraderGame extends FlameGame
       spaceInteract();
     } else if (key == LogicalKeyboardKey.keyM) {
       toggleSpaceMap();
+    } else if (key == LogicalKeyboardKey.keyR) {
+      fireMissile();
+    } else if (key == LogicalKeyboardKey.keyT) {
+      cycleMissileType();
+    } else if (key == LogicalKeyboardKey.keyG) {
+      cycleDroneMode();
     } else if (key == LogicalKeyboardKey.keyH) {
       toggleTutorial();
     } else if (key == LogicalKeyboardKey.escape) {

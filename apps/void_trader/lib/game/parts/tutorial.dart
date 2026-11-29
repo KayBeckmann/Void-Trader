@@ -37,6 +37,13 @@ class RingTarget extends TutorialTarget {
   const RingTarget(this.laneId, this.ringIndex);
 }
 
+/// Auf einen festen Punkt in der Flugszene.
+class PointTarget extends TutorialTarget {
+  final double x;
+  final double y;
+  const PointTarget(this.x, this.y);
+}
+
 /// Ein Schritt des Einführungs-Tutorials (Feedback 28.11.2026: „ein
 /// Einführungs-Tutorial, in dem man die Spielmechanik und die Bedienung
 /// lernt“). Ein Schritt ist erledigt, sobald [isDone] wahr wird; Schritte
@@ -281,6 +288,16 @@ final List<TutorialStep> spaceTutorialSteps = [
     isDone: (game) => game.space.docked,
   ),
   TutorialStep(
+    title: 'Schießstand',
+    text:
+        'Unterhalb der Station liegt ein Schießstand mit Zielscheiben und Übungsdrohnen. Dein Pionier hat einen Laser: '
+        'Nase aufs Ziel, F halten. Echte Gegner gibt es erst hinter dem Sternentor — hier lernst du zielen. '
+        'Raketenwerfer, Railguns und stärkere Schilde gibt es beim Ausrüster.',
+    controls: 'F halten · Touch: Feuer-Knopf',
+    target: PointTarget(starterSystem.trainingRange!.x, starterSystem.trainingRange!.y),
+    isDone: (game) => game.space.targetsDestroyed > 0,
+  ),
+  TutorialStep(
     title: 'Reiseroute',
     text:
         'Von der Station führen Reiserouten durchs System — Ketten aus Ringen. Dock ab, flieg an den ersten Ring '
@@ -432,6 +449,8 @@ extension VoidTraderTutorial on VoidTraderGame {
         if (lane == null) return null;
         final ring = lane.rings[ringIndex.clamp(0, lane.rings.length - 1)];
         return Vector2(ring.x, ring.y - 10);
+      case PointTarget(:final x, :final y):
+        return Vector2(x, y);
       case BodyTarget(:final bodyId):
         final body = space.system.body(bodyId);
         return body == null ? null : Vector2(body.x, body.y - body.radius + 12);

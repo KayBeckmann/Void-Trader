@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:vt_system/vt_system.dart';
 
 import '../tutorial_marker_component.dart';
+import '../void_trader_game.dart';
+import 'combat_layer_component.dart';
 import 'lane_layer_component.dart';
 import 'ship_component.dart';
 import 'space_sprites.dart';
@@ -26,6 +28,12 @@ class SpaceWorld extends World {
   final bool Function() sputtering;
   final String? Function() navTargetId;
   final void Function(bool held) onToolHeld;
+  final void Function(bool held) onFireHeld;
+  final CombatField? combat;
+  final List<LaserFlash> Function() laserFlashes;
+  final List<Explosion> Function() explosions;
+  final List<SpaceDrone> Function() drones;
+  final double Function() shieldFlash;
   final ({double x, double y, bool gas})? Function() beam;
   final bool Function(SpaceSite site) siteVisible;
   final bool Function(SpaceSite site) siteLooted;
@@ -45,6 +53,12 @@ class SpaceWorld extends World {
     required this.sputtering,
     required this.navTargetId,
     required this.onToolHeld,
+    required this.onFireHeld,
+    required this.combat,
+    required this.laserFlashes,
+    required this.explosions,
+    required this.drones,
+    required this.shieldFlash,
     required this.beam,
     required this.siteVisible,
     required this.siteLooted,
@@ -77,7 +91,18 @@ class SpaceWorld extends World {
         onAction: onAction,
         sputtering: sputtering,
         onToolHeld: onToolHeld,
+        onFireHeld: onFireHeld,
         beam: beam,
+      ),
+      CombatLayerComponent(
+        combat: combat,
+        sprites: spritesNow,
+        visibleRect: visibleRect,
+        laserFlashes: laserFlashes,
+        explosions: explosions,
+        drones: drones,
+        shieldFlash: shieldFlash,
+        flight: flight,
       ),
       SiteLayerComponent(sites: system.sites, sprites: spritesNow, visibleRect: visibleRect, visible: siteVisible, looted: siteLooted),
       TutorialMarkerComponent(

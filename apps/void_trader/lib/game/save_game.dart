@@ -29,6 +29,8 @@ abstract final class SaveGame {
     'space': game.spaceToJson(),
     'loadout': game.loadout.toJson(),
     'moduleStorage': game.moduleStorage,
+    'missiles': game.missileAmmo,
+    'selectedMissile': game.selectedMissile,
     'stamina': game.stamina.value,
     'research': game.research.toJson(),
     'quests': game.quests.toJson(),
@@ -208,6 +210,13 @@ abstract final class SaveGame {
       ..clear()
       ..addAll([for (final id in (json['moduleStorage'] as List? ?? const []).cast<String>()) if (moduleById(id) != null) id]);
     game.applyLoadout();
+    game.missileAmmo
+      ..clear()
+      ..addAll({
+        for (final entry in (json['missiles'] as Map? ?? const {}).entries)
+          if (missileById(entry.key as String) != null) entry.key as String: (entry.value as num).toInt(),
+      });
+    game.selectedMissile = missileById(json['selectedMissile'] as String? ?? '')?.id ?? game.selectedMissile;
 
     final spaceJson = json['space'];
     if (spaceJson is Map) game.restoreSpaceFromJson(spaceJson.cast<String, dynamic>());

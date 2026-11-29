@@ -35,6 +35,11 @@ class SpaceSprites {
   final Image laneRing;
   final Image wreck;
   final Image anomaly;
+  final Image targetBuoy;
+  final Image targetDrone;
+  final Image spaceDrone;
+  final Image missile;
+  final Image explosion;
 
   SpaceSprites._({
     required this.ship,
@@ -49,6 +54,11 @@ class SpaceSprites {
     required this.laneRing,
     required this.wreck,
     required this.anomaly,
+    required this.targetBuoy,
+    required this.targetDrone,
+    required this.spaceDrone,
+    required this.missile,
+    required this.explosion,
   });
 
   static Future<SpaceSprites> load(StarSystem system) async {
@@ -70,6 +80,11 @@ class SpaceSprites {
       laneRing: await img('lane_ring'),
       wreck: await img('wreck'),
       anomaly: await img('anomaly'),
+      targetBuoy: await img('target_buoy'),
+      targetDrone: await img('target_drone'),
+      spaceDrone: await img('space_drone'),
+      missile: await img('missile'),
+      explosion: await img('explosion'),
     );
   }
 }

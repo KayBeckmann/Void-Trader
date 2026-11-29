@@ -7,6 +7,7 @@ import 'design_tokens.dart';
 import 'space_ui_state.dart';
 import 'widgets/feedback_toast.dart';
 import 'widgets/hud_panel.dart';
+import 'widgets/missile_shop_view.dart';
 import 'widgets/outfitter_view.dart';
 import 'widgets/radar_panel.dart';
 import 'widgets/station_menu_panel.dart';
@@ -117,6 +118,7 @@ class SpaceHud extends StatelessWidget {
                                   onOffer: game.buyModule,
                                   onBuyHull: game.buyHull,
                                 ),
+                              'Munition': MissileShopView(ammo: state.ammo, workshop: false, onGet: (id) => game.buyMissiles(id, 5)),
                             },
                           ),
                         ),
@@ -143,6 +145,14 @@ class SpaceHud extends StatelessWidget {
                           const SizedBox(width: 12),
                           if (state.hasTool && state.stationMenu == null) ...[
                             HoldActionButton(icon: Icons.flare, label: 'Werkzeug', onChanged: (held) => game.space.toolHeld = held),
+                            const SizedBox(width: 12),
+                          ],
+                          if (state.hasLauncher && state.stationMenu == null) ...[
+                            TouchActionButton(icon: Icons.rocket_launch_outlined, label: 'Rakete', onPressed: game.fireMissile, size: 52),
+                            const SizedBox(width: 12),
+                          ],
+                          if (state.hasGuns && state.stationMenu == null) ...[
+                            HoldActionButton(icon: Icons.gps_fixed, label: 'Feuer', onChanged: (held) => game.space.firing = held),
                             const SizedBox(width: 12),
                           ],
                           TouchActionButton(
@@ -208,6 +218,11 @@ class _SpaceStatusBar extends StatelessWidget {
             color: fuelColor,
           ),
           _Segment(icon: Icons.inventory_2_outlined, label: 'Fracht ${state.cargoUsed}/${state.cargoCapacity}', color: VtColors.textPrimary),
+          if (state.shieldCapacity > 0)
+            _Segment(icon: Icons.shield_outlined, label: 'Schild ${state.shield.round()}/${state.shieldCapacity.round()}', color: VtColors.accentCyan),
+          _Segment(icon: Icons.health_and_safety_outlined, label: 'Rumpf ${state.hull.round()}', color: VtColors.textSecondary),
+          if (state.hasLauncher) _Segment(icon: Icons.rocket_launch_outlined, label: '${state.missileName} ${state.missileCount}', color: VtColors.accentAmber),
+          if (state.droneStatus != null) _Segment(icon: Icons.hub_outlined, label: state.droneStatus!, color: VtColors.accentGreen),
           _Segment(icon: Icons.toll_outlined, label: '${state.credits} Cr', color: VtColors.accentAmber),
           _Segment(icon: state.isDay ? Icons.wb_sunny : Icons.nightlight_round, label: state.timeLabel, color: VtColors.textSecondary),
         ],
@@ -245,7 +260,7 @@ class _FlightLegend extends StatelessWidget {
       color: VtColors.panelBackgroundSubtle,
       bordered: false,
       child: Text(
-        'W/S Schub & Bremse · A/D Drehen · Leertaste Werkzeug · E Andocken/Landen/Reiseroute/Durchsuchen · M Karte · Klick = Ziel · H Tutorial · Esc',
+        'W/S Schub · A/D Drehen · Leertaste Werkzeug · F Feuer · R Rakete · T Raketentyp · G Drohnen · E Andocken/Landen/Route/Durchsuchen · M Karte · H Tutorial · Esc',
         style: TextStyle(color: VtColors.textSecondary, fontSize: 11),
         textAlign: TextAlign.center,
       ),

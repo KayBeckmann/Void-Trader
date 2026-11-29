@@ -40,6 +40,26 @@ class SpaceState {
   final Set<String> discoveredSites = {};
 
   double _discoverTimer = 0;
+
+  /// Schießstand mit Übungszielen und fliegenden Schüssen.
+  final CombatField? combat;
+
+  /// Waffen: gehaltene Feuertaste, Abklingzeiten je Slot, Effekte.
+  bool firing = false;
+  final Map<int, double> weaponCooldowns = {};
+  final List<LaserFlash> laserFlashes = [];
+  final List<Explosion> explosions = [];
+  int targetsDestroyed = 0;
+  int missilesFired = 0;
+
+  /// Schild: aktueller Stand, Wartezeit nach Treffern, Aufblitzen.
+  double shield = 0;
+  double shieldDelay = 0;
+  double shieldFlash = 0;
+
+  /// Eigene Drohnen aus der Drohnenbucht.
+  SpaceDroneMode droneMode = SpaceDroneMode.docked;
+  final List<SpaceDrone> drones = [];
   final ShipFlight flight = ShipFlight();
   final FlightInput input = FlightInput();
 
@@ -62,7 +82,10 @@ class SpaceState {
   /// jedem Frame neu gemeldet wird.
   double bumpCooldown = 0;
 
-  SpaceState(this.system) : asteroids = system.generateAsteroids(), lanes = system.buildLanes();
+  SpaceState(this.system)
+    : asteroids = system.generateAsteroids(),
+      lanes = system.buildLanes(),
+      combat = system.trainingRange == null ? null : CombatField.trainingRange(system.trainingRange!.x, system.trainingRange!.y);
 
   bool get inLane => laneTravel != null;
 
@@ -116,6 +139,7 @@ extension VoidTraderSpace on VoidTraderGame {
     final flight = space.flight;
     space.toolHintCooldown = math.max(0, space.toolHintCooldown - dt);
     _tickTools(dt);
+    _tickCombat(dt);
     space._discoverTimer -= dt;
     if (space._discoverTimer <= 0) {
       space._discoverTimer = 0.5;
@@ -154,9 +178,12 @@ extension VoidTraderSpace on VoidTraderGame {
       feedbackMessage.value = 'Rand des Systems — weiter hinaus reicht der Treibstoff nicht. Das Sternentor führt in andere Systeme.';
     }
     space.bumpCooldown = math.max(0, space.bumpCooldown - dt);
-    if (bumped && space.bumpCooldown <= 0) {
-      space.bumpCooldown = 3;
-      feedbackMessage.value = 'Abgeprallt — der Bugschild hält. Im Startsystem nimmt das Schiff keinen Schaden.';
+    if (bumped) {
+      if (space.shieldFlash <= 0) _shieldBump();
+      if (space.bumpCooldown <= 0) {
+        space.bumpCooldown = 3;
+        feedbackMessage.value = 'Abgeprallt — der Schild fängt es ab. Im Startsystem nimmt das Schiff keinen Schaden.';
+      }
     }
   }
 
@@ -264,6 +291,8 @@ extension VoidTraderSpace on VoidTraderGame {
     space.dockedAt = null;
     space.input.clear();
     space.toolHeld = false;
+    space.firing = false;
+    space.shield = shipStats.shieldCapacity;
     _setMode(GameMode.space);
     _snapSpaceCamera(flight);
   }
@@ -479,6 +508,12 @@ extension VoidTraderSpace on VoidTraderGame {
       }
     }
     if (space.system.belts.any((b) => b.contains(space.flight.x, space.flight.y))) return 'Asteroidengürtel';
+    final range = space.system.trainingRange;
+    if (range != null) {
+      final dx = range.x - space.flight.x;
+      final dy = range.y - space.flight.y;
+      if (dx * dx + dy * dy < 700 * 700) return 'Schießstand';
+    }
     if (nearest == null || best > 1500) return space.system.name;
     return 'bei ${nearest.name}';
   }
@@ -645,6 +680,7 @@ extension VoidTraderSpace on VoidTraderGame {
     }
     final tutorialJson = json['tutorial'];
     if (tutorialJson is Map) spaceTutorial.restoreFromJson(tutorialJson.cast<String, dynamic>());
+    space.shield = shipStats.shieldCapacity;
     if (json['inSpace'] == true && launched) {
       _setMode(GameMode.space);
       _snapSpaceCamera(flight);
@@ -688,6 +724,13 @@ extension VoidTraderSpace on VoidTraderGame {
         RadarContact(dx: dx, dy: dy, kind: site.kind == SiteKind.wreck ? RadarKind.wreck : RadarKind.anomaly, radius: 10, label: site.name),
       );
     }
+    for (final target in space.combat?.targets ?? const <CombatTarget>[]) {
+      if (!target.alive) continue;
+      final dx = target.x - flight.x;
+      final dy = target.y - flight.y;
+      if (dx * dx + dy * dy > range * range) continue;
+      contacts.add(RadarContact(dx: dx, dy: dy, kind: RadarKind.target, radius: target.radius));
+    }
     for (final lane in space.lanes) {
       for (final ring in lane.rings) {
         final dx = ring.x - flight.x;
@@ -711,7 +754,7 @@ extension VoidTraderSpace on VoidTraderGame {
 }
 
 /// Was ein Radarkontakt ist (Farbe/Form auf dem Radar).
-enum RadarKind { star, planet, station, gate, asteroid, oreAsteroid, crystalAsteroid, ring, wreck, anomaly }
+enum RadarKind { star, planet, station, gate, asteroid, oreAsteroid, crystalAsteroid, ring, wreck, anomaly, target }
 
 /// Ein Kontakt auf dem Radar, relativ zum Schiff.
 class RadarContact {
