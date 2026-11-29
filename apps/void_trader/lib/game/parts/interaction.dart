@@ -232,6 +232,17 @@ extension VoidTraderInteraction on VoidTraderGame {
         );
       case BuildingType.landingPad:
         final owned = ownedBuildings.contains((x: anchor.x, y: anchor.y, z: z));
+        if (onExpedition && !owned) {
+          return BuildingPanelState(
+            title: 'Landeplatz deines Schiffs',
+            info: ['Schiffsfracht: ${ship.cargoUsed}/${ship.cargoCapacity}, Treibstoff ${ship.cargo.count(Resource.fuel)}'],
+            actions: [
+              BuildingAction(label: 'Rucksack in den Frachtraum', run: loadBackpackIntoShip),
+              BuildingAction(label: 'Fracht entladen', run: () => unloadCargoAt(position)),
+              BuildingAction(label: 'Abheben', run: takeOffFromExpedition),
+            ],
+          );
+        }
         return BuildingPanelState(
           title: owned ? 'Eigenes Landepad' : 'Dorf-Landepad',
           info: [
@@ -311,6 +322,20 @@ extension VoidTraderInteraction on VoidTraderGame {
           info: [owners.isEmpty ? 'Steht leer.' : 'Hier wohnen ${owners.join(' und ')}.'],
         );
       case BuildingType.wreck:
+        final zone = expedition;
+        if (zone != null) {
+          return BuildingPanelState(
+            title: 'Fundstück',
+            info: [_cacheLooted ? 'Schon durchsucht.' : 'Ein altes Wrack — vielleicht ist noch etwas Brauchbares darin.'],
+            actions: [
+              if (!_cacheLooted)
+                BuildingAction(
+                  label: 'Durchsuchen',
+                  run: () => _lootExpeditionCache(SpaceSite(id: zone.siteId, name: 'Fundstück auf ${zone.body.name}', kind: SiteKind.wreck, x: 0, y: 0)),
+                ),
+            ],
+          );
+        }
         return const BuildingPanelState(
           title: 'Shuttle-Wrack',
           info: [

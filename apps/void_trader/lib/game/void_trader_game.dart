@@ -20,7 +20,7 @@ import '../ui/tile_inspector_info.dart';
 import '../ui/tool_mode.dart';
 import 'day_night_tint_component.dart';
 import 'drone_layer_component.dart';
-import 'expedition_world.dart';
+import 'biome_tint_component.dart';
 import 'debug_map_component.dart';
 import 'fog_of_war_component.dart';
 import 'npc_component.dart';
@@ -147,6 +147,9 @@ class VoidTraderGame extends FlameGame
     }
   }
 
+  /// Wie [_inSite], für Spielstand und Tests.
+  T inSettlement<T>(Settlement settlement, T Function() action) => _inSite(settlement, action);
+
   vt_world.World get simulationWorld => _site.world;
 
   /// Wird regelmäßig und nach dem Schlafen aufgerufen, damit die App den
@@ -211,7 +214,10 @@ class VoidTraderGame extends FlameGame
   final WeatherSystem weather;
   final List<Npc> npcs = [];
   WorldFluidBridge get fluidBridge => _site.fluidBridge;
-  late final TileSpriteMapComponent spriteMap;
+  late TileSpriteMapComponent spriteMap;
+
+  /// Kartendarstellung je Siedlung (beim ersten Betreten erzeugt).
+  final Map<String, TileSpriteMapComponent> _siteMaps = {};
   late final DebugMapComponent map;
   late final FogOfWarComponent fogOfWar;
   late final TileHighlightComponent tileHighlight;
@@ -331,15 +337,9 @@ class VoidTraderGame extends FlameGame
   int _frame = 0;
   int _modeSwitchFrame = -1;
 
-  /// Aktuelle Landezone (siehe [VoidTraderExpedition]), sonst `null`.
-  ExpeditionState? expedition;
-
   /// Besuchte Landezonen bleiben erhalten (abgebaute Kacheln).
   final Map<String, ExpeditionState> _expeditions = {};
 
-  /// Flame-Welt und Spielfigur der Landezonen.
-  late final ExpeditionWorld expeditionWorld;
-  late final PlayerComponent expeditionPlayer;
 
   /// Ausrüstung des Schiffs: Rumpf und Module (siehe [VoidTraderOutfitting]).
   ShipLoadout loadout = ShipLoadout.starter();
@@ -428,15 +428,7 @@ class VoidTraderGame extends FlameGame
       isActive: () => mode.value == GameMode.planet && _modeSwitchFrame != _frame,
     );
 
-    spriteMap = TileSpriteMapComponent(
-      gameWorld: simulationWorld,
-      visibleTilesProvider: visibleTileRect,
-      zProvider: () => currentZLevel.value,
-      cropStageProvider: cropStageAt,
-      shipAnchorProvider: () => parkedShipAnchor,
-      labLevelProvider: () => research.labLevel,
-      tileSize: tileSize,
-    );
+    spriteMap = _siteMaps[home.id] = _createSpriteMap(home);
 
     // Schaltbares Debug-Overlay (F1) — dasselbe mitscrollende Fenster wie
     // spriteMap, standardmäßig aus (siehe DebugMapComponent-Doc).
@@ -512,9 +504,11 @@ class VoidTraderGame extends FlameGame
       fogOfWar,
       hoverHighlight,
       tileHighlight,
+      BiomeTintComponent(biomeProvider: () => _site.biome, visibleRect: () => camera.visibleWorldRect),
       dayNightTint,
       TutorialMarkerComponent(
-        targetProvider: () => tutorialTargetPosition,
+        // Das Dorf-Tutorial zeigt nur auf der Heimatwelt auf seine Ziele.
+        targetProvider: () => _site.isHome ? tutorialTargetPosition : null,
         visibleRectProvider: () => camera.visibleWorldRect,
       ),
     ]);
@@ -549,15 +543,6 @@ class VoidTraderGame extends FlameGame
     );
     await add(spaceWorld);
 
-    expeditionPlayer = PlayerComponent(
-      position: Vector2.zero(),
-      onAction: _handleExpeditionAction,
-      canMoveTo: _canExplorerMoveTo,
-      isActive: () => onExpedition && _modeSwitchFrame != _frame,
-    );
-    expeditionWorld = ExpeditionWorld(player: expeditionPlayer, visibleTiles: visibleTileRect, visibleRect: () => camera.visibleWorldRect);
-    await add(expeditionWorld);
-
     _updateCamera();
 
     // Sofort einmal berechnen, statt bis zum ersten Visibility-Tick zu
@@ -579,14 +564,13 @@ class VoidTraderGame extends FlameGame
     dayNightCycle.update(dt);
     _checkDayRollover();
     _checkPassOut();
-    _tickVillagers(dt);
+    final away = !_site.isHome;
+    _inSite(home, () => _tickVillagers(dt, away: away));
     _tickDialog(dt);
     _tickTutorial();
     if (inSpace) {
       _tickSpace(dt);
       _updateSpaceCamera(dt);
-    } else if (onExpedition) {
-      _updateExpeditionCamera();
     } else {
       _closeDistantPanels();
       _updateCamera();
@@ -686,7 +670,6 @@ class VoidTraderGame extends FlameGame
       selectBodyAt(worldPosition);
       return;
     }
-    if (onExpedition) return;
     selectedTile.value = _worldTileFor(worldPosition);
     performActionAt(worldPosition);
   }
@@ -1056,6 +1039,8 @@ class VoidTraderGame extends FlameGame
   /// interagieren können" heißt auch: er muss sehen, *womit* gerade.
   /// `null`, wenn hier nichts Interaktives ist.
   String? currentInteractionHint() {
+    final special = _expeditionHint;
+    if (special != null) return special;
     final tile = _worldTileFor(player.position);
     final z = currentZLevel.value;
     final building = simulationWorld.buildingAt(tile.x, tile.y, z);
@@ -1095,8 +1080,11 @@ class VoidTraderGame extends FlameGame
     // eigenen Standort (siehe [_facedTilePosition]) — der Spieler kann auf
     // einer Erzader/Felswand nie selbst stehen.
     final facedTile = _worldTileFor(_facedTilePosition());
-    if (simulationWorld.tileAt(facedTile.x, facedTile.y, z).type.isMinable) {
-      hints.add('[Leertaste] Abbauen');
+    final facedType = simulationWorld.tileAt(facedTile.x, facedTile.y, z).type;
+    if (facedType.isMinable) {
+      // In Landezonen hängt die Ausbeute vom Biom ab — deshalb mit Namen.
+      final resource = _site.biome == null ? null : _resourceForMinedTile(facedType);
+      hints.add(resource == null ? '[Leertaste] Abbauen' : '[Leertaste] Abbauen: ${resourceLabel(resource)}');
     }
     if (playerTile.waterLevel > 0) hints.add('[R] Abdichten');
 
@@ -1160,7 +1148,7 @@ class VoidTraderGame extends FlameGame
   /// Bewegt jeden Bewohner entlang seines Weges zum Ort, den sein
   /// Tagesablauf gerade vorsieht. Ein neuer Weg wird nur berechnet, wenn
   /// sich das Ziel ändert oder der alte Weg blockiert ist.
-  void _tickVillagers(double dt) {
+  void _tickVillagers(double dt, {bool away = false}) {
     final asleep = vt_world.isVillagerAsleep(dayNightCycle.timeOfDay);
     for (final component in npcComponents) {
       final villager = component.villager;
@@ -1181,7 +1169,8 @@ class VoidTraderGame extends FlameGame
       }
 
       final atHome = here == target && spot == villager.home;
-      component.hidden = asleep && atHome;
+      // Wer in einer Landezone steht, sieht die Bewohner nicht.
+      component.hidden = away || (asleep && atHome);
 
       if (component.path.isEmpty) {
         component.moving = false;
@@ -1334,6 +1323,41 @@ class VoidTraderGame extends FlameGame
       }
     }
     return null;
+  }
+
+  /// Kartendarstellung einer Siedlung: auf der Heimatwelt mit Polen und dem
+  /// geparkten Schiff, in Landezonen im Biom-Look mit Rand.
+  TileSpriteMapComponent _createSpriteMap(Settlement settlement) => TileSpriteMapComponent(
+    gameWorld: settlement.world,
+    visibleTilesProvider: visibleTileRect,
+    zProvider: () => currentZLevel.value,
+    cropStageProvider: cropStageAt,
+    shipAnchorProvider: settlement.isHome ? () => parkedShipAnchor : () => ExpeditionState.shipAnchor,
+    labLevelProvider: () => research.labLevel,
+    biome: settlement.biome,
+    boundsRadius: settlement.boundsRadius,
+    tileSize: tileSize,
+  )..priority = -10;
+
+  /// Stellt die Spielfigur auf [tile] in [next] — Karte, Nebel und
+  /// Debug-Ansicht zeigen ab jetzt diese Welt.
+  void _enterSettlement(Settlement next, ({int x, int y}) tile) {
+    if (next != _site) {
+      _site = next;
+      spriteMap.removeFromParent();
+      spriteMap = _siteMaps.putIfAbsent(next.id, () => _createSpriteMap(next));
+      world.add(spriteMap);
+      map.gameWorld = next.world;
+      fogOfWar.explorationTracker = next.explorationTracker;
+      openBuilding.value = null;
+      selectedTile.value = null;
+      hoveredTile.value = null;
+      cableStart = null;
+    }
+    currentZLevel.value = vt_world.ZLevel.surface;
+    player.position = _pixelForWorldTile(tile.x, tile.y);
+    _lastPlayerTile = null;
+    _updateFieldOfView();
   }
 
   /// Wer über die Naht der umlaufenden Welt läuft, wird auf die andere
@@ -1555,6 +1579,10 @@ class VoidTraderGame extends FlameGame
   /// bleiben ("Der Spieler muss mit der Umwelt interagieren können").
   bool _canPlayerMoveTo(Vector2 targetPosition) {
     final tile = _worldTileFor(targetPosition);
+    if (!_site.inBounds(tile.x, tile.y)) {
+      feedbackMessage.value = 'Weiter reicht die Landezone nicht — der Anzug braucht die Nähe zum Schiff.';
+      return false;
+    }
     final reason = simulationWorld.movementBlockReasonAt(
       tile.x,
       tile.y,
@@ -1582,14 +1610,7 @@ class VoidTraderGame extends FlameGame
     if (key == LogicalKeyboardKey.keyE) {
       // E: erst Bewohner/Gebäude in der Nähe benutzen, sonst wie die
       // Leertaste abbauen (Konzept-Neustart 28.11.2026).
-      if (!interactNearby()) {
-        final faced = _worldTileFor(_facedTilePosition());
-        if (simulationWorld.tileAt(faced.x, faced.y, currentZLevel.value).type.isMinable) {
-          digAt(_facedTilePosition());
-        } else {
-          feedbackMessage.value = 'Nichts in Reichweite — stell dich vor ein Gebäude oder einen Bewohner.';
-        }
-      }
+      primaryAction();
     } else if (key == LogicalKeyboardKey.space) {
       // Bewusst NICHT `position` (== Spielerstandort): abbaubare Tiles
       // blockieren die Bewegung, der Spieler kann dort also nie selbst
@@ -1624,7 +1645,11 @@ class VoidTraderGame extends FlameGame
     } else if (key == LogicalKeyboardKey.keyV) {
       sellAllAt(position);
     } else if (key == LogicalKeyboardKey.keyL) {
-      loadCargoAt(position);
+      if (_nearLandedShip) {
+        loadBackpackIntoShip();
+      } else {
+        loadCargoAt(position);
+      }
     } else if (key == LogicalKeyboardKey.keyU) {
       unloadCargoAt(position);
     } else if (key == LogicalKeyboardKey.keyR) {
@@ -1765,6 +1790,7 @@ class VoidTraderGame extends FlameGame
     final mined = simulationWorld.mineTileAt(tile.x, tile.y, z)!;
 
     minedResourceCount++;
+    expedition?.mined++;
     final resource = _resourceForMinedTile(mined);
     final sample = _rollSample(sampleChanceFor(mined, z));
     if (resource != null) {
@@ -1827,6 +1853,11 @@ class VoidTraderGame extends FlameGame
 
     if (nearWorldSeam(tile.x)) {
       feedbackMessage.value = seamMessage;
+      return false;
+    }
+    final footprint = type.footprint;
+    if (!_site.inBounds(tile.x, tile.y) || !_site.inBounds(tile.x + footprint.width - 1, tile.y + footprint.height - 1)) {
+      feedbackMessage.value = 'So weit draußen kann nicht gebaut werden — die Landezone endet hier.';
       return false;
     }
 
@@ -2111,6 +2142,8 @@ class VoidTraderGame extends FlameGame
   /// Fels aus Bergen (`stone`) und Höhlenwänden (`rockWall`) liefert
   /// dasselbe Material, nur Erzadern liefern `ore`.
   Resource? _resourceForMinedTile(vt_world.TileType type) {
+    final biome = _site.biome;
+    if (biome != null) return VoidTraderExpedition.yieldFor(biome, type);
     switch (type) {
       case vt_world.TileType.stone:
       case vt_world.TileType.rockWall:

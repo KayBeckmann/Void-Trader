@@ -200,7 +200,11 @@ class GameUiState {
           if (!game.research.isBuildingUnlocked(type))
             type: 'Erforschen: ${techFor(techUnlockingBuilding(type)!).name}',
       },
-      zLevelLabel: VoidTraderGame.zLevelLabel(game.currentZLevel.value),
+      // In einer Landezone steht statt der Ebene der Ort.
+      zLevelLabel: switch (game.expedition) {
+        final zone? => '${zone.body.name} · ${zone.biomeLabel}',
+        null => VoidTraderGame.zLevelLabel(game.currentZLevel.value),
+      },
       credits: game.inventory.count(Resource.credits),
       shipCargoCount: game.ship.cargoUsed,
       shipCargoCapacity: game.ship.cargoCapacity,

@@ -18,7 +18,7 @@ import 'package:vt_world/vt_world.dart' as vt_world;
 /// mehr die normale Spielansicht** (das übernimmt `TileSpriteMapComponent`),
 /// sondern ein schaltbares Debug-Overlay — siehe [enabled].
 class DebugMapComponent extends PositionComponent {
-  final vt_world.World gameWorld;
+  vt_world.World gameWorld;
   final Vector2 Function() centerProvider;
   final int viewRadiusTiles;
 

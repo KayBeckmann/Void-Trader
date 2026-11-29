@@ -81,8 +81,10 @@ extension VoidTraderDailyLife on VoidTraderGame {
     if (day == _lastDayNumber) return;
     final days = day - _lastDayNumber;
     _lastDayNumber = day;
-    for (final crop in crops.values) {
-      crop.growOvernight(days);
+    for (final settlement in settlements.values) {
+      for (final crop in settlement.crops.values) {
+        crop.growOvernight(days);
+      }
     }
     recordStat(StatId.daysPassed, days);
   }

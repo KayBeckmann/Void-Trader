@@ -1,10 +1,11 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../game/void_trader_game.dart';
 import 'design_tokens.dart';
-import 'expedition_hud.dart';
 import 'game_ui_state.dart';
 import 'space_hud.dart';
+import 'widgets/touch_flight_controls.dart';
 import 'tool_mode.dart';
 import 'widgets/build_menu.dart';
 import 'widgets/building_panel_view.dart';
@@ -57,10 +58,10 @@ class GameHud extends StatelessWidget {
         game.openBuilding,
         game.dialog,
         game.tutorialRevision,
+        touchInputSeen,
       ]),
       builder: (context, _) {
         if (game.inSpace) return SpaceHud(game: game);
-        if (game.onExpedition) return ExpeditionHud(game: game);
         if (game.showOutfitter.value) {
           if (!game.canOutfit) {
             // Weggegangen: Ausrüster schließen (nach dem Bauen des Frames).
@@ -85,7 +86,13 @@ class GameHud extends StatelessWidget {
         // „Die Menüs springen … Die Anzeigen sollten statisch bleiben“):
         // Jede Anzeige hat ihren eigenen Platz und verschiebt keine andere,
         // wenn sie erscheint oder wächst.
-        return SafeArea(
+        final touch = touchInputSeen.value;
+        return Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: (event) {
+            if (event.kind == PointerDeviceKind.touch && !touchInputSeen.value) touchInputSeen.value = true;
+          },
+          child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: LayoutBuilder(
@@ -148,6 +155,23 @@ class GameHud extends StatelessWidget {
                       right: 198,
                       child: ZoomControl(level: game.zoomLevel.value, labels: VoidTraderGame.zoomLabels, onChange: game.changeZoom),
                     ),
+                    // Touch (Kays Wunsch 29.11.2026): Stick links, Aktionen
+                    // rechts — Menüs unten links liegen darüber.
+                    if (touch) ...[
+                      Positioned(left: 4, bottom: 96, child: VirtualStick(onChanged: game.player.setStick)),
+                      Positioned(
+                        right: 4,
+                        bottom: constraints.maxHeight * 0.36,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            TouchActionButton(icon: Icons.touch_app, label: 'Aktion', onPressed: game.primaryAction, highlighted: game.currentInteractionHint() != null, size: 68),
+                            const SizedBox(height: 10),
+                            TouchActionButton(icon: Icons.hardware, label: 'Abbauen', onPressed: game.expeditionDig, size: 52),
+                          ],
+                        ),
+                      ),
+                    ],
                     if (state.tutorialStep != null)
                       Positioned(
                         top: HudLayout.leftColumnTop,
@@ -215,12 +239,13 @@ class GameHud extends StatelessWidget {
                         child: Center(child: FeedbackToast(message: state.feedbackMessage)),
                       ),
                     ),
-                    const Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: HudLayout.legendBottom,
-                      child: IgnorePointer(child: Center(child: _ControlsLegend())),
-                    ),
+                    if (!touch)
+                      const Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: HudLayout.legendBottom,
+                        child: IgnorePointer(child: Center(child: _ControlsLegend())),
+                      ),
                     Positioned(
                       left: 0,
                       right: 0,
@@ -237,6 +262,7 @@ class GameHud extends StatelessWidget {
                 );
               },
             ),
+          ),
           ),
         );
       },

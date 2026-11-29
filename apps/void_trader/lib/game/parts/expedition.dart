@@ -1,18 +1,22 @@
 part of '../void_trader_game.dart';
 
 /// Eine Landezone auf einem fremden Planeten oder Mond (Weltraum-Roadmap
-/// 29.11.2026, Etappe 5: „kleine Landezonen mit eigenem Biom, erkunden und
-/// abbauen, nicht besiedeln“). Die Welt entsteht aus der vorhandenen
-/// Weltgenerierung mit eigenem Seed; dazu kommen Rohstoffadern und ein
-/// Fundstück.
+/// 29.11.2026, Etappe 5). Seit Kays Wunsch vom 29.11.2026 („Drohnen-Hub auf
+/// einem Planeten … Transport-Raumschiffe … zu meiner Basis“) ist jede Zone
+/// eine eigene [Settlement]: Man baut dort wie im Dorf, Strom, Lager und
+/// Drohnen laufen weiter, wenn man wieder abhebt. Die Welt entsteht aus der
+/// vorhandenen Weltgenerierung mit eigenem Seed; dazu kommen Rohstoffadern,
+/// der Landeplatz des Schiffs und ein Fundstück.
 class ExpeditionState {
   final CelestialBody body;
-  final vt_world.World world;
+  final Settlement settlement;
+
+  vt_world.World get world => settlement.world;
 
   /// `desert`, `ice`, `volcanic` oder `rocky` (Sprite-Satz und Ausbeute).
-  final String biome;
+  String get biome => settlement.biome!;
 
-  /// Linke obere Kachel des gelandeten Schiffs (3×3).
+  /// Linke obere Kachel des Landeplatzes, auf dem das Schiff steht (3×3).
   static const ({int x, int y}) shipAnchor = (x: -1, y: -4);
 
   /// Startkachel der Spielfigur neben dem Schiff.
@@ -24,7 +28,7 @@ class ExpeditionState {
   /// Abgebaute Einheiten in dieser Zone (für Anzeige und Tests).
   int mined = 0;
 
-  ExpeditionState({required this.body, required this.world, required this.biome, required this.cache});
+  ExpeditionState({required this.body, required this.settlement, required this.cache});
 
   /// Halbe Kantenlänge der Zone: 64×64 Kacheln.
   static const int radius = 32;
@@ -32,17 +36,19 @@ class ExpeditionState {
   String get siteId => 'zone-${body.id}';
 
   /// Wie die Zone heißt (für HUD und Meldungen).
-  String get biomeLabel => switch (biome) {
-    'desert' => 'Wüste',
-    'ice' => 'Eis',
-    'volcanic' => 'Vulkan',
-    _ => 'Gestein',
-  };
+  String get biomeLabel => VoidTraderExpedition.biomeLabelFor(biome);
 }
 
-/// Landen, erkunden und abbauen auf fremden Welten.
+/// Landen, erkunden, abbauen und bauen auf fremden Welten.
 extension VoidTraderExpedition on VoidTraderGame {
-  bool get onExpedition => mode.value == GameMode.expedition;
+  /// Ob der Spieler gerade in einer Landezone steht.
+  bool get onExpedition => mode.value == GameMode.planet && !_site.isHome;
+
+  /// Landezone, in der der Spieler gerade steht, sonst `null`.
+  ExpeditionState? get expedition => onExpedition ? _expeditions[_site.id] : null;
+
+  /// Landezone von [settlement], falls es keine Heimatwelt ist.
+  ExpeditionState? expeditionOf(Settlement settlement) => _expeditions[settlement.id];
 
   /// Biom einer Planetenart (die Heimatwelt hat keins).
   static String biomeFor(PlanetKind? kind) => switch (kind) {
@@ -50,6 +56,13 @@ extension VoidTraderExpedition on VoidTraderGame {
     PlanetKind.ice => 'ice',
     PlanetKind.volcanic => 'volcanic',
     _ => 'rocky',
+  };
+
+  static String biomeLabelFor(String biome) => switch (biome) {
+    'desert' => 'Wüste',
+    'ice' => 'Eis',
+    'volcanic' => 'Vulkan',
+    _ => 'Gestein',
   };
 
   /// Chance auf eine Probe je abgebauter Kachel.
@@ -72,17 +85,18 @@ extension VoidTraderExpedition on VoidTraderGame {
   /// Landet auf [body] (Planet oder Mond, nicht die Heimatwelt).
   bool landOnPlanet(CelestialBody body) {
     if (body.type != CelestialBodyType.planet && body.type != CelestialBodyType.moon) return false;
-    final state = _expeditions.putIfAbsent(body.id, () => _createExpedition(body));
-    expedition = state;
-    expeditionWorld.show(state);
-    expeditionPlayer.position = _pixelForWorldTile(ExpeditionState.spawn.x, ExpeditionState.spawn.y);
+    final state = _ensureExpedition(body);
     space.input.clear();
     space.toolHeld = false;
     space.firing = false;
-    _setMode(GameMode.expedition);
-    feedbackMessage.value = 'Gelandet auf ${body.name} (${state.biomeLabel}). Erkunde die Landezone, bau ab, was du tragen kannst — E am Schiff hebt wieder ab.';
+    _enterSettlement(state.settlement, ExpeditionState.spawn);
+    _setMode(GameMode.planet);
+    feedbackMessage.value = 'Gelandet auf ${body.name} (${state.biomeLabel}). Erkunde, bau ab oder errichte einen Außenposten — E am Schiff hebt wieder ab.';
     return true;
   }
+
+  /// Landezone von [body], beim ersten Mal erzeugt.
+  ExpeditionState _ensureExpedition(CelestialBody body) => _expeditions.putIfAbsent(body.id, () => _createExpedition(body));
 
   ExpeditionState _createExpedition(CelestialBody body) {
     final biome = biomeFor(body.kind);
@@ -117,12 +131,14 @@ extension VoidTraderExpedition on VoidTraderGame {
     vein(vt_world.TileType.ore, 6);
     vein(vt_world.TileType.coal, biome == 'volcanic' ? 6 : 4);
     vein(vt_world.TileType.stone, 4);
-    // Landeplatz frei machen.
+    // Landeplatz frei machen; das Schiff steht auf einem Landepad.
     for (var y = -6; y <= 3; y++) {
       for (var x = -4; x <= 4; x++) {
         world.setTileAt(x, y, z, const vt_world.Tile(vt_world.TileType.grass));
       }
     }
+    const ship = ExpeditionState.shipAnchor;
+    world.placeBuildingAt(ship.x, ship.y, z, BuildingType.landingPad);
     // Fundstück irgendwo im Gelände, wo ein 3×3-Wrack Platz hat.
     ({int x, int y})? cache;
     for (var attempt = 0; attempt < 60 && cache == null; attempt++) {
@@ -138,34 +154,19 @@ extension VoidTraderExpedition on VoidTraderGame {
       }
       if (world.placeBuildingAt(x, y, z, BuildingType.wreck)) cache = (x: x, y: y);
     }
-    return ExpeditionState(body: body, world: world, biome: biome, cache: cache);
+    final settlement = Settlement(id: body.id, world: world, biome: biome, boundsRadius: ExpeditionState.radius);
+    // Den Landeplatz sieht man schon beim Anflug.
+    settlement.explorationTracker.reveal([
+      for (var y = -8; y <= 5; y++)
+        for (var x = -6; x <= 6; x++) (x: x, y: y),
+    ]);
+    settlements[body.id] = settlement;
+    return ExpeditionState(body: body, settlement: settlement, cache: cache);
   }
-
-  /// Darf die Figur in der Landezone dorthin? Grenzen, Gelände und das
-  /// gelandete Schiff blockieren.
-  bool _canExplorerMoveTo(Vector2 target) {
-    final state = expedition;
-    if (state == null) return false;
-    final tile = _worldTileFor(target);
-    if (tile.x.abs() > ExpeditionState.radius || tile.y.abs() > ExpeditionState.radius) {
-      feedbackMessage.value = 'Weiter reicht die Landezone nicht — der Anzug braucht die Nähe zum Schiff.';
-      return false;
-    }
-    const ship = ExpeditionState.shipAnchor;
-    if (tile.x >= ship.x && tile.x < ship.x + 3 && tile.y >= ship.y && tile.y < ship.y + 3) return false;
-    final reason = state.world.movementBlockReasonAt(tile.x, tile.y, vt_world.ZLevel.surface);
-    if (reason != null) {
-      feedbackMessage.value = reason;
-      return false;
-    }
-    return true;
-  }
-
-  /// Kachel, die die Figur ansieht.
-  ({int x, int y}) get _explorerFacedTile => _worldTileFor(expeditionPlayer.position + expeditionPlayer.facingDirection * VoidTraderGame.tileSize);
 
   bool get _nearLandedShip {
-    final tile = _worldTileFor(expeditionPlayer.position);
+    if (!onExpedition) return false;
+    final tile = _worldTileFor(player.position);
     const ship = ExpeditionState.shipAnchor;
     return tile.x >= ship.x - 1 && tile.x <= ship.x + 3 && tile.y >= ship.y - 1 && tile.y <= ship.y + 3;
   }
@@ -173,45 +174,42 @@ extension VoidTraderExpedition on VoidTraderGame {
   bool get _nearCache {
     final cache = expedition?.cache;
     if (cache == null) return false;
-    final tile = _worldTileFor(expeditionPlayer.position);
+    final tile = _worldTileFor(player.position);
     return tile.x >= cache.x - 1 && tile.x <= cache.x + 3 && tile.y >= cache.y - 1 && tile.y <= cache.y + 3;
   }
 
+  bool get _cacheLooted => expedition == null || space.lootedSites.contains(expedition!.siteId);
+
   /// Baut die Kachel vor der Figur ab (Leertaste).
-  bool expeditionDig() {
-    final state = expedition;
-    if (state == null) return false;
-    final tile = _explorerFacedTile;
-    const z = vt_world.ZLevel.surface;
-    final type = state.world.tileAt(tile.x, tile.y, z).type;
-    final resource = yieldFor(state.biome, type);
-    if (!type.isMinable || resource == null) {
-      feedbackMessage.value = 'Hier gibt es nichts abzubauen.';
-      return false;
+  bool expeditionDig() => digAt(_facedTilePosition());
+
+  /// E in der Landezone: am Schiff abheben, am Fundstück suchen. `false`,
+  /// wenn hier nichts davon in Reichweite ist.
+  bool _expeditionSpecialAction() {
+    if (!onExpedition) return false;
+    if (_nearLandedShip) return takeOffFromExpedition();
+    if (_nearCache && !_cacheLooted) {
+      final state = expedition!;
+      return _lootExpeditionCache(SpaceSite(id: state.siteId, name: 'Fundstück auf ${state.body.name}', kind: SiteKind.wreck, x: 0, y: 0));
     }
-    if (!_canCarry(1)) return false;
-    state.world.mineTileAt(tile.x, tile.y, z);
-    inventory.add(resource, 1);
-    state.mined++;
-    final sample = _random.nextDouble() < sampleChance;
-    if (sample) inventory.add(Resource.sample, 1);
-    feedbackMessage.value = '+1 ${VoidTraderGame.resourceLabel(resource)}${sample ? ' · +1 Probe' : ''} (Rucksack ${inventory.bulkUnits}/$backpackCapacity)';
-    return true;
+    return false;
   }
 
-  /// E: am Schiff abheben, am Fundstück suchen, sonst abbauen.
-  bool expeditionInteract() {
-    if (_nearLandedShip) return takeOffFromExpedition();
-    final state = expedition;
-    if (state != null && _nearCache) {
-      final site = SpaceSite(id: state.siteId, name: 'Fundstück auf ${state.body.name}', kind: SiteKind.wreck, x: 0, y: 0);
-      if (space.lootedSites.contains(site.id)) {
-        feedbackMessage.value = 'Das Fundstück ist schon durchsucht.';
-        return false;
-      }
-      return _lootExpeditionCache(site);
+  /// E bzw. Aktionsknopf: Schiff, Fundstück, Bewohner, Gebäude — sonst
+  /// abbauen, was vor der Figur liegt.
+  bool primaryAction() {
+    if (_expeditionSpecialAction()) return true;
+    if (interactNearby()) return true;
+    final faced = _worldTileFor(_facedTilePosition());
+    if (simulationWorld.tileAt(faced.x, faced.y, currentZLevel.value).type.isMinable) {
+      return digAt(_facedTilePosition());
     }
-    return expeditionDig();
+    if (onExpedition && _nearCache) {
+      feedbackMessage.value = 'Das Fundstück ist schon durchsucht.';
+    } else {
+      feedbackMessage.value = 'Nichts in Reichweite — stell dich vor ein Gebäude oder einen Bewohner.';
+    }
+    return false;
   }
 
   /// Wie [exploreSite], aber Material geht in den Rucksack.
@@ -261,55 +259,29 @@ extension VoidTraderExpedition on VoidTraderGame {
   bool takeOffFromExpedition() {
     final state = expedition;
     if (state == null) return false;
-    expedition = null;
     _enterSpaceNear(state.body, faceAway: true);
     feedbackMessage.value = 'Abgehoben von ${state.body.name}.';
     return true;
   }
 
-  /// Hinweis fürs HUD in der Landezone.
-  String? get expeditionHint {
-    final state = expedition;
-    if (state == null) return null;
+  /// Hinweise, die es nur in Landezonen gibt (Schiff, Fundstück).
+  String? get _expeditionHint {
+    if (!onExpedition) return null;
     if (_nearLandedShip) return '[E] Abheben · [L] Rucksack in den Frachtraum';
-    if (_nearCache && !space.lootedSites.contains(state.siteId)) return '[E] Fundstück durchsuchen';
-    final faced = _explorerFacedTile;
-    final type = state.world.tileAt(faced.x, faced.y, vt_world.ZLevel.surface).type;
-    final resource = yieldFor(state.biome, type);
-    if (type.isMinable && resource != null) return '[Leertaste] Abbauen: ${VoidTraderGame.resourceLabel(resource)}';
+    if (_nearCache && !_cacheLooted) return '[E] Fundstück durchsuchen';
     return null;
   }
 
-  /// Tasten der Figur in der Landezone.
-  void _handleExpeditionAction(LogicalKeyboardKey key, Vector2 position) {
-    if (key == LogicalKeyboardKey.space) {
-      expeditionDig();
-    } else if (key == LogicalKeyboardKey.keyE) {
-      expeditionInteract();
-    } else if (key == LogicalKeyboardKey.keyL) {
-      loadBackpackIntoShip();
-    } else if (VoidTraderGame._isZoomKey(key) != 0) {
-      changeZoom(VoidTraderGame._isZoomKey(key));
-    } else if (key == LogicalKeyboardKey.f3) {
-      enableDeveloperMode();
-    }
-  }
+  /// Hinweis fürs HUD in der Landezone.
+  String? get expeditionHint => currentInteractionHint();
 
-  /// Kamera folgt der Figur in der Landezone.
-  void _updateExpeditionCamera() {
-    final zoom = camera.viewfinder.zoom;
-    camera.viewfinder.position = Vector2(
-      (expeditionPlayer.position.x * zoom).roundToDouble() / zoom,
-      (expeditionPlayer.position.y * zoom).roundToDouble() / zoom,
-    );
-  }
-
-  /// Änderungen an den Landezonen für den Spielstand.
+  /// Änderungen an den Landezonen für den Spielstand (alte Form: nur
+  /// Kacheln; Bauten speichert [SaveGame] je Siedlung).
   Map<String, Object?> expeditionsToJson() => {
     for (final entry in _expeditions.entries)
       entry.key: [
         for (final change in entry.value.world.tileTypeChanges.entries)
-          [change.key.x, change.key.y, change.value.name],
+          if (change.key.z == vt_world.ZLevel.surface) [change.key.x, change.key.y, change.value.name],
       ],
   };
 
@@ -317,7 +289,7 @@ extension VoidTraderExpedition on VoidTraderGame {
     for (final entry in json.entries) {
       final body = space.system.body(entry.key);
       if (body == null) continue;
-      final state = _expeditions.putIfAbsent(body.id, () => _createExpedition(body));
+      final state = _ensureExpedition(body);
       for (final raw in (entry.value as List? ?? const [])) {
         final change = raw as List;
         final type = vt_world.TileType.values.where((t) => t.name == change[2]).firstOrNull;
@@ -325,5 +297,13 @@ extension VoidTraderExpedition on VoidTraderGame {
         state.world.setTileAt(change[0] as int, change[1] as int, vt_world.ZLevel.surface, vt_world.Tile(type));
       }
     }
+  }
+
+  /// Siedlung zu einer gespeicherten ID (Heimatwelt oder Landezone).
+  Settlement? settlementForId(String id) {
+    if (id == Settlement.homeId) return home;
+    final body = space.system.body(id);
+    if (body == null || (body.type != CelestialBodyType.planet && body.type != CelestialBodyType.moon)) return null;
+    return _ensureExpedition(body).settlement;
   }
 }
