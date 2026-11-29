@@ -45,7 +45,12 @@ class Asteroid {
 
 /// Erzeugt die Asteroiden eines Gürtels aus seinem Seed. Punkte im Umkreis
 /// [keepClear] bleiben frei.
-List<Asteroid> generateBeltAsteroids(AsteroidBelt belt, {List<({double x, double y, double radius})> keepClear = const []}) {
+/// [keepClearOf] kann weitere Flächen sperren (z. B. Reiserouten).
+List<Asteroid> generateBeltAsteroids(
+  AsteroidBelt belt, {
+  List<({double x, double y, double radius})> keepClear = const [],
+  bool Function(double x, double y)? keepClearOf,
+}) {
   final random = math.Random(belt.seed);
   final asteroids = <Asteroid>[];
   var attempts = 0;
@@ -58,6 +63,7 @@ List<Asteroid> generateBeltAsteroids(AsteroidBelt belt, {List<({double x, double
     final x = math.cos(angle) * distance;
     final y = math.sin(angle) * distance;
     if (keepClear.any((c) => _dist(c.x, c.y, x, y) < c.radius)) continue;
+    if (keepClearOf != null && keepClearOf(x, y)) continue;
 
     final size = random.nextDouble();
     // Drei feste Größen, passend zu den Sprites (16/24/32 px = Radius 16/24/32).

@@ -813,6 +813,13 @@
         128
       ],
       "source": "eigen"
+    },
+    "space/lane_ring.png": {
+      "size": [
+        1024,
+        32
+      ],
+      "source": "eigen (32 Drehrichtungen)"
     }
   }
 }

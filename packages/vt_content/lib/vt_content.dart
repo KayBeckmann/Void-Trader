@@ -9,4 +9,5 @@ export 'src/market.dart';
 export 'src/power.dart';
 export 'src/quests.dart';
 export 'src/research.dart';
+export 'src/station_market.dart';
 export 'src/tech_tree.dart';

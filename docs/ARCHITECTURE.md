@@ -86,9 +86,17 @@ also weiter, während man fliegt.
   Tastatur (W/S/A/D) oder Touch-Stick (Schiff dreht zur Stickrichtung).
   Kollisionen prallen ab, Schaden gibt es im Startsystem nicht. Schub
   verbraucht Treibstoff, leer bleibt ein Notantrieb.
+- **Reiserouten** (`TradeLane`, `LaneTravel`): Ringketten zwischen Körpern
+  wie bei Freelancer. E am Ring steigt ein (Richtung = Nase des Schiffs),
+  die Route zieht das Schiff mit 1800 m/s zum Ziel, E steigt unterwegs aus.
+  Kein Treibstoffverbrauch, keine Asteroiden auf den Routen.
+- **Stationsmärkte** (`vt_content/station_market.dart`): jede Station kauft
+  und verkauft eigene Waren zu eigenen Preisen; zwischen Stationen lohnt sich
+  Handel, innerhalb einer Station nie.
 - **Spielschicht** (`parts/space.dart`): Starten/Landen, Andocken mit
-  Stationsmenü (Fracht verkaufen, Vorräte, Tanken), Navigationsziel, Radar,
+  Stationsmenü (Markt, Dienste), Reiserouten, Navigationsziel, Radar,
   Flugtutorial (`spaceTutorialSteps`), Spielstand (`spaceToJson`).
+- **Sternentor**: steht am Rand, ist vorerst gesperrt (Gate-Lizenz).
 - **HUD** (`lib/ui/space_hud.dart`): Statusleiste, Radar, Systemkarte (M,
   zoombar), Stationsmenü, Tutorial, bei Touch Stick und Aktionsknöpfe.
 - **Grafik**: `tools/art/space_art.py` zeichnet Schiff (32 Drehrichtungen),
@@ -115,7 +123,8 @@ Q essen · Z schlafen (an der Hütte) · K Tech-Tree · H Tutorial · Esc schlie
 F1 Debug-Karte · F2 drei Stunden vorspulen · F3 Entwicklermodus (alles
 freigeschaltet).
 
-Im Schiff: W/S Schub und Bremse · A/D drehen · E andocken, abdocken, landen ·
+Im Schiff: W/S Schub und Bremse · A/D drehen · E andocken, abdocken, landen,
+Reiseroute ein-/aussteigen ·
 M Systemkarte · Klick/Tipp auf einen Ort setzt das Ziel · H Tutorial ·
 Esc schließen.
 

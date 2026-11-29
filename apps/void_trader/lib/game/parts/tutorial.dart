@@ -30,6 +30,13 @@ class BodyTarget extends TutorialTarget {
   const BodyTarget(this.bodyId);
 }
 
+/// Auf einen Ring einer Reiseroute.
+class RingTarget extends TutorialTarget {
+  final String laneId;
+  final int ringIndex;
+  const RingTarget(this.laneId, this.ringIndex);
+}
+
 /// Ein Schritt des Einführungs-Tutorials (Feedback 28.11.2026: „ein
 /// Einführungs-Tutorial, in dem man die Spielmechanik und die Bedienung
 /// lernt“). Ein Schritt ist erledigt, sobald [isDone] wahr wird; Schritte
@@ -273,12 +280,29 @@ final List<TutorialStep> spaceTutorialSteps = [
     target: const BodyTarget('trading-station'),
     isDone: (game) => game.space.docked,
   ),
+  TutorialStep(
+    title: 'Reiseroute',
+    text:
+        'Von der Station führen Reiserouten durchs System — Ketten aus Ringen. Dock ab, flieg an den ersten Ring '
+        'der Titanor-Route und drück E: die Route zieht dich mit hoher Geschwindigkeit zum Gasriesen. '
+        'Die Richtung bestimmt die Nase deines Schiffs.',
+    controls: 'E am Ring · Touch: Aktionsknopf',
+    target: const RingTarget('titanor-route', 0),
+    isDone: (game) => game.space.lanesEntered > 0,
+  ),
+  TutorialStep(
+    title: 'Aussteigen',
+    text: 'Am letzten Ring endet die Fahrt von selbst. Mit E steigst du schon unterwegs aus — etwa mitten im Asteroidengürtel.',
+    controls: 'E · Touch: Aktionsknopf',
+    isDone: (game) => game.space.lanesExited > 0,
+  ),
   const TutorialStep(
     title: 'Frei fliegen',
     text:
         'Mehr musst du zum Fliegen nicht wissen. Zurück aufs Dorf kommst du, indem du an der Heimatwelt mit E landest. '
-        'Draußen warten der Asteroidengürtel, der Gasriese Titanor und am Rand das Sternentor.',
-    controls: 'E abdocken · Weiter',
+        'Handel lohnt sich: Der Außenposten im Gürtel zahlt gut für Erz und braucht Nahrung. '
+        'Am Rand wartet das Sternentor.',
+    controls: 'Weiter',
   ),
 ];
 
@@ -394,6 +418,11 @@ extension VoidTraderTutorial on VoidTraderGame {
     switch (step.target) {
       case null:
         return null;
+      case RingTarget(:final laneId, :final ringIndex):
+        final lane = space.lane(laneId);
+        if (lane == null) return null;
+        final ring = lane.rings[ringIndex.clamp(0, lane.rings.length - 1)];
+        return Vector2(ring.x, ring.y - 10);
       case BodyTarget(:final bodyId):
         final body = space.system.body(bodyId);
         return body == null ? null : Vector2(body.x, body.y - body.radius + 12);

@@ -50,6 +50,7 @@ class _RadarPainter extends CustomPainter {
     RadarKind.station => VtColors.accentCyan,
     RadarKind.gate => const Color(0xFFB57EDC),
     RadarKind.asteroid => const Color(0xFF8B9BB4),
+    RadarKind.ring => const Color(0xFF43E1B3),
   };
 
   @override
@@ -70,7 +71,7 @@ class _RadarPainter extends CustomPainter {
     for (final contact in contacts) {
       final p = center + Offset(contact.dx, contact.dy) * scale;
       dot.color = colorFor(contact.kind);
-      final r = contact.kind == RadarKind.asteroid ? 1.5 : math.max(3.0, contact.radius * scale);
+      final r = contact.kind == RadarKind.asteroid || contact.kind == RadarKind.ring ? 1.5 : math.max(3.0, contact.radius * scale);
       if (contact.kind == RadarKind.station) {
         canvas.drawRect(Rect.fromCenter(center: p, width: 6, height: 6), dot);
       } else {

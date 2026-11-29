@@ -37,6 +37,8 @@ class ResourceBar extends StatelessWidget {
     Resource.hullPlate,
     Resource.thruster,
     Resource.navCore,
+    Resource.crystal,
+    Resource.gas,
   ];
 
   @override
@@ -117,7 +119,7 @@ class _ResourceChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(_iconFor(resource), color: _colorFor(resource), size: 15),
+          Icon(resourceIcon(resource), color: resourceColor(resource), size: 15),
           const SizedBox(width: VtSpacing.xs),
           Text(
             '$amount',
@@ -136,68 +138,78 @@ class _ResourceChip extends StatelessWidget {
       ),
     );
   }
+}
 
-  static IconData _iconFor(Resource resource) {
-    switch (resource) {
-      case Resource.stone:
-        return Icons.terrain;
-      case Resource.ore:
-        return Icons.diamond_outlined;
-      case Resource.wood:
-        return Icons.park_outlined;
-      case Resource.component:
-        return Icons.settings_outlined;
-      case Resource.credits:
-        return Icons.paid_outlined;
-      case Resource.fuel:
-        return Icons.local_gas_station_outlined;
-      case Resource.food:
-        return Icons.restaurant_outlined;
-      case Resource.sample:
-        return Icons.science_outlined;
-      case Resource.ingot:
-        return Icons.view_agenda_outlined;
-      case Resource.circuit:
-        return Icons.memory_outlined;
-      case Resource.hullPlate:
-        return Icons.shield_outlined;
-      case Resource.thruster:
-        return Icons.rocket_launch_outlined;
-      case Resource.navCore:
-        return Icons.explore_outlined;
-      case Resource.coal:
-        return Icons.local_fire_department_outlined;
-    }
+/// Symbol einer Ressource (Ressourcenleiste, Stationsmarkt).
+IconData resourceIcon(Resource resource) {
+  switch (resource) {
+    case Resource.stone:
+      return Icons.terrain;
+    case Resource.ore:
+      return Icons.diamond_outlined;
+    case Resource.wood:
+      return Icons.park_outlined;
+    case Resource.component:
+      return Icons.settings_outlined;
+    case Resource.credits:
+      return Icons.paid_outlined;
+    case Resource.fuel:
+      return Icons.local_gas_station_outlined;
+    case Resource.food:
+      return Icons.restaurant_outlined;
+    case Resource.sample:
+      return Icons.science_outlined;
+    case Resource.ingot:
+      return Icons.view_agenda_outlined;
+    case Resource.circuit:
+      return Icons.memory_outlined;
+    case Resource.hullPlate:
+      return Icons.shield_outlined;
+    case Resource.thruster:
+      return Icons.rocket_launch_outlined;
+    case Resource.navCore:
+      return Icons.explore_outlined;
+    case Resource.coal:
+      return Icons.local_fire_department_outlined;
+    case Resource.crystal:
+      return Icons.auto_awesome_outlined;
+    case Resource.gas:
+      return Icons.cloud_outlined;
   }
+}
 
-  static Color _colorFor(Resource resource) {
-    switch (resource) {
-      case Resource.stone:
-        return VtColors.textSecondary;
-      case Resource.ore:
-        return VtColors.accentAmber;
-      case Resource.wood:
-        return VtColors.accentGreen;
-      case Resource.component:
-        return VtColors.accentCyan;
-      case Resource.credits:
-        return VtColors.accentGreen;
-      case Resource.fuel:
-        return VtColors.accentRed;
-      case Resource.food:
-        return VtColors.accentAmber;
-      case Resource.sample:
-        return VtColors.accentCyan;
-      case Resource.ingot:
-        return VtColors.textPrimary;
-      case Resource.circuit:
-        return VtColors.accentGreen;
-      case Resource.hullPlate:
-      case Resource.thruster:
-      case Resource.navCore:
-        return VtColors.accentAmber;
-      case Resource.coal:
-        return VtColors.textSecondary;
-    }
+/// Farbe einer Ressource (Ressourcenleiste, Stationsmarkt).
+Color resourceColor(Resource resource) {
+  switch (resource) {
+    case Resource.stone:
+      return VtColors.textSecondary;
+    case Resource.ore:
+      return VtColors.accentAmber;
+    case Resource.wood:
+      return VtColors.accentGreen;
+    case Resource.component:
+      return VtColors.accentCyan;
+    case Resource.credits:
+      return VtColors.accentGreen;
+    case Resource.fuel:
+      return VtColors.accentRed;
+    case Resource.food:
+      return VtColors.accentAmber;
+    case Resource.sample:
+      return VtColors.accentCyan;
+    case Resource.ingot:
+      return VtColors.textPrimary;
+    case Resource.circuit:
+      return VtColors.accentGreen;
+    case Resource.hullPlate:
+    case Resource.thruster:
+    case Resource.navCore:
+      return VtColors.accentAmber;
+    case Resource.coal:
+      return VtColors.textSecondary;
+    case Resource.crystal:
+      return VtColors.accentCyan;
+    case Resource.gas:
+      return VtColors.accentAmber;
   }
 }

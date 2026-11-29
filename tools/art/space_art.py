@@ -94,6 +94,7 @@ def build(ctx) -> None:
     build_gate(ctx)
     build_asteroids(ctx)
     build_nebulae(ctx)
+    build_lane_ring(ctx)
 
 
 # --------------------------------------------------------------------------
@@ -531,3 +532,38 @@ def build_nebulae(ctx) -> None:
                     alpha = 70 if v < 0.55 else 110
                     px[x, y] = color[:3] + (alpha,)
         ctx.save(img, f"space/nebula_{i}.png", "eigen")
+
+
+# --------------------------------------------------------------------------
+# Ring einer Reiseroute (32 Drehrichtungen, quer zur Flugrichtung)
+# --------------------------------------------------------------------------
+
+RING_SIZE = 32
+
+
+def lane_ring_base(ctx) -> Image.Image:
+    img = ctx.new(RING_SIZE, RING_SIZE)
+    dr = ImageDraw.Draw(img)
+    # Ring von oben gesehen: flache Ellipse quer zur Route
+    # Energiefeld im Ring (halbtransparent, damit die Kontur außen bleibt)
+    dr.ellipse((2, 11, 29, 20), fill=ctx.TEAL_DARK[:3] + (110,))
+    dr.ellipse((2, 11, 29, 20), outline=ctx.STONE, width=2)
+    # Energieband in der Mitte
+    for x in range(6, 26):
+        dr.point((x, 15), fill=ctx.TEAL if x % 2 else ctx.BLUE_LIGHT)
+        dr.point((x, 16), fill=ctx.BLUE_LIGHT if x % 2 else ctx.TEAL)
+    # Pylonen links und rechts
+    for x0 in (1, 25):
+        dr.rectangle((x0, 12, x0 + 5, 19), fill=ctx.STONE_LIGHT)
+        dr.line((x0, 19, x0 + 5, 19), fill=ctx.STONE_DARK)
+        dr.rectangle((x0 + 2, 13, x0 + 3, 14), fill=ctx.YELLOW)
+    return img
+
+
+def build_lane_ring(ctx) -> None:
+    base = lane_ring_base(ctx)
+    strip = ctx.new(RING_SIZE * SHIP_FRAMES, RING_SIZE)
+    for i in range(SHIP_FRAMES):
+        frame = ctx.outline(rot_sprite(base, i * 360 / SHIP_FRAMES))
+        strip.alpha_composite(frame, (i * RING_SIZE, 0))
+    ctx.save(strip, "space/lane_ring.png", "eigen (32 Drehrichtungen)")

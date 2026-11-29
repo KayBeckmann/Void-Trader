@@ -43,7 +43,10 @@ class SpaceUiState {
   final TutorialStep? tutorialStep;
   final int tutorialIndex;
   final int tutorialTotal;
-  final BuildingPanelState? stationPanel;
+  final StationMenuState? stationMenu;
+
+  /// Gerade auf einer Reiseroute unterwegs.
+  final bool inLane;
   final bool showMap;
   final StarSystem system;
   final double shipX;
@@ -70,7 +73,8 @@ class SpaceUiState {
     required this.tutorialStep,
     required this.tutorialIndex,
     required this.tutorialTotal,
-    required this.stationPanel,
+    required this.stationMenu,
+    required this.inLane,
     required this.showMap,
     required this.system,
     required this.shipX,
@@ -116,7 +120,8 @@ class SpaceUiState {
       tutorialStep: tutorial.hidden ? null : tutorial.currentStep,
       tutorialIndex: tutorial.stepIndex,
       tutorialTotal: tutorial.steps.length,
-      stationPanel: game.stationPanel,
+      stationMenu: game.stationMenu,
+      inLane: space.inLane,
       showMap: game.showSystemMap.value,
       system: space.system,
       shipX: flight.x,

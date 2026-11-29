@@ -64,4 +64,12 @@ enum Resource {
   hullPlate,
   thruster,
   navCore,
+
+  /// Seltene Kristalle aus Asteroiden und Landezonen (Weltraum-Roadmap
+  /// 29.11.2026) — wertvolle Handelsware und Stoff für bessere Module.
+  crystal,
+
+  /// Gas aus der Atmosphäre des Gasriesen (Gas-Sammler), wird in der
+  /// Raffinerie zu Treibstoff.
+  gas,
 }

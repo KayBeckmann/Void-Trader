@@ -8,6 +8,16 @@ enum GameMode { planet, space }
 class SpaceState {
   final StarSystem system;
   final List<Asteroid> asteroids;
+
+  /// Reiserouten (Ringketten) des Systems.
+  final List<TradeLane> lanes;
+
+  /// Laufende Fahrt auf einer Reiseroute, sonst `null`.
+  LaneTravel? laneTravel;
+
+  /// Wie oft auf eine Route eingestiegen bzw. ausgestiegen wurde (Tutorial).
+  int lanesEntered = 0;
+  int lanesExited = 0;
   final ShipFlight flight = ShipFlight();
   final FlightInput input = FlightInput();
 
@@ -30,7 +40,25 @@ class SpaceState {
   /// jedem Frame neu gemeldet wird.
   double bumpCooldown = 0;
 
-  SpaceState(this.system) : asteroids = system.generateAsteroids();
+  SpaceState(this.system) : asteroids = system.generateAsteroids(), lanes = system.buildLanes();
+
+  bool get inLane => laneTravel != null;
+
+  /// Ring einer Route in Einstiegsweite, oder `null`.
+  ({TradeLane lane, LaneRing ring})? get nearbyRing {
+    for (final lane in lanes) {
+      final ring = lane.ringNear(flight.x, flight.y);
+      if (ring != null) return (lane: lane, ring: ring);
+    }
+    return null;
+  }
+
+  TradeLane? lane(String id) {
+    for (final lane in lanes) {
+      if (lane.route.id == id) return lane;
+    }
+    return null;
+  }
 
   bool get docked => dockedAt != null;
   CelestialBody? get dockedStation => dockedAt == null ? null : system.body(dockedAt!);
@@ -50,8 +78,6 @@ extension VoidTraderSpace on VoidTraderGame {
   /// (Notantrieb — Annahme 29.11.2026).
   static const double emergencyFactor = 0.35;
 
-  /// Preis je Einheit Treibstoff an der Station (vor Preisfaktor).
-  static const int fuelPrice = 3;
 
   bool get inSpace => mode.value == GameMode.space;
 
@@ -63,6 +89,10 @@ extension VoidTraderSpace on VoidTraderGame {
   /// Ein Schritt der Flugszene.
   void _tickSpace(double dt) {
     final flight = space.flight;
+    if (space.inLane) {
+      _tickLane(dt);
+      return;
+    }
     if (space.docked) {
       flight.vx = 0;
       flight.vy = 0;
@@ -99,6 +129,54 @@ extension VoidTraderSpace on VoidTraderGame {
   }
 
   static const double _shipRadius = 16;
+
+  /// Fahrt auf einer Reiseroute: Position und Geschwindigkeit kommen von der
+  /// Route, Kollisionen und Treibstoff entfallen.
+  void _tickLane(double dt) {
+    final travel = space.laneTravel!;
+    travel.step(dt);
+    final point = travel.lane.pointAt(travel.position);
+    final flight = space.flight
+      ..x = point.x
+      ..y = point.y
+      ..angle = normalizeAngle(travel.heading)
+      ..lastThrust = 1;
+    flight
+      ..vx = flight.headingX * travel.speed
+      ..vy = flight.headingY * travel.speed;
+    if (travel.arrived) _leaveLane(arrived: true);
+  }
+
+  /// Steigt an [ring] auf [lane] ein. Die Richtung folgt der Nase des
+  /// Schiffs; am letzten Ring geht es zwangsläufig zurück.
+  bool enterLane(TradeLane lane, LaneRing ring) {
+    final flight = space.flight;
+    final along = flight.headingX * lane.dirX + flight.headingY * lane.dirY;
+    var direction = along >= 0 ? 1 : -1;
+    if (ring.index == lane.rings.length - 1) direction = -1;
+    if (ring.index == 0) direction = 1;
+    space.laneTravel = LaneTravel(lane: lane, direction: direction, position: lane.ringPosition(ring), speed: math.max(200, flight.speed));
+    space.lanesEntered++;
+    space.dockedAt = null;
+    final target = space.system.body(direction > 0 ? lane.route.toId : lane.route.fromId)!;
+    feedbackMessage.value = '${lane.route.name}: Kurs ${target.name}. [E] steigt unterwegs aus.';
+    return true;
+  }
+
+  /// Verlässt die Reiseroute — am Ziel oder unterwegs per Taste.
+  void _leaveLane({required bool arrived}) {
+    final travel = space.laneTravel;
+    if (travel == null) return;
+    space.laneTravel = null;
+    space.lanesExited++;
+    final flight = space.flight;
+    final exitSpeed = shipFlightStats.maxSpeed * 0.8;
+    flight
+      ..vx = flight.headingX * exitSpeed
+      ..vy = flight.headingY * exitSpeed;
+    final target = space.system.body(travel.direction > 0 ? travel.lane.route.toId : travel.lane.route.fromId)!;
+    feedbackMessage.value = arrived ? 'Ende der ${travel.lane.route.name}: ${target.name} voraus.' : 'Aus der ${travel.lane.route.name} ausgestiegen.';
+  }
 
   void _burnFuel(double thrustSeconds) {
     if (thrustSeconds <= 0 || outOfFuel) return;
@@ -160,11 +238,17 @@ extension VoidTraderSpace on VoidTraderGame {
   /// Taste E bzw. Aktionsknopf im Weltraum: andocken, abdocken, landen —
   /// je nachdem, was in Reichweite ist.
   bool spaceInteract() {
+    if (space.inLane) {
+      _leaveLane(arrived: false);
+      return true;
+    }
     if (space.docked) {
       undock();
       return true;
     }
+    final ring = space.nearbyRing;
     final body = space.nearbyBody;
+    if (ring != null && body == null) return enterLane(ring.lane, ring.ring);
     if (body == null) {
       feedbackMessage.value = 'Nichts in Reichweite — flieg näher an eine Station oder einen Planeten.';
       return false;
@@ -249,8 +333,15 @@ extension VoidTraderSpace on VoidTraderGame {
   /// pixel gerundet.
   void _updateSpaceCamera(double dt) {
     final flight = space.flight;
-    final targetLeadX = flight.vx * 0.35;
-    final targetLeadY = flight.vy * 0.35;
+    // Vorlauf in Flugrichtung, begrenzt — auf Reiserouten bliebe das
+    // Schiff sonst am Bildrand.
+    var targetLeadX = flight.vx * 0.35;
+    var targetLeadY = flight.vy * 0.35;
+    final lead = math.sqrt(targetLeadX * targetLeadX + targetLeadY * targetLeadY);
+    if (lead > 160) {
+      targetLeadX *= 160 / lead;
+      targetLeadY *= 160 / lead;
+    }
     final blend = 1 - math.exp(-3 * dt);
     _cameraLead
       ..x += (targetLeadX - _cameraLead.x) * blend
@@ -306,8 +397,24 @@ extension VoidTraderSpace on VoidTraderGame {
 
   /// Hinweis, was Taste E gerade tut, oder `null`.
   String? get spaceInteractionHint {
+    final travel = space.laneTravel;
+    if (travel != null) {
+      final target = space.system.body(travel.direction > 0 ? travel.lane.route.toId : travel.lane.route.fromId)!;
+      return '${travel.lane.route.name} → ${target.name} · [E] Aussteigen';
+    }
     if (space.docked) return '[E] Abdocken';
     final body = space.nearbyBody;
+    final ring = space.nearbyRing;
+    if (body == null && ring != null) {
+      final lane = ring.lane;
+      final flight = space.flight;
+      final along = flight.headingX * lane.dirX + flight.headingY * lane.dirY;
+      var forward = along >= 0;
+      if (ring.ring.index == lane.rings.length - 1) forward = false;
+      if (ring.ring.index == 0) forward = true;
+      final target = space.system.body(forward ? lane.route.toId : lane.route.fromId)!;
+      return '[E] ${lane.route.name} → ${target.name}';
+    }
     if (body == null) return null;
     return switch (body.type) {
       CelestialBodyType.station => '[E] Andocken: ${body.name}',
@@ -322,6 +429,7 @@ extension VoidTraderSpace on VoidTraderGame {
   /// Name des nächstgelegenen Körpers, fürs HUD („bei Heimatwelt“).
   String get spaceLocationLabel {
     if (space.docked) return 'Angedockt: ${space.dockedStation!.name}';
+    if (space.inLane) return space.laneTravel!.lane.route.name;
     CelestialBody? nearest;
     var best = double.infinity;
     for (final body in space.system.bodies) {
@@ -336,7 +444,11 @@ extension VoidTraderSpace on VoidTraderGame {
     return 'bei ${nearest.name}';
   }
 
-  /// Tankt an der angedockten Station voll. Gibt die getankte Menge zurück.
+  /// Treibstoffpreis an der angedockten Station.
+  int get fuelPriceHere => stationFuelPriceFor(space.dockedAt ?? '');
+
+  /// Tankt an der angedockten Station voll (so weit die Credits reichen).
+  /// Gibt die getankte Menge zurück.
   int refuel() {
     final station = space.dockedStation;
     if (station == null) {
@@ -348,7 +460,7 @@ extension VoidTraderSpace on VoidTraderGame {
       feedbackMessage.value = 'Der Tank ist voll.';
       return 0;
     }
-    final unitPrice = math.max(1, (fuelPrice * station.priceMultiplier).round());
+    final unitPrice = fuelPriceHere;
     final affordable = inventory.count(Resource.credits) ~/ unitPrice;
     final amount = math.min(missing, affordable);
     if (amount <= 0) {
@@ -361,85 +473,90 @@ extension VoidTraderSpace on VoidTraderGame {
     return amount;
   }
 
-  /// Menü der angedockten Station.
-  BuildingPanelState? get stationPanel {
-    final station = space.dockedStation;
-    if (station == null) return null;
-    final unitPrice = math.max(1, (fuelPrice * station.priceMultiplier).round());
-    final fuel = ship.cargo.count(Resource.fuel);
-    return BuildingPanelState(
-      title: station.name,
-      info: [
-        station.description,
-        if (station.priceMultiplier != 1) 'Preisniveau ×${station.priceMultiplier.toStringAsFixed(1)}',
-        'Fracht ${ship.cargoUsed}/${ship.cargoCapacity} · Treibstoff $fuel/${Ship.fuelCapacity}',
-      ],
-      actions: [
-        BuildingAction(label: 'Fracht verkaufen', run: () => sellDockedShipCargo()),
-        BuildingAction(label: 'Vorräte kaufen', run: () => buyStationSupplies()),
-        BuildingAction(
-          label: 'Volltanken',
-          detail: '$unitPrice Credits je Einheit',
-          enabled: fuel < Ship.fuelCapacity,
-          blockedReason: 'Tank voll',
-          run: () => refuel(),
-        ),
-        BuildingAction(label: 'Abdocken', run: undock),
-      ],
-    );
+  /// Markt der angedockten Station, oder `null`.
+  StationMarket? get dockedMarket => space.dockedAt == null ? null : stationMarketFor(space.dockedAt!);
+
+  /// Kauft [amount] Einheiten [resource] an der angedockten Station in den
+  /// Frachtraum. Gibt die gekaufte Menge zurück (weniger, wenn Credits oder
+  /// Laderaum nicht reichen).
+  int buyAtStation(Resource resource, int amount) {
+    final market = dockedMarket;
+    final price = market?.sells[resource];
+    if (market == null || price == null) {
+      feedbackMessage.value = 'Das gibt es hier nicht zu kaufen.';
+      return 0;
+    }
+    final affordable = inventory.count(Resource.credits) ~/ price;
+    final bought = [amount, affordable, ship.freeCargoSpace].reduce(math.min);
+    if (bought <= 0) {
+      feedbackMessage.value = affordable <= 0 ? 'Nicht genug Credits ($price je Einheit).' : 'Laderaum voll.';
+      return 0;
+    }
+    inventory.remove(Resource.credits, bought * price);
+    ship.cargo.add(resource, bought);
+    feedbackMessage.value = '$bought ${VoidTraderGame.resourceLabel(resource)} gekauft für ${bought * price} Credits.';
+    return bought;
   }
 
-  /// Verkauft die gesamte Schiffsfracht an der angedockten Station.
+  /// Verkauft [amount] Einheiten [resource] aus dem Frachtraum an die
+  /// angedockte Station. Gibt die erzielten Credits zurück.
+  int sellAtStation(Resource resource, int amount) {
+    final market = dockedMarket;
+    final price = market?.buys[resource];
+    if (market == null || price == null) {
+      feedbackMessage.value = 'Das kauft diese Station nicht an.';
+      return 0;
+    }
+    final sold = math.min(amount, ship.cargo.count(resource));
+    if (sold <= 0) {
+      feedbackMessage.value = 'Keine ${VoidTraderGame.resourceLabel(resource)} an Bord.';
+      return 0;
+    }
+    ship.cargo.remove(resource, sold);
+    inventory.add(Resource.credits, sold * price);
+    feedbackMessage.value = '$sold ${VoidTraderGame.resourceLabel(resource)} verkauft für ${sold * price} Credits.';
+    return sold * price;
+  }
+
+  /// Verkauft alles im Frachtraum, was die angedockte Station ankauft.
   int sellDockedShipCargo() {
-    final current = space.dockedStation;
-    if (current == null) {
+    final market = dockedMarket;
+    if (market == null) {
       feedbackMessage.value = 'Hier gibt es keine Handelsstation.';
       return 0;
     }
-    var totalEarned = 0;
-    for (final entry in stationSellPrices.entries) {
+    var total = 0;
+    for (final entry in market.buys.entries) {
       final amount = ship.cargo.count(entry.key);
       if (amount <= 0) continue;
       ship.cargo.remove(entry.key, amount);
-      final earned = (amount * entry.value * current.priceMultiplier).round();
-      inventory.add(Resource.credits, earned);
-      totalEarned += earned;
+      total += amount * entry.value;
     }
-    feedbackMessage.value = totalEarned > 0 ? 'Fracht verkauft für $totalEarned Credits.' : 'Keine verkäufliche Fracht an Bord.';
-    return totalEarned;
+    inventory.add(Resource.credits, total);
+    feedbackMessage.value = total > 0 ? 'Fracht verkauft für $total Credits.' : 'Nichts an Bord, was diese Station ankauft.';
+    return total;
   }
 
-  /// Kauft das feste [stationBuyBundle] an der angedockten Station in den
-  /// Frachtraum.
-  int buyStationSupplies() {
-    final current = space.dockedStation;
-    if (current == null) {
-      feedbackMessage.value = 'Hier gibt es keine Handelsstation.';
-      return 0;
-    }
-    var totalCost = 0;
-    for (final entry in stationBuyBundle.entries) {
-      final price = stationBuyPrices[entry.key];
-      if (price == null) continue;
-      totalCost += (entry.value * price * current.priceMultiplier).round();
-    }
-    final bundleCargo = stationBuyBundle.entries
-        .where((entry) => VoidTraderGame._isTransportableCargo(entry.key))
-        .fold(0, (sum, entry) => sum + entry.value);
-    if (bundleCargo > ship.freeCargoSpace) {
-      feedbackMessage.value = 'Laderaum voll: $bundleCargo Einheiten benötigt, ${ship.freeCargoSpace} frei.';
-      return 0;
-    }
-    if (!inventory.has(Resource.credits, totalCost)) {
-      feedbackMessage.value = 'Nicht genug Credits für Vorräte ($totalCost benötigt).';
-      return 0;
-    }
-    inventory.remove(Resource.credits, totalCost);
-    for (final entry in stationBuyBundle.entries) {
-      ship.cargo.add(entry.key, entry.value);
-    }
-    feedbackMessage.value = 'Vorräte für $totalCost Credits gekauft.';
-    return totalCost;
+  /// Menü der angedockten Station fürs HUD.
+  StationMenuState? get stationMenu {
+    final station = space.dockedStation;
+    final market = dockedMarket;
+    if (station == null || market == null) return null;
+    return StationMenuState(
+      stationId: station.id,
+      title: station.name,
+      description: station.description,
+      credits: inventory.count(Resource.credits),
+      cargoUsed: ship.cargoUsed,
+      cargoCapacity: ship.cargoCapacity,
+      fuel: ship.cargo.count(Resource.fuel),
+      fuelCapacity: Ship.fuelCapacity,
+      fuelPrice: fuelPriceHere,
+      goods: [
+        for (final resource in market.goods)
+          MarketRow(resource: resource, inCargo: ship.cargo.count(resource), buyPrice: market.sells[resource], sellPrice: market.buys[resource]),
+      ],
+    );
   }
 
   /// Spielstand der Flugszene.
@@ -492,6 +609,14 @@ extension VoidTraderSpace on VoidTraderGame {
       if (dx * dx + dy * dy > range * range) continue;
       contacts.add(RadarContact(dx: dx, dy: dy, kind: RadarKind.asteroid, radius: asteroid.radius));
     }
+    for (final lane in space.lanes) {
+      for (final ring in lane.rings) {
+        final dx = ring.x - flight.x;
+        final dy = ring.y - flight.y;
+        if (dx * dx + dy * dy > range * range) continue;
+        contacts.add(RadarContact(dx: dx, dy: dy, kind: RadarKind.ring, radius: 8));
+      }
+    }
     return contacts;
   }
 
@@ -507,7 +632,7 @@ extension VoidTraderSpace on VoidTraderGame {
 }
 
 /// Was ein Radarkontakt ist (Farbe/Form auf dem Radar).
-enum RadarKind { star, planet, station, gate, asteroid }
+enum RadarKind { star, planet, station, gate, asteroid, ring }
 
 /// Ein Kontakt auf dem Radar, relativ zum Schiff.
 class RadarContact {
@@ -518,4 +643,45 @@ class RadarContact {
   final String? label;
 
   const RadarContact({required this.dx, required this.dy, required this.kind, required this.radius, this.label});
+}
+
+/// Eine Zeile des Stationsmarkts.
+class MarketRow {
+  final Resource resource;
+  final int inCargo;
+
+  /// Preis, zu dem die Station verkauft (`null`: verkauft sie nicht).
+  final int? buyPrice;
+
+  /// Preis, zu dem die Station ankauft (`null`: kauft sie nicht an).
+  final int? sellPrice;
+
+  const MarketRow({required this.resource, required this.inCargo, this.buyPrice, this.sellPrice});
+}
+
+/// Inhalt des Stationsmenüs (Markt, Dienste).
+class StationMenuState {
+  final String stationId;
+  final String title;
+  final String description;
+  final int credits;
+  final int cargoUsed;
+  final int cargoCapacity;
+  final int fuel;
+  final int fuelCapacity;
+  final int fuelPrice;
+  final List<MarketRow> goods;
+
+  const StationMenuState({
+    required this.stationId,
+    required this.title,
+    required this.description,
+    required this.credits,
+    required this.cargoUsed,
+    required this.cargoCapacity,
+    required this.fuel,
+    required this.fuelCapacity,
+    required this.fuelPrice,
+    required this.goods,
+  });
 }

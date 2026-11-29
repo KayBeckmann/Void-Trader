@@ -5,10 +5,10 @@ import 'package:flutter/material.dart';
 import '../game/void_trader_game.dart';
 import 'design_tokens.dart';
 import 'space_ui_state.dart';
-import 'widgets/building_panel_view.dart';
 import 'widgets/feedback_toast.dart';
 import 'widgets/hud_panel.dart';
 import 'widgets/radar_panel.dart';
+import 'widgets/station_menu_panel.dart';
 import 'widgets/system_map_panel.dart';
 import 'widgets/touch_flight_controls.dart';
 import 'widgets/tutorial_panel.dart';
@@ -55,6 +55,7 @@ class SpaceHud extends StatelessWidget {
               builder: (context, constraints) => Stack(
                 children: [
                   Positioned(top: 0, left: 0, right: 0, child: IgnorePointer(child: Center(child: _SpaceStatusBar(state: state)))),
+                  if (state.stationMenu == null)
                   Positioned(
                     top: 52,
                     right: 0,
@@ -89,16 +90,25 @@ class SpaceHud extends StatelessWidget {
                         onHide: game.toggleTutorial,
                       ),
                     ),
-                  if (state.stationPanel != null)
+                  if (state.stationMenu != null)
                     Positioned(
-                      left: 0,
-                      bottom: 0,
+                      right: 0,
+                      top: 52,
                       child: ConstrainedBox(
-                        constraints: BoxConstraints(maxHeight: constraints.maxHeight * 0.55),
-                        child: SingleChildScrollView(child: BuildingPanelView(panel: state.stationPanel!, onClose: game.undock)),
+                        constraints: BoxConstraints(maxHeight: constraints.maxHeight - 52 - (touch ? 124 : 44), maxWidth: constraints.maxWidth),
+                        child: SingleChildScrollView(
+                          child: StationMenuPanel(
+                            menu: state.stationMenu!,
+                            onBuy: game.buyAtStation,
+                            onSell: game.sellAtStation,
+                            onSellAll: game.sellDockedShipCargo,
+                            onRefuel: game.refuel,
+                            onUndock: game.undock,
+                          ),
+                        ),
                       ),
-                    )
-                  else if (touch)
+                    ),
+                  if (touch && state.stationMenu == null)
                     Positioned(
                       left: 8,
                       bottom: 8,
@@ -118,8 +128,8 @@ class SpaceHud extends StatelessWidget {
                           TouchActionButton(icon: Icons.map_outlined, label: 'Karte', onPressed: game.toggleSpaceMap, size: 52),
                           const SizedBox(width: 12),
                           TouchActionButton(
-                            icon: state.stationPanel != null ? Icons.logout : Icons.touch_app,
-                            label: state.stationPanel != null ? 'Abdocken' : 'Aktion',
+                            icon: state.stationMenu != null ? Icons.logout : (state.inLane ? Icons.exit_to_app : Icons.touch_app),
+                            label: state.stationMenu != null ? 'Abdocken' : (state.inLane ? 'Aussteigen' : 'Aktion'),
                             highlighted: state.interactionHint != null,
                             onPressed: game.spaceInteract,
                             size: 72,
@@ -217,7 +227,7 @@ class _FlightLegend extends StatelessWidget {
       color: VtColors.panelBackgroundSubtle,
       bordered: false,
       child: Text(
-        'W/S Schub & Bremse · A/D Drehen · E Andocken/Landen · M Systemkarte · Klick auf Ort = Ziel · H Tutorial · Esc Schließen',
+        'W/S Schub & Bremse · A/D Drehen · E Andocken/Landen/Reiseroute · M Systemkarte · Klick auf Ort = Ziel · H Tutorial · Esc Schließen',
         style: TextStyle(color: VtColors.textSecondary, fontSize: 11),
         textAlign: TextAlign.center,
       ),

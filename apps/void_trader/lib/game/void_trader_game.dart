@@ -476,6 +476,8 @@ class VoidTraderGame extends FlameGame
     spaceWorld = SpaceWorld(
       system: space.system,
       asteroids: space.asteroids,
+      lanes: space.lanes,
+      laneTravel: () => space.laneTravel,
       flight: space.flight,
       input: space.input,
       visibleRect: () => camera.visibleWorldRect,
@@ -1986,6 +1988,10 @@ class VoidTraderGame extends FlameGame
         return 'Navigationskern';
       case Resource.coal:
         return 'Kohle';
+      case Resource.crystal:
+        return 'Kristall';
+      case Resource.gas:
+        return 'Gas';
     }
   }
 
