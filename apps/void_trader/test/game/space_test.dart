@@ -182,26 +182,31 @@ void main() {
   });
 
   group('Stationen', () {
-    test('Andocken, verkaufen, Vorräte kaufen, tanken, abdocken', () async {
+    test('Andocken, kaufen, verkaufen, tanken, abdocken', () async {
       final game = await gameInSpace();
       placeShipNear(game, 'trading-station');
       expect(game.spaceInteractionHint, contains('Andocken'));
       expect(game.spaceInteract(), isTrue);
       expect(game.space.dockedAt, 'trading-station');
-      expect(game.stationPanel!.title, 'Handelsstation Kepler');
+      final menu = game.stationMenu!;
+      expect(menu.title, 'Handelsstation Kepler');
+      expect(menu.goods.map((g) => g.resource), contains(Resource.food));
+
+      final market = stationMarketFor('trading-station');
+      game.inventory.add(Resource.credits, 100);
+      expect(game.buyAtStation(Resource.food, 5), 5);
+      expect(game.ship.cargo.count(Resource.food), 5);
+      expect(game.inventory.count(Resource.credits), 100 - 5 * market.sells[Resource.food]!);
 
       game.ship.cargo.add(Resource.stone, 4);
-      final earned = game.sellDockedShipCargo();
-      expect(earned, 4 * stationSellPrices[Resource.stone]!);
-
-      game.inventory.add(Resource.credits, 1000);
-      final spent = game.buyStationSupplies();
-      expect(spent, greaterThan(0));
+      expect(game.sellAtStation(Resource.stone, 3), 3 * market.buys[Resource.stone]!);
+      expect(game.ship.cargo.count(Resource.stone), 1);
 
       game.ship.cargo.remove(Resource.fuel, game.ship.cargo.count(Resource.fuel));
+      game.inventory.add(Resource.credits, 1000);
       final credits = game.inventory.count(Resource.credits);
       expect(game.refuel(), Ship.fuelCapacity);
-      expect(game.inventory.count(Resource.credits), credits - Ship.fuelCapacity * VoidTraderSpace.fuelPrice);
+      expect(game.inventory.count(Resource.credits), credits - Ship.fuelCapacity * stationFuelPriceFor('trading-station'));
 
       fly(game, 1, thrust: 1);
       expect(game.space.flight.speed, 0, reason: 'angedockt bewegt sich nichts');
@@ -209,33 +214,51 @@ void main() {
       expect(game.space.docked, isFalse);
     });
 
-    test('der Außenposten zahlt besser', () async {
+    test('kaufen und verkaufen sind innerhalb einer Station nie ein Gewinn', () {
+      for (final market in stationMarkets.values) {
+        for (final entry in market.sells.entries) {
+          final buyBack = market.buys[entry.key];
+          if (buyBack != null) expect(buyBack, lessThan(entry.value), reason: '${entry.key}');
+        }
+      }
+    });
+
+    test('Handel zwischen Stationen lohnt sich: der Außenposten zahlt mehr für Erz und Nahrung', () async {
+      final kepler = stationMarketFor('trading-station');
+      final outpost = stationMarketFor('outpost-station');
+      expect(outpost.buys[Resource.ore]!, greaterThan(kepler.buys[Resource.ore]!));
+      expect(outpost.buys[Resource.food]!, greaterThan(kepler.sells[Resource.food]!));
+
       final game = await gameInSpace();
       placeShipNear(game, 'outpost-station');
       expect(game.spaceInteract(), isTrue);
-      game.ship.cargo.add(Resource.stone, 4);
-      expect(game.sellDockedShipCargo(), (4 * stationSellPrices[Resource.stone]! * 1.5).round());
+      game.ship.cargo.add(Resource.ore, 4);
+      expect(game.sellDockedShipCargo(), 4 * outpost.buys[Resource.ore]!);
     });
 
     test('ohne Andocken kein Handel', () async {
       final game = await gameInSpace();
       game.ship.cargo.add(Resource.stone, 5);
+      game.inventory.add(Resource.credits, 100);
       expect(game.sellDockedShipCargo(), 0);
-      expect(game.buyStationSupplies(), 0);
+      expect(game.buyAtStation(Resource.food, 1), 0);
+      expect(game.sellAtStation(Resource.stone, 1), 0);
       expect(game.refuel(), 0);
       expect(game.ship.cargo.count(Resource.stone), 5);
     });
 
-    test('zu wenig Laderaum oder Credits: kein Kauf', () async {
+    test('Credits und Laderaum begrenzen den Kauf', () async {
       final game = await gameInSpace();
       placeShipNear(game, 'trading-station');
       game.spaceInteract();
-      expect(game.buyStationSupplies(), 0);
+      expect(game.buyAtStation(Resource.food, 1), 0);
       expect(game.feedbackMessage.value, contains('Nicht genug Credits'));
       game.inventory.add(Resource.credits, 1000);
-      game.ship.cargo.add(Resource.ore, game.ship.cargoCapacity - 5);
-      expect(game.buyStationSupplies(), 0);
+      game.ship.cargo.add(Resource.ore, game.ship.cargoCapacity - 3);
+      expect(game.buyAtStation(Resource.food, 5), 3);
+      expect(game.buyAtStation(Resource.food, 1), 0);
       expect(game.feedbackMessage.value, contains('Laderaum voll'));
+      expect(game.buyAtStation(Resource.crystal, 1), 0, reason: 'Kristall verkauft die Handelsstation nicht');
     });
 
     test('Gasriese, fremde Planeten und Sternentor geben Hinweise', () async {
@@ -249,6 +272,63 @@ void main() {
       placeShipNear(game, 'ferrum');
       expect(game.spaceInteract(), isFalse);
       expect(game.feedbackMessage.value, contains('Landezonen'));
+    });
+  });
+
+  group('Reiserouten', () {
+    void placeAtRing(VoidTraderGame game, String laneId, int index, {bool facingForward = true}) {
+      final lane = game.space.lane(laneId)!;
+      final ring = lane.rings[index];
+      game.space.flight
+        ..x = ring.x
+        ..y = ring.y
+        ..vx = 0
+        ..vy = 0
+        ..angle = facingForward ? lane.angle : lane.angle + 3.14159;
+    }
+
+    test('am Ring einsteigen, mit hoher Geschwindigkeit bis zum Ende fahren', () async {
+      final game = await gameInSpace();
+      placeAtRing(game, 'titanor-route', 0);
+      expect(game.spaceInteractionHint, contains('Titanor'));
+      expect(game.spaceInteract(), isTrue);
+      expect(game.space.inLane, isTrue);
+      final fuel = game.ship.cargo.count(Resource.fuel);
+      fly(game, 2);
+      expect(game.space.flight.speed, greaterThan(1000));
+      fly(game, 20);
+      expect(game.space.inLane, isFalse);
+      final titanor = game.space.system.body('titanor')!;
+      expect(titanor.distanceTo(game.space.flight.x, game.space.flight.y), lessThan(titanor.radius + 600));
+      expect(game.ship.cargo.count(Resource.fuel), fuel, reason: 'Routen kosten keinen Treibstoff');
+    });
+
+    test('unterwegs aussteigen; mit der Nase nach hinten geht es zurück', () async {
+      final game = await gameInSpace();
+      final lane = game.space.lane('titanor-route')!;
+      placeAtRing(game, 'titanor-route', 3, facingForward: false);
+      expect(game.spaceInteract(), isTrue);
+      expect(game.space.laneTravel!.direction, -1);
+      fly(game, 0.5);
+      expect(game.space.laneTravel!.position, lessThan(lane.ringPosition(lane.rings[3])));
+      expect(game.spaceInteract(), isTrue, reason: 'E steigt aus');
+      expect(game.space.inLane, isFalse);
+      expect(game.space.lanesExited, 1);
+      expect(game.space.flight.speed, greaterThan(100));
+    });
+
+    test('am letzten Ring geht es immer zurück', () async {
+      final game = await gameInSpace();
+      final lane = game.space.lane('sandor-route')!;
+      placeAtRing(game, 'sandor-route', lane.rings.length - 1);
+      game.spaceInteract();
+      expect(game.space.laneTravel!.direction, -1);
+    });
+
+    test('das Radar zeigt Ringe in der Nähe', () async {
+      final game = await gameInSpace();
+      placeAtRing(game, 'titanor-route', 1);
+      expect(game.radarContacts().any((c) => c.kind == RadarKind.ring), isTrue);
     });
   });
 
@@ -275,6 +355,19 @@ void main() {
       placeShipNear(game, 'trading-station');
       fly(game, 0.1);
       expect(game.spaceTutorial.currentStep!.title, 'Andocken');
+      game.spaceInteract();
+      fly(game, 0.1);
+      expect(game.spaceTutorial.currentStep!.title, 'Reiseroute');
+      expect(game.tutorialTargetPosition, isNotNull);
+      game.spaceInteract(); // abdocken
+      final lane = game.space.lane('titanor-route')!;
+      game.space.flight
+        ..x = lane.rings.first.x
+        ..y = lane.rings.first.y
+        ..angle = lane.angle;
+      game.spaceInteract();
+      fly(game, 0.5);
+      expect(game.spaceTutorial.currentStep!.title, 'Aussteigen');
       game.spaceInteract();
       fly(game, 0.1);
       expect(game.spaceTutorial.currentStep!.title, 'Frei fliegen');

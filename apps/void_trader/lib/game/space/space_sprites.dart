@@ -12,6 +12,15 @@ const double spacePixel = 2;
 const int shipFrames = 32;
 const double shipFrameSize = 24;
 
+/// Ring einer Reiseroute: ebenfalls 32 Drehrichtungen.
+const double laneRingSize = 32;
+
+/// Bild-Index im Drehrichtungs-Streifen für den Winkel [angle] (0 = oben).
+int rotationFrame(double angle) {
+  final turns = angle / (2 * 3.141592653589793);
+  return ((turns * shipFrames).round() % shipFrames + shipFrames) % shipFrames;
+}
+
 /// Alle Bilder der Flugszene, einmal geladen.
 class SpaceSprites {
   final Image ship;
@@ -23,6 +32,7 @@ class SpaceSprites {
   final Map<String, Image> planets;
   final Map<int, Image> asteroids;
   final List<Image> nebulae;
+  final Image laneRing;
 
   SpaceSprites._({
     required this.ship,
@@ -34,6 +44,7 @@ class SpaceSprites {
     required this.planets,
     required this.asteroids,
     required this.nebulae,
+    required this.laneRing,
   });
 
   static Future<SpaceSprites> load(StarSystem system) async {
@@ -52,6 +63,7 @@ class SpaceSprites {
       planets: planets,
       asteroids: {for (final size in const [16, 24, 32]) size: await img('asteroids_$size')},
       nebulae: [for (var i = 0; i < 3; i++) await img('nebula_$i')],
+      laneRing: await img('lane_ring'),
     );
   }
 }

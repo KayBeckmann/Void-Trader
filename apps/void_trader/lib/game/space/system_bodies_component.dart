@@ -64,7 +64,7 @@ class SystemBodiesComponent extends Component {
         case CelestialBodyType.star:
           _renderSun(canvas, body, images);
         case CelestialBodyType.station:
-          drawPixelSprite(canvas, body.priceMultiplier > 1 ? images.stationOutpost : images.stationTrade, body.x, body.y);
+          drawPixelSprite(canvas, body.variant == 1 ? images.stationOutpost : images.stationTrade, body.x, body.y);
           _renderBeacon(canvas, body);
         case CelestialBodyType.stargate:
           drawPixelSprite(canvas, images.gateRing, body.x, body.y);

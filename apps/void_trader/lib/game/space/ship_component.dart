@@ -112,8 +112,7 @@ class ShipComponent extends Component with KeyboardHandler {
         _paint,
       );
     }
-    final turns = flight.angle / (2 * math.pi);
-    final frame = ((turns * shipFrames).round() % shipFrames + shipFrames) % shipFrames;
+    final frame = rotationFrame(flight.angle);
     final src = Rect.fromLTWH(frame * shipFrameSize, 0, shipFrameSize, shipFrameSize);
     drawPixelSprite(canvas, sprites().ship, flight.x, flight.y, src: src);
   }

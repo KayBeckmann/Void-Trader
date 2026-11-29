@@ -31,8 +31,8 @@ void main() {
     await tester.pumpWidget(panel());
     expect(find.textContaining(starterSystem.name), findsOneWidget);
     expect(find.text('Handelsstation Kepler'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Sternentor'), 80, scrollable: find.byType(Scrollable).last);
     expect(find.text('Sternentor'), findsOneWidget);
-    expect(find.text('Titanor'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

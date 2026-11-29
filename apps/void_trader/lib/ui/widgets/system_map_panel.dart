@@ -58,7 +58,7 @@ class SystemMapPanel extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(color: VtColors.textPrimary, fontSize: 18, fontWeight: FontWeight.bold),
                         ),
-                        const Text('Tippe ein Ziel an · Mausrad/zwei Finger zoomen · M/Esc schließt', style: TextStyle(color: VtColors.textMuted, fontSize: 12)),
+                        const Text('Grün: Reiserouten · Tippe ein Ziel an · Mausrad/zwei Finger zoomen · M/Esc schließt', style: TextStyle(color: VtColors.textMuted, fontSize: 12)),
                       ],
                     ),
                   ),
@@ -264,6 +264,13 @@ class _SystemMapPainter extends CustomPainter {
       }
     }
     canvas.drawCircle(center, system.boundaryRadius * projection.scale, orbit..color = const Color(0x33E44537));
+
+    final lanePaint = Paint()
+      ..color = const Color(0xAA43E1B3)
+      ..strokeWidth = 2 / z;
+    for (final lane in system.buildLanes()) {
+      canvas.drawLine(projection.toScreen(lane.startX, lane.startY), projection.toScreen(lane.endX, lane.endY), lanePaint);
+    }
 
     for (final body in system.bodies) {
       final p = projection.toScreen(body.x, body.y);

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'asteroid_field.dart';
 import 'celestial_body.dart';
+import 'trade_lane.dart';
 
 /// Ein ringförmiger Asteroidengürtel um die Systemmitte.
 class AsteroidBelt {
@@ -30,6 +31,9 @@ class StarSystem {
   final List<CelestialBody> bodies;
   final List<AsteroidBelt> belts;
 
+  /// Reiserouten (Ringketten) zwischen Körpern.
+  final List<LaneRoute> routes;
+
   /// Bis hierher reicht das System; weiter draußen zieht der Bordcomputer
   /// das Schiff sanft zurück.
   final double boundaryRadius;
@@ -39,6 +43,7 @@ class StarSystem {
     required this.name,
     required this.bodies,
     this.belts = const [],
+    this.routes = const [],
     this.boundaryRadius = 15000,
   });
 
@@ -72,12 +77,26 @@ class StarSystem {
     return best;
   }
 
-  /// Alle Asteroiden aller Gürtel, ohne die Umgebung von Körpern (Stationen
-  /// im Gürtel bleiben frei anfliegbar).
-  List<Asteroid> generateAsteroids() => [
-    for (final belt in belts)
-      ...generateBeltAsteroids(belt, keepClear: [for (final b in bodies) (x: b.x, y: b.y, radius: b.radius + 260)]),
+  /// Baut die Ringketten aller [routes].
+  List<TradeLane> buildLanes() => [
+    for (final route in routes)
+      if (body(route.fromId) case final from?)
+        if (body(route.toId) case final to?) TradeLane.between(route, from, to),
   ];
+
+  /// Alle Asteroiden aller Gürtel, ohne die Umgebung von Körpern (Stationen
+  /// im Gürtel bleiben frei anfliegbar) und ohne die Reiserouten.
+  List<Asteroid> generateAsteroids() {
+    final lanes = buildLanes();
+    return [
+      for (final belt in belts)
+        ...generateBeltAsteroids(
+          belt,
+          keepClear: [for (final b in bodies) (x: b.x, y: b.y, radius: b.radius + 260)],
+          keepClearOf: (x, y) => lanes.any((lane) => lane.distanceTo(x, y) < 220),
+        ),
+    ];
+  }
 }
 
 /// Das Startsystem (Weltraum-Roadmap 29.11.2026): Sonne, Heimatwelt mit
@@ -88,6 +107,14 @@ const starterSystem = StarSystem(
   name: 'Kepler-9-System',
   boundaryRadius: 15000,
   belts: [AsteroidBelt(innerRadius: 5700, outerRadius: 6700, count: 460, seed: 9)],
+  routes: [
+    LaneRoute(id: 'sandor-route', name: 'Sandor-Route', fromId: 'trading-station', toId: 'sandor'),
+    LaneRoute(id: 'belt-route', name: 'Gürtel-Route', fromId: 'trading-station', toId: 'outpost-station'),
+    LaneRoute(id: 'titanor-route', name: 'Titanor-Route', fromId: 'trading-station', toId: 'titanor'),
+    LaneRoute(id: 'gate-route', name: 'Tor-Route', fromId: 'titanor', toId: 'stargate'),
+    LaneRoute(id: 'ferrum-route', name: 'Ferrum-Route', fromId: 'home-planet', toId: 'ferrum'),
+    LaneRoute(id: 'glacis-route', name: 'Glacis-Route', fromId: 'outpost-station', toId: 'glacis'),
+  ],
   bodies: [
     CelestialBody(
       id: 'kepler-9',
@@ -125,7 +152,7 @@ const starterSystem = StarSystem(
       x: 3060,
       y: 120,
       radius: 44,
-      description: 'Markt und Treibstoff',
+      description: 'Großer Markt, Treibstoff, Ausrüster',
     ),
     CelestialBody(
       id: 'ferrum',
@@ -154,8 +181,8 @@ const starterSystem = StarSystem(
       x: -4300,
       y: -4400,
       radius: 40,
-      priceMultiplier: 1.5,
-      description: 'Bergbau-Außenposten, zahlt gut',
+      variant: 1,
+      description: 'Bergbau-Außenposten: kauft Erz und Kristall, braucht Nahrung',
     ),
     CelestialBody(
       id: 'titanor',

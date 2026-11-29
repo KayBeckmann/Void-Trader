@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:vt_system/vt_system.dart';
 
 import '../tutorial_marker_component.dart';
+import 'lane_layer_component.dart';
 import 'ship_component.dart';
 import 'space_sprites.dart';
 import 'starfield_component.dart';
@@ -14,6 +15,8 @@ import 'system_bodies_component.dart';
 class SpaceWorld extends World {
   final StarSystem system;
   final List<Asteroid> asteroids;
+  final List<TradeLane> lanes;
+  final LaneTravel? Function() laneTravel;
   final ShipFlight flight;
   final FlightInput input;
   final Rect Function() visibleRect;
@@ -27,6 +30,8 @@ class SpaceWorld extends World {
   SpaceWorld({
     required this.system,
     required this.asteroids,
+    required this.lanes,
+    required this.laneTravel,
     required this.flight,
     required this.input,
     required this.visibleRect,
@@ -54,6 +59,7 @@ class SpaceWorld extends World {
         shipPosition: () => Vector2(flight.x, flight.y),
         navTarget: navTargetId,
       ),
+      LaneLayerComponent(lanes: lanes, sprites: spritesNow, visibleRect: visibleRect, travel: laneTravel),
       AsteroidLayerComponent(asteroids: asteroids, sprites: spritesNow, visibleRect: visibleRect),
       ShipComponent(flight: flight, input: input, sprites: spritesNow, isActive: isActive, onAction: onAction, sputtering: sputtering),
       TutorialMarkerComponent(

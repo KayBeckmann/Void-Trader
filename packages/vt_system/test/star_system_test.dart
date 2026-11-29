@@ -74,9 +74,8 @@ void main() {
       expect(gate.distanceTo(0, 0), greaterThan(starterSystem.boundaryRadius * 0.8));
     });
 
-    test('Preisfaktor ist standardmäßig 1, der Außenposten zahlt mehr', () {
-      expect(starterSystem.body('trading-station')!.priceMultiplier, 1.0);
-      expect(starterSystem.body('outpost-station')!.priceMultiplier, greaterThan(1.0));
+    test('die beiden Stationen sehen unterschiedlich aus', () {
+      expect(starterSystem.body('trading-station')!.variant, isNot(starterSystem.body('outpost-station')!.variant));
     });
   });
 

@@ -63,9 +63,8 @@ class CelestialBody {
   /// Aussehen eines Planeten oder Mondes; `null` bei Sonne, Station, Tor.
   final PlanetKind? kind;
 
-  /// Preisfaktor an Stationen (1.0 = Standardpreise). vt_system kennt keine
-  /// Ressourcen; die Umrechnung in Credits macht die Spielschicht.
-  final double priceMultiplier;
+  /// Sprite-Variante (Stationen: 0 Handelsstation, 1 Bergbau-Außenposten).
+  final int variant;
 
   /// Kurzbeschreibung für Karte und Radar.
   final String description;
@@ -78,9 +77,9 @@ class CelestialBody {
     required this.y,
     this.radius = 40,
     this.kind,
-    this.priceMultiplier = 1.0,
+    this.variant = 0,
     this.description = '',
-  }) : assert(priceMultiplier > 0, 'priceMultiplier muss positiv sein');
+  });
 
   /// Abstand zum Punkt ([px], [py]) von der Mitte aus.
   double distanceTo(double px, double py) {
