@@ -1,12 +1,12 @@
 {
-    "name": "void_trader",
-    "short_name": "void_trader",
+    "name": "Void Trader",
+    "short_name": "Void Trader",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#0A0C18",
+    "theme_color": "#0A0C18",
+    "description": "Vom gestrandeten Siedler zum Händler im All — Pixel-Art-Aufbauspiel mit Drohnen, Außenposten und Raumflug.",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

@@ -119,6 +119,8 @@ class _ResumeDialog extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                Image.asset('assets/app_icon.png', width: 96, height: 96, filterQuality: FilterQuality.none),
+                const SizedBox(height: VtSpacing.sm),
                 const Text(
                   'Void Trader',
                   style: TextStyle(color: VtColors.accentAmber, fontSize: 22, fontWeight: FontWeight.bold),

@@ -185,6 +185,11 @@ derselben Palette (Weltraum: `tools/art/space_art.py`).
 16 px je Kachel, ganzzahlig skaliert. Das Skript spiegelt `assets/pixel-art/`
 nach `apps/void_trader/assets/pixel-art/`.
 
+Das App-Icon (32×32 Pixel, Pionier über der Heimatwelt) erzeugt
+`python3 tools/art/app_icon.py` und schreibt es in alle Zielgrößen: Android
+(`ic_launcher` + adaptives Icon), Web (Favicon, PWA-Icons inkl. maskierbar),
+Linux-Fenster und `assets/app_icon.png` für den Startdialog.
+
 ## Tasten
 
 WASD laufen · E/Klick benutzen und reden · Leertaste abbauen · N Acker ·
