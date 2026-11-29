@@ -1,7 +1,7 @@
 part of '../void_trader_game.dart';
 
 /// Wo der Spieler gerade ist: zu Fuß auf dem Planeten oder im Schiff.
-enum GameMode { planet, space }
+enum GameMode { planet, space, expedition }
 
 /// Zustand der Flugszene (Weltraum-Roadmap 29.11.2026): Schiffsposition,
 /// Eingaben, Andockstatus, Navigationsziel und die Asteroiden des Systems.
@@ -276,11 +276,11 @@ extension VoidTraderSpace on VoidTraderGame {
   }
 
   /// Setzt das Schiff neben [body] in den Weltraum, mit der Nase zur
-  /// Handelsstation.
-  void _enterSpaceNear(CelestialBody body) {
+  /// Handelsstation bzw. ([faceAway]) von der Sonne weg.
+  void _enterSpaceNear(CelestialBody body, {bool faceAway = false}) {
     final station = space.system.stations.first;
-    final dx = station.x - body.x;
-    final dy = station.y - body.y;
+    final dx = faceAway ? body.x : station.x - body.x;
+    final dy = faceAway ? body.y : station.y - body.y;
     final length = math.sqrt(dx * dx + dy * dy);
     final flight = space.flight
       ..x = body.x + dx / length * (body.radius + 70)
@@ -329,8 +329,7 @@ extension VoidTraderSpace on VoidTraderGame {
         return landOnHomePlanet();
       case CelestialBodyType.planet:
       case CelestialBodyType.moon:
-        feedbackMessage.value = '${body.name}: Landezonen auf anderen Welten kommen bald.';
-        return false;
+        return landOnPlanet(body);
       case CelestialBodyType.gasGiant:
         feedbackMessage.value = '${body.name}: Gas schöpfen kann man mit einem Gas-Sammler (Modul).';
         return false;
@@ -380,7 +379,11 @@ extension VoidTraderSpace on VoidTraderGame {
     openBuilding.value = null;
     dialog.value = null;
     if (activeTool.value == ToolMode.build) closeBuildMenu();
-    camera.world = next == GameMode.space ? spaceWorld : world;
+    camera.world = switch (next) {
+      GameMode.space => spaceWorld,
+      GameMode.expedition => expeditionWorld,
+      GameMode.planet => world,
+    };
     if (hasLayout) {
       camera.viewfinder.zoom = next == GameMode.space ? spaceZoomForWidth(size.x) : VoidTraderGame.zoomForWidth(size.x);
     }
@@ -487,7 +490,7 @@ extension VoidTraderSpace on VoidTraderGame {
     return switch (body.type) {
       CelestialBodyType.station => '[E] Andocken: ${body.name}',
       CelestialBodyType.homePlanet => '[E] Landen: ${body.name}',
-      CelestialBodyType.planet || CelestialBodyType.moon => '${body.name} — Landezone folgt',
+      CelestialBodyType.planet || CelestialBodyType.moon => '[E] Landen: ${body.name} (Landezone)',
       CelestialBodyType.gasGiant => '${body.name} — Gas-Sammler nötig',
       CelestialBodyType.stargate => 'Sternentor — Gate-Lizenz erforderlich',
       CelestialBodyType.star => null,
@@ -636,6 +639,8 @@ extension VoidTraderSpace on VoidTraderGame {
   /// Spielstand der Flugszene.
   Map<String, Object?> spaceToJson() => {
     'inSpace': inSpace,
+    'expedition': expedition?.body.id,
+    'zones': expeditionsToJson(),
     'x': space.flight.x,
     'y': space.flight.y,
     'angle': space.flight.angle,
@@ -681,6 +686,13 @@ extension VoidTraderSpace on VoidTraderGame {
     final tutorialJson = json['tutorial'];
     if (tutorialJson is Map) spaceTutorial.restoreFromJson(tutorialJson.cast<String, dynamic>());
     space.shield = shipStats.shieldCapacity;
+    final zones = json['zones'];
+    if (zones is Map) restoreExpeditionsFromJson(zones.cast<String, dynamic>());
+    final zoneBody = json['expedition'] is String ? space.system.body(json['expedition'] as String) : null;
+    if (zoneBody != null && launched) {
+      landOnPlanet(zoneBody);
+      return;
+    }
     if (json['inSpace'] == true && launched) {
       _setMode(GameMode.space);
       _snapSpaceCamera(flight);

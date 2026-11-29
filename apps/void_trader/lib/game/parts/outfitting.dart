@@ -78,7 +78,8 @@ extension VoidTraderOutfitting on VoidTraderGame {
 
   /// Darf gerade umgerüstet werden? Angedockt an einer Station oder im Dorf
   /// an der Werft, solange das Schiff auf dem Landepad steht.
-  bool get canOutfit => (inSpace && space.docked) || (!inSpace && shipAssembled && _nearestBuilding(BuildingType.shipyard, 3) != null);
+  bool get canOutfit =>
+      (inSpace && space.docked) || (mode.value == GameMode.planet && shipAssembled && _nearestBuilding(BuildingType.shipyard, 3) != null);
 
   /// Übernimmt Kennwerte, die anderswo gespeichert sind (Laderaum).
   void applyLoadout() {

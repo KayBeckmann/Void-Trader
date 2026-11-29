@@ -869,6 +869,1266 @@
         16
       ],
       "source": "kenney_pixel_shmup#7,4,5,6,8"
+    },
+    "biomes/desert/tiles/cave_floor_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/cave_floor_0.png (desert)"
+    },
+    "biomes/desert/tiles/cave_floor_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/cave_floor_1.png (desert)"
+    },
+    "biomes/desert/tiles/cave_floor_2.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/cave_floor_2.png (desert)"
+    },
+    "biomes/desert/tiles/dirt.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/dirt.png (desert)"
+    },
+    "biomes/desert/tiles/empty.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/empty.png (desert)"
+    },
+    "biomes/desert/tiles/farmland.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/farmland.png (desert)"
+    },
+    "biomes/desert/tiles/grass_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/grass_0.png (desert)"
+    },
+    "biomes/desert/tiles/grass_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/grass_1.png (desert)"
+    },
+    "biomes/desert/tiles/grass_2.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/grass_2.png (desert)"
+    },
+    "biomes/desert/tiles/grass_3.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/grass_3.png (desert)"
+    },
+    "biomes/desert/tiles/path_stone.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/path_stone.png (desert)"
+    },
+    "biomes/desert/tiles/rock_wall_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/rock_wall_0.png (desert)"
+    },
+    "biomes/desert/tiles/rock_wall_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/rock_wall_1.png (desert)"
+    },
+    "biomes/desert/tiles/slope.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/slope.png (desert)"
+    },
+    "biomes/desert/tiles/water_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/water_0.png (desert)"
+    },
+    "biomes/desert/tiles/water_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/water_1.png (desert)"
+    },
+    "biomes/desert/overlays/foam_e.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/foam_e.png (desert)"
+    },
+    "biomes/desert/overlays/foam_n.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/foam_n.png (desert)"
+    },
+    "biomes/desert/overlays/foam_s.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/foam_s.png (desert)"
+    },
+    "biomes/desert/overlays/foam_w.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/foam_w.png (desert)"
+    },
+    "biomes/desert/overlays/fringe_e.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/fringe_e.png (desert)"
+    },
+    "biomes/desert/overlays/fringe_n.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/fringe_n.png (desert)"
+    },
+    "biomes/desert/overlays/fringe_s.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/fringe_s.png (desert)"
+    },
+    "biomes/desert/overlays/fringe_w.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/fringe_w.png (desert)"
+    },
+    "biomes/desert/overlays/nub_ne.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/nub_ne.png (desert)"
+    },
+    "biomes/desert/overlays/nub_nw.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/nub_nw.png (desert)"
+    },
+    "biomes/desert/overlays/nub_se.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/nub_se.png (desert)"
+    },
+    "biomes/desert/overlays/nub_sw.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/nub_sw.png (desert)"
+    },
+    "biomes/desert/objects/barrel.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/barrel.png (desert)"
+    },
+    "biomes/desert/objects/beehive.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/beehive.png (desert)"
+    },
+    "biomes/desert/objects/bush.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/bush.png (desert)"
+    },
+    "biomes/desert/objects/cave_entrance.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/cave_entrance.png (desert)"
+    },
+    "biomes/desert/objects/coal.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/coal.png (desert)"
+    },
+    "biomes/desert/objects/mushroom.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/mushroom.png (desert)"
+    },
+    "biomes/desert/objects/ore.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/ore.png (desert)"
+    },
+    "biomes/desert/objects/rock_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/rock_0.png (desert)"
+    },
+    "biomes/desert/objects/rock_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/rock_1.png (desert)"
+    },
+    "biomes/desert/objects/sprout.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/sprout.png (desert)"
+    },
+    "biomes/desert/objects/tree_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/tree_0.png (desert)"
+    },
+    "biomes/desert/objects/tree_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/tree_1.png (desert)"
+    },
+    "biomes/desert/objects/tree_2.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/tree_2.png (desert)"
+    },
+    "biomes/desert/objects/tree_3.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/tree_3.png (desert)"
+    },
+    "biomes/desert/objects/tree_autumn_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/tree_autumn_0.png (desert)"
+    },
+    "biomes/desert/objects/tree_autumn_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/tree_autumn_1.png (desert)"
+    },
+    "biomes/desert/objects/tree_autumn_2.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/tree_autumn_2.png (desert)"
+    },
+    "biomes/ice/tiles/cave_floor_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/cave_floor_0.png (ice)"
+    },
+    "biomes/ice/tiles/cave_floor_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/cave_floor_1.png (ice)"
+    },
+    "biomes/ice/tiles/cave_floor_2.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/cave_floor_2.png (ice)"
+    },
+    "biomes/ice/tiles/dirt.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/dirt.png (ice)"
+    },
+    "biomes/ice/tiles/empty.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/empty.png (ice)"
+    },
+    "biomes/ice/tiles/farmland.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/farmland.png (ice)"
+    },
+    "biomes/ice/tiles/grass_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/grass_0.png (ice)"
+    },
+    "biomes/ice/tiles/grass_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/grass_1.png (ice)"
+    },
+    "biomes/ice/tiles/grass_2.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/grass_2.png (ice)"
+    },
+    "biomes/ice/tiles/grass_3.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/grass_3.png (ice)"
+    },
+    "biomes/ice/tiles/path_stone.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/path_stone.png (ice)"
+    },
+    "biomes/ice/tiles/rock_wall_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/rock_wall_0.png (ice)"
+    },
+    "biomes/ice/tiles/rock_wall_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/rock_wall_1.png (ice)"
+    },
+    "biomes/ice/tiles/slope.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/slope.png (ice)"
+    },
+    "biomes/ice/tiles/water_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/water_0.png (ice)"
+    },
+    "biomes/ice/tiles/water_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/water_1.png (ice)"
+    },
+    "biomes/ice/overlays/foam_e.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/foam_e.png (ice)"
+    },
+    "biomes/ice/overlays/foam_n.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/foam_n.png (ice)"
+    },
+    "biomes/ice/overlays/foam_s.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/foam_s.png (ice)"
+    },
+    "biomes/ice/overlays/foam_w.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/foam_w.png (ice)"
+    },
+    "biomes/ice/overlays/fringe_e.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/fringe_e.png (ice)"
+    },
+    "biomes/ice/overlays/fringe_n.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/fringe_n.png (ice)"
+    },
+    "biomes/ice/overlays/fringe_s.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/fringe_s.png (ice)"
+    },
+    "biomes/ice/overlays/fringe_w.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/fringe_w.png (ice)"
+    },
+    "biomes/ice/overlays/nub_ne.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/nub_ne.png (ice)"
+    },
+    "biomes/ice/overlays/nub_nw.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/nub_nw.png (ice)"
+    },
+    "biomes/ice/overlays/nub_se.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/nub_se.png (ice)"
+    },
+    "biomes/ice/overlays/nub_sw.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/nub_sw.png (ice)"
+    },
+    "biomes/ice/objects/barrel.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/barrel.png (ice)"
+    },
+    "biomes/ice/objects/beehive.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/beehive.png (ice)"
+    },
+    "biomes/ice/objects/bush.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/bush.png (ice)"
+    },
+    "biomes/ice/objects/cave_entrance.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/cave_entrance.png (ice)"
+    },
+    "biomes/ice/objects/coal.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/coal.png (ice)"
+    },
+    "biomes/ice/objects/mushroom.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/mushroom.png (ice)"
+    },
+    "biomes/ice/objects/ore.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/ore.png (ice)"
+    },
+    "biomes/ice/objects/rock_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/rock_0.png (ice)"
+    },
+    "biomes/ice/objects/rock_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/rock_1.png (ice)"
+    },
+    "biomes/ice/objects/sprout.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/sprout.png (ice)"
+    },
+    "biomes/ice/objects/tree_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/tree_0.png (ice)"
+    },
+    "biomes/ice/objects/tree_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/tree_1.png (ice)"
+    },
+    "biomes/ice/objects/tree_2.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/tree_2.png (ice)"
+    },
+    "biomes/ice/objects/tree_3.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/tree_3.png (ice)"
+    },
+    "biomes/ice/objects/tree_autumn_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/tree_autumn_0.png (ice)"
+    },
+    "biomes/ice/objects/tree_autumn_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/tree_autumn_1.png (ice)"
+    },
+    "biomes/ice/objects/tree_autumn_2.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/tree_autumn_2.png (ice)"
+    },
+    "biomes/volcanic/tiles/cave_floor_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/cave_floor_0.png (volcanic)"
+    },
+    "biomes/volcanic/tiles/cave_floor_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/cave_floor_1.png (volcanic)"
+    },
+    "biomes/volcanic/tiles/cave_floor_2.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/cave_floor_2.png (volcanic)"
+    },
+    "biomes/volcanic/tiles/dirt.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/dirt.png (volcanic)"
+    },
+    "biomes/volcanic/tiles/empty.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/empty.png (volcanic)"
+    },
+    "biomes/volcanic/tiles/farmland.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/farmland.png (volcanic)"
+    },
+    "biomes/volcanic/tiles/grass_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/grass_0.png (volcanic)"
+    },
+    "biomes/volcanic/tiles/grass_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/grass_1.png (volcanic)"
+    },
+    "biomes/volcanic/tiles/grass_2.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/grass_2.png (volcanic)"
+    },
+    "biomes/volcanic/tiles/grass_3.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/grass_3.png (volcanic)"
+    },
+    "biomes/volcanic/tiles/path_stone.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/path_stone.png (volcanic)"
+    },
+    "biomes/volcanic/tiles/rock_wall_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/rock_wall_0.png (volcanic)"
+    },
+    "biomes/volcanic/tiles/rock_wall_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/rock_wall_1.png (volcanic)"
+    },
+    "biomes/volcanic/tiles/slope.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/slope.png (volcanic)"
+    },
+    "biomes/volcanic/tiles/water_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/water_0.png (volcanic)"
+    },
+    "biomes/volcanic/tiles/water_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/water_1.png (volcanic)"
+    },
+    "biomes/volcanic/overlays/foam_e.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/foam_e.png (volcanic)"
+    },
+    "biomes/volcanic/overlays/foam_n.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/foam_n.png (volcanic)"
+    },
+    "biomes/volcanic/overlays/foam_s.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/foam_s.png (volcanic)"
+    },
+    "biomes/volcanic/overlays/foam_w.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/foam_w.png (volcanic)"
+    },
+    "biomes/volcanic/overlays/fringe_e.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/fringe_e.png (volcanic)"
+    },
+    "biomes/volcanic/overlays/fringe_n.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/fringe_n.png (volcanic)"
+    },
+    "biomes/volcanic/overlays/fringe_s.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/fringe_s.png (volcanic)"
+    },
+    "biomes/volcanic/overlays/fringe_w.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/fringe_w.png (volcanic)"
+    },
+    "biomes/volcanic/overlays/nub_ne.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/nub_ne.png (volcanic)"
+    },
+    "biomes/volcanic/overlays/nub_nw.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/nub_nw.png (volcanic)"
+    },
+    "biomes/volcanic/overlays/nub_se.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/nub_se.png (volcanic)"
+    },
+    "biomes/volcanic/overlays/nub_sw.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/nub_sw.png (volcanic)"
+    },
+    "biomes/volcanic/objects/barrel.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/barrel.png (volcanic)"
+    },
+    "biomes/volcanic/objects/beehive.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/beehive.png (volcanic)"
+    },
+    "biomes/volcanic/objects/bush.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/bush.png (volcanic)"
+    },
+    "biomes/volcanic/objects/cave_entrance.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/cave_entrance.png (volcanic)"
+    },
+    "biomes/volcanic/objects/coal.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/coal.png (volcanic)"
+    },
+    "biomes/volcanic/objects/mushroom.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/mushroom.png (volcanic)"
+    },
+    "biomes/volcanic/objects/ore.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/ore.png (volcanic)"
+    },
+    "biomes/volcanic/objects/rock_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/rock_0.png (volcanic)"
+    },
+    "biomes/volcanic/objects/rock_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/rock_1.png (volcanic)"
+    },
+    "biomes/volcanic/objects/sprout.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/sprout.png (volcanic)"
+    },
+    "biomes/volcanic/objects/tree_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/tree_0.png (volcanic)"
+    },
+    "biomes/volcanic/objects/tree_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/tree_1.png (volcanic)"
+    },
+    "biomes/volcanic/objects/tree_2.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/tree_2.png (volcanic)"
+    },
+    "biomes/volcanic/objects/tree_3.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/tree_3.png (volcanic)"
+    },
+    "biomes/volcanic/objects/tree_autumn_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/tree_autumn_0.png (volcanic)"
+    },
+    "biomes/volcanic/objects/tree_autumn_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/tree_autumn_1.png (volcanic)"
+    },
+    "biomes/volcanic/objects/tree_autumn_2.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/tree_autumn_2.png (volcanic)"
+    },
+    "biomes/rocky/tiles/cave_floor_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/cave_floor_0.png (rocky)"
+    },
+    "biomes/rocky/tiles/cave_floor_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/cave_floor_1.png (rocky)"
+    },
+    "biomes/rocky/tiles/cave_floor_2.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/cave_floor_2.png (rocky)"
+    },
+    "biomes/rocky/tiles/dirt.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/dirt.png (rocky)"
+    },
+    "biomes/rocky/tiles/empty.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/empty.png (rocky)"
+    },
+    "biomes/rocky/tiles/farmland.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/farmland.png (rocky)"
+    },
+    "biomes/rocky/tiles/grass_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/grass_0.png (rocky)"
+    },
+    "biomes/rocky/tiles/grass_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/grass_1.png (rocky)"
+    },
+    "biomes/rocky/tiles/grass_2.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/grass_2.png (rocky)"
+    },
+    "biomes/rocky/tiles/grass_3.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/grass_3.png (rocky)"
+    },
+    "biomes/rocky/tiles/path_stone.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/path_stone.png (rocky)"
+    },
+    "biomes/rocky/tiles/rock_wall_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/rock_wall_0.png (rocky)"
+    },
+    "biomes/rocky/tiles/rock_wall_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/rock_wall_1.png (rocky)"
+    },
+    "biomes/rocky/tiles/slope.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/slope.png (rocky)"
+    },
+    "biomes/rocky/tiles/water_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/water_0.png (rocky)"
+    },
+    "biomes/rocky/tiles/water_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von tiles/water_1.png (rocky)"
+    },
+    "biomes/rocky/overlays/foam_e.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/foam_e.png (rocky)"
+    },
+    "biomes/rocky/overlays/foam_n.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/foam_n.png (rocky)"
+    },
+    "biomes/rocky/overlays/foam_s.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/foam_s.png (rocky)"
+    },
+    "biomes/rocky/overlays/foam_w.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/foam_w.png (rocky)"
+    },
+    "biomes/rocky/overlays/fringe_e.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/fringe_e.png (rocky)"
+    },
+    "biomes/rocky/overlays/fringe_n.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/fringe_n.png (rocky)"
+    },
+    "biomes/rocky/overlays/fringe_s.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/fringe_s.png (rocky)"
+    },
+    "biomes/rocky/overlays/fringe_w.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/fringe_w.png (rocky)"
+    },
+    "biomes/rocky/overlays/nub_ne.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/nub_ne.png (rocky)"
+    },
+    "biomes/rocky/overlays/nub_nw.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/nub_nw.png (rocky)"
+    },
+    "biomes/rocky/overlays/nub_se.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/nub_se.png (rocky)"
+    },
+    "biomes/rocky/overlays/nub_sw.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von overlays/nub_sw.png (rocky)"
+    },
+    "biomes/rocky/objects/barrel.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/barrel.png (rocky)"
+    },
+    "biomes/rocky/objects/beehive.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/beehive.png (rocky)"
+    },
+    "biomes/rocky/objects/bush.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/bush.png (rocky)"
+    },
+    "biomes/rocky/objects/cave_entrance.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/cave_entrance.png (rocky)"
+    },
+    "biomes/rocky/objects/coal.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/coal.png (rocky)"
+    },
+    "biomes/rocky/objects/mushroom.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/mushroom.png (rocky)"
+    },
+    "biomes/rocky/objects/ore.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/ore.png (rocky)"
+    },
+    "biomes/rocky/objects/rock_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/rock_0.png (rocky)"
+    },
+    "biomes/rocky/objects/rock_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/rock_1.png (rocky)"
+    },
+    "biomes/rocky/objects/sprout.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/sprout.png (rocky)"
+    },
+    "biomes/rocky/objects/tree_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/tree_0.png (rocky)"
+    },
+    "biomes/rocky/objects/tree_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/tree_1.png (rocky)"
+    },
+    "biomes/rocky/objects/tree_2.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/tree_2.png (rocky)"
+    },
+    "biomes/rocky/objects/tree_3.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/tree_3.png (rocky)"
+    },
+    "biomes/rocky/objects/tree_autumn_0.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/tree_autumn_0.png (rocky)"
+    },
+    "biomes/rocky/objects/tree_autumn_1.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/tree_autumn_1.png (rocky)"
+    },
+    "biomes/rocky/objects/tree_autumn_2.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "Farbtausch von objects/tree_autumn_2.png (rocky)"
     }
   }
 }

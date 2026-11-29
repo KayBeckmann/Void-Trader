@@ -670,3 +670,99 @@ def build_combat(ctx) -> None:
     for i, idx in enumerate(frames):
         boom.alpha_composite(shmup_tile(ctx, idx), (i * 16, 0))
     ctx.save(boom, "space/explosion.png", "kenney_pixel_shmup#7,4,5,6,8")
+
+
+# --------------------------------------------------------------------------
+# Biome der Landezonen (Etappe 5): Farbtausch der Oberflächen-Kacheln
+# --------------------------------------------------------------------------
+
+# Rampen von dunkel nach hell: Boden, Bewuchs, Wasser.
+BIOMES = {
+    "desert": {
+        "ground": [(170, 98, 66), (207, 130, 84), (234, 165, 108), (252, 188, 143)],
+        "plants": [(52, 84, 50), (78, 122, 62), (118, 158, 80), (160, 190, 100)],
+        "water": [(28, 104, 170), (0, 154, 220), (118, 228, 255), (228, 237, 249)],
+        "crystal": True,
+    },
+    "ice": {
+        "ground": [(139, 155, 180), (192, 203, 220), (215, 226, 240), (240, 246, 252)],
+        "plants": [(26, 70, 76), (37, 110, 106), (90, 160, 150), (228, 237, 249)],
+        "water": [(118, 176, 220), (160, 210, 238), (200, 232, 248), (240, 248, 255)],
+        "crystal": True,
+    },
+    "volcanic": {
+        "ground": [(40, 38, 46), (58, 54, 62), (76, 70, 78), (96, 88, 94)],
+        "plants": [(36, 28, 32), (62, 44, 44), (90, 62, 54), (120, 84, 66)],
+        "water": [(170, 52, 40), (228, 69, 55), (227, 134, 40), (253, 190, 83)],
+        "crystal": False,
+    },
+    "rocky": {
+        "ground": [(70, 82, 108), (96, 108, 134), (124, 138, 162), (156, 170, 192)],
+        "plants": [(82, 96, 124), (110, 124, 150), (139, 155, 180), (192, 203, 220)],
+        "water": [(30, 34, 56), (42, 48, 74), (56, 64, 94), (74, 84, 118)],
+        "crystal": True,
+    },
+}
+
+CRYSTAL_RAMP = [(37, 149, 106), (67, 225, 179), (118, 228, 255), (228, 237, 249)]
+
+
+def _lum(c) -> float:
+    return 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]
+
+
+def _recolor(img: Image.Image, select, ramp) -> Image.Image:
+    """Ersetzt ausgewählte Pixel je nach Helligkeit durch eine Farbrampe."""
+    out = img.copy()
+    px = out.load()
+    chosen = [(x, y) for y in range(img.height) for x in range(img.width) if px[x, y][3] and select(px[x, y])]
+    if not chosen:
+        return out
+    lums = [_lum(px[x, y]) for x, y in chosen]
+    lo, hi = min(lums), max(lums)
+    for (x, y), lum in zip(chosen, lums):
+        t = 0.5 if hi - lo < 1 else (lum - lo) / (hi - lo)
+        r, g, b = ramp[min(len(ramp) - 1, int(t * len(ramp)))]
+        px[x, y] = (r, g, b, px[x, y][3])
+    return out
+
+
+def _greenish(c) -> bool:
+    return c[1] > c[0] + 8 and c[1] >= c[2]
+
+
+def _bluish(c) -> bool:
+    return c[2] > c[0] + 20 and c[2] > c[1] - 10
+
+
+def _earthy(c) -> bool:
+    # Erde/Sand der Kenney-Palette: rötlich-orange, deutlich gesättigt.
+    return c[0] > c[1] + 25 and c[1] > c[2] and c[:3] != (63, 38, 49)
+
+
+def _dark_neutral(c) -> bool:
+    # Kohlebrocken: dunkel und kaum gesättigt, aber nicht die Konturfarbe.
+    return _lum(c) < 95 and max(c[:3]) - min(c[:3]) < 40 and c[:3] != (63, 38, 49)
+
+
+def build_biomes(ctx) -> None:
+    for biome, ramps in BIOMES.items():
+        for folder in ("tiles", "overlays", "objects"):
+            for path in sorted((ctx.OUT / folder).glob("*.png")):
+                name = path.stem
+                # Blumenwiese gibt es nur daheim: auf fremden Welten werden
+                # die Blumen-Varianten zu schlichtem Boden.
+                source = {"grass_2": "grass_1", "grass_3": "grass_0"}.get(name, name) if folder == "tiles" else name
+                img = Image.open(path.with_name(f"{source}.png")).convert("RGBA")
+                if folder == "objects" and (name.startswith("tree") or name == "bush"):
+                    img = _recolor(img, _greenish, ramps["plants"])
+                elif folder == "objects" and name == "coal" and ramps["crystal"]:
+                    img = _recolor(img, _dark_neutral, CRYSTAL_RAMP)
+                else:
+                    img = _recolor(img, _greenish, ramps["ground"])
+                    if biome != "desert" and folder == "tiles" and name in ("dirt", "farmland", "slope"):
+                        # Erde in Bodenfarbe, eine Stufe dunkler.
+                        img = _recolor(img, _earthy, ramps["ground"][:3])
+                    if name.startswith("water") or name.startswith("foam"):
+                        img = _recolor(img, _bluish, ramps["water"])
+                ctx.save(img, f"biomes/{biome}/{folder}/{path.name}", f"Farbtausch von {folder}/{path.name} ({biome})")

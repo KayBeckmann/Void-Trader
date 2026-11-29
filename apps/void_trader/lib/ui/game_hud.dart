@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../game/void_trader_game.dart';
 import 'design_tokens.dart';
+import 'expedition_hud.dart';
 import 'game_ui_state.dart';
 import 'space_hud.dart';
 import 'tool_mode.dart';
@@ -57,6 +58,7 @@ class GameHud extends StatelessWidget {
       ]),
       builder: (context, _) {
         if (game.inSpace) return SpaceHud(game: game);
+        if (game.onExpedition) return ExpeditionHud(game: game);
         if (game.showOutfitter.value) {
           if (!game.canOutfit) {
             // Weggegangen: Ausrüster schließen (nach dem Bauen des Frames).

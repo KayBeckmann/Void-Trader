@@ -177,6 +177,17 @@ class PlayerComponent extends PositionComponent with KeyboardHandler {
     return true;
   }
 
+  /// Touch-Stick: Richtung (Länge 0–1) statt Tasten.
+  void setStick(double x, double y) {
+    final direction = Vector2(x, y);
+    if (direction.length < 0.2) {
+      velocity = Vector2.zero();
+      return;
+    }
+    velocity = direction.normalized() * speed;
+    facingDirection = _cardinal(direction);
+  }
+
   bool _pressed(
     Set<LogicalKeyboardKey> keysPressed,
     LogicalKeyboardKey a,

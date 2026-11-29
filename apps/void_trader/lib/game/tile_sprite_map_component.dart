@@ -46,6 +46,15 @@ class TileSpriteMapComponent extends PositionComponent {
   /// Ausbaustufe des Forschungsterminals (eigenes Sprite je Stufe).
   final int Function()? labLevelProvider;
 
+  /// Biom einer Landezone (`desert`, `ice`, `volcanic`, `rocky`): Boden,
+  /// Bewuchs und Objekte kommen dann aus `biomes/<biom>/` (Farbtausch, siehe
+  /// tools/art/space_art.py). `null` ist die Heimatwelt.
+  final String? biome;
+
+  /// Bis zu diesem Abstand vom Ursprung (Chebyshev, in Kacheln) wird
+  /// gezeichnet; dahinter ist es dunkel. `null`: unbegrenzt.
+  final int? boundsRadius;
+
   TileSpriteMapComponent({
     required this.gameWorld,
     required this.visibleTilesProvider,
@@ -53,6 +62,8 @@ class TileSpriteMapComponent extends PositionComponent {
     this.cropStageProvider,
     this.shipAnchorProvider,
     this.labLevelProvider,
+    this.biome,
+    this.boundsRadius,
     this.tileSize = 32,
   });
 
@@ -316,7 +327,8 @@ class TileSpriteMapComponent extends PositionComponent {
   Future<void> onLoad() async {
     await super.onLoad();
     for (final file in spriteFiles) {
-      _images[file] = await Flame.images.load(file);
+      final themed = biome != null && (file.startsWith('tiles/') || file.startsWith('overlays/') || file.startsWith('objects/'));
+      _images[file] = await Flame.images.load(themed ? 'biomes/$biome/$file' : file);
     }
   }
 
@@ -348,8 +360,10 @@ class TileSpriteMapComponent extends PositionComponent {
     final z = zProvider();
     final waterFrame = (_time * 1.5).floor().isEven ? 0 : 1;
 
+    final bounds = boundsRadius;
     for (var y = view.minY; y <= view.maxY; y++) {
       for (var x = view.minX; x <= view.maxX; x++) {
+        if (bounds != null && (x.abs() > bounds || y.abs() > bounds)) continue;
         final tile = gameWorld.tileAt(x, y, z);
         final style = groundFor(tile.type, z);
         final px = x * tileSize;
