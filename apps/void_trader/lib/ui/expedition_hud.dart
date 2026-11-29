@@ -10,6 +10,7 @@ import 'widgets/feedback_toast.dart';
 import 'widgets/hud_panel.dart';
 import 'widgets/resource_bar.dart';
 import 'widgets/touch_flight_controls.dart';
+import 'widgets/zoom_control.dart';
 
 /// HUD einer Landezone (Weltraum-Roadmap 29.11.2026, Etappe 5): wo man ist,
 /// Rucksack, Hinweis, Meldungen; bei Touch Stick und Knöpfe.
@@ -58,6 +59,11 @@ class ExpeditionHud extends StatelessWidget {
                 ),
                 Positioned(
                   top: 52,
+                  right: 0,
+                  child: ZoomControl(level: game.zoomLevel.value, labels: VoidTraderGame.zoomLabels, onChange: game.changeZoom),
+                ),
+                Positioned(
+                  top: 52,
                   left: 0,
                   child: IgnorePointer(child: ResourceBar(inventory: game.inventory.snapshot, backpackUsed: game.inventory.bulkUnits)),
                 ),
@@ -102,7 +108,7 @@ class ExpeditionHud extends StatelessWidget {
                           color: VtColors.panelBackgroundSubtle,
                           bordered: false,
                           child: Text(
-                            'WASD Laufen · Leertaste Abbauen · E Fundstück/Abheben (am Schiff) · L Rucksack ins Schiff',
+                            'WASD Laufen · Leertaste Abbauen · E Fundstück/Abheben (am Schiff) · L Rucksack ins Schiff · +/− Zoom',
                             style: TextStyle(color: VtColors.textSecondary, fontSize: 11),
                           ),
                         ),

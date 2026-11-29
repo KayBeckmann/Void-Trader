@@ -385,7 +385,7 @@ extension VoidTraderSpace on VoidTraderGame {
       GameMode.planet => world,
     };
     if (hasLayout) {
-      camera.viewfinder.zoom = next == GameMode.space ? spaceZoomForWidth(size.x) : VoidTraderGame.zoomForWidth(size.x);
+      camera.viewfinder.zoom = _sceneZoom;
     }
   }
 

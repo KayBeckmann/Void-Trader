@@ -12,7 +12,9 @@ class ValueNoise2D {
 
   /// Liefert einen deterministischen, geglätteten Wert in `[0, 1)` für die
   /// gegebene (kontinuierliche) Koordinate.
-  double sample(double x, double y) {
+  /// [periodX]: Gitterperiode in x-Richtung (in Gitterzellen) — damit wird
+  /// das Rauschen in x nahtlos periodisch (umlaufende Welten).
+  double sample(double x, double y, {int? periodX}) {
     final x0 = x.floor();
     final y0 = y.floor();
     final x1 = x0 + 1;
@@ -21,10 +23,12 @@ class ValueNoise2D {
     final sx = _smooth(x - x0);
     final sy = _smooth(y - y0);
 
-    final n00 = _latticeValue(x0, y0);
-    final n10 = _latticeValue(x1, y0);
-    final n01 = _latticeValue(x0, y1);
-    final n11 = _latticeValue(x1, y1);
+    final px0 = periodX == null ? x0 : x0 % periodX;
+    final px1 = periodX == null ? x1 : x1 % periodX;
+    final n00 = _latticeValue(px0, y0);
+    final n10 = _latticeValue(px1, y0);
+    final n01 = _latticeValue(px0, y1);
+    final n11 = _latticeValue(px1, y1);
 
     final ix0 = _lerp(n00, n10, sx);
     final ix1 = _lerp(n01, n11, sx);
@@ -76,14 +80,20 @@ class NoiseField {
   final ValueNoise2D _noise;
   final double scale;
 
-  NoiseField({required int seed, this.scale = 32})
+  /// Umfang der Welt in Kacheln, wenn sie in Ost-West-Richtung umläuft;
+  /// muss ein Vielfaches von [scale] sein, damit die Naht unsichtbar bleibt.
+  final int? periodX;
+
+  NoiseField({required int seed, this.scale = 32, this.periodX})
     : assert(scale > 0, 'scale muss positiv sein'),
+      assert(periodX == null || periodX % scale == 0, 'periodX muss ein Vielfaches von scale sein'),
       _noise = ValueNoise2D(seed);
 
   /// Wert in `[0, 1)` für eine Welt-Tile-Koordinate. [zOffset] erlaubt es,
   /// pro z-Ebene ein anderes (aber weiterhin deterministisches) Muster aus
   /// demselben Feld zu ziehen, ohne echtes 3D-Noise zu benötigen.
   double valueAt(int worldX, int worldY, {double zOffset = 0}) {
-    return _noise.sample(worldX / scale, worldY / scale + zOffset);
+    final period = periodX == null ? null : (periodX! / scale).round();
+    return _noise.sample(worldX / scale, worldY / scale + zOffset, periodX: period);
   }
 }

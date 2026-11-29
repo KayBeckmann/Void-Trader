@@ -55,3 +55,4 @@ app.*.map.json
 
 # Kontaktübersicht der Pixel-Art (erzeugt)
 tools/art/out/
+/.gradle-cache/

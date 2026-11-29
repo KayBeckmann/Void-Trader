@@ -288,6 +288,8 @@ extension VoidTraderExpedition on VoidTraderGame {
       expeditionInteract();
     } else if (key == LogicalKeyboardKey.keyL) {
       loadBackpackIntoShip();
+    } else if (VoidTraderGame._isZoomKey(key) != 0) {
+      changeZoom(VoidTraderGame._isZoomKey(key));
     } else if (key == LogicalKeyboardKey.f3) {
       enableDeveloperMode();
     }

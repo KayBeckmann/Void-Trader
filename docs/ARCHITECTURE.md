@@ -133,6 +133,21 @@ also weiter, während man fliegt.
   Nebel in der Palette der Oberfläche; Sternenhimmel und Triebwerksfunken
   entstehen zur Laufzeit.
 
+## Planetenform und Zoom (29.11.2026)
+
+- **Umlaufende Welten** (`World.planet`, Kays Entscheidung „Variante 2 für
+  alle Welten“): Die Heimatwelt läuft in Ost-West-Richtung um
+  (`planetCircumference` = 1680 Kacheln, ein gemeinsames Vielfaches aller
+  Rauschskalen — das Rauschen ist in x periodisch, die Naht unsichtbar).
+  Nord und Süd enden ab |y| = 300 im Polareis (unbegehbar, davor ein
+  Schneegürtel). x-Koordinaten werden auf den Grundbereich zurückgerechnet
+  (`wrapX`); die Spielfigur wird an der Naht versetzt. Weil Reichweiten von
+  Lagern, Strom und Drohnen nicht über die Naht rechnen, wird in 24 Kacheln
+  Abstand zur Naht nicht gebaut. Spätere Kolonie-Welten nutzen dieselbe
+  Form; die Landezonen im Startsystem bleiben kleine Quadrate.
+- **Zoom**: drei Stufen auf dem Planeten und in Landezonen (Mausrad, +/−,
+  Knöpfe neben der Minikarte), möglichst mit ganzzahliger Pixelgröße.
+
 Spielstand: `lib/game/save_game.dart` sichert Änderungen gegenüber der aus
 dem Seed erzeugten Welt plus Spielerzustand (Autosave alle zwei Minuten und
 nach dem Schlafen, `shared_preferences`, im Web LocalStorage).
@@ -149,8 +164,8 @@ nach `apps/void_trader/assets/pixel-art/`.
 
 WASD laufen · E/Klick benutzen und reden · Leertaste abbauen · N Acker ·
 Q essen · Z schlafen (an der Hütte) · K Tech-Tree · H Tutorial · Esc schließen ·
-F1 Debug-Karte · F2 drei Stunden vorspulen · F3 Entwicklermodus (alles
-freigeschaltet).
++/−/Mausrad Zoom · F1 Debug-Karte · F2 drei Stunden vorspulen ·
+F3 Entwicklermodus (alles freigeschaltet).
 
 Im Schiff: W/S Schub und Bremse · A/D drehen · Leertaste Werkzeug · F Feuer ·
 R Rakete · T Raketentyp · G Drohnen ·

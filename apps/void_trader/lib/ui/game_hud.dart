@@ -19,6 +19,7 @@ import 'widgets/outfitter_view.dart';
 import 'widgets/resource_bar.dart';
 import 'widgets/tech_tree_panel.dart';
 import 'widgets/tutorial_panel.dart';
+import 'widgets/zoom_control.dart';
 import 'widgets/toolbelt_panel.dart';
 import 'widgets/top_status_bar.dart';
 
@@ -51,6 +52,7 @@ class GameHud extends StatelessWidget {
         game.showSystemMap,
         game.showOutfitter,
         game.mode,
+        game.zoomLevel,
         game.showTechTree,
         game.openBuilding,
         game.dialog,
@@ -140,6 +142,11 @@ class GameHud extends StatelessWidget {
                           ],
                         ),
                       ),
+                    ),
+                    Positioned(
+                      top: HudLayout.belowStatusBar,
+                      right: 198,
+                      child: ZoomControl(level: game.zoomLevel.value, labels: VoidTraderGame.zoomLabels, onChange: game.changeZoom),
                     ),
                     if (state.tutorialStep != null)
                       Positioned(
@@ -336,7 +343,7 @@ class _ControlsLegend extends StatelessWidget {
     bordered: false,
     child: Text(
       'WASD Laufen · E/Klick Benutzen & Reden · Leertaste Abbauen · '
-      'N Acker · Q Essen · Z Schlafen (Hütte) · K Tech-Tree · H Tutorial · Esc Schließen',
+      'N Acker · Q Essen · Z Schlafen (Hütte) · K Tech-Tree · H Tutorial · +/−/Mausrad Zoom · Esc Schließen',
       style: TextStyle(color: VtColors.textSecondary, fontSize: 11),
       textAlign: TextAlign.center,
     ),

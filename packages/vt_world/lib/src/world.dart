@@ -19,6 +19,18 @@ import 'z_level.dart';
 /// denselben Inhalt.
 class World {
   final int seed;
+
+  /// Umfang in Kacheln, wenn die Welt in Ost-West-Richtung umläuft (Kays
+  /// Entscheidung 29.11.2026: „Variante 2 für alle Welten“): wer immer nach
+  /// Osten läuft, kommt von Westen wieder an. `null`: unendliche Ebene
+  /// (Landezonen). x-Koordinaten werden auf [-wrapWidth/2, wrapWidth/2)
+  /// zurückgerechnet.
+  final int? wrapWidth;
+
+  /// Ab diesem Abstand vom Äquator (|y|) liegt undurchdringliches Polareis.
+  /// `null`: keine Pole.
+  final int? polarLatitude;
+
   final Map<ChunkCoord, Chunk> _chunks = {};
 
   /// Platzierte Gebäude (Roadmap Phase 4), sparse statt chunk-gebunden —
@@ -114,20 +126,50 @@ class World {
   late final NoiseField _coalNoise;
   late final NoiseField _forestGrowthNoise;
 
-  World(this.seed) {
-    _heightNoise = NoiseField(seed: seed ^ _heightChannel, scale: 40);
-    _moistureNoise = NoiseField(seed: seed ^ _moistureChannel, scale: 28);
-    _temperatureNoise = NoiseField(seed: seed ^ _temperatureChannel, scale: 60);
-    _caveEntranceNoise = NoiseField(seed: seed ^ _caveEntranceChannel, scale: 8);
-    _caveOpennessNoise = NoiseField(seed: seed ^ _caveOpennessChannel, scale: 10);
-    _oreNoise = NoiseField(seed: seed ^ _oreChannel, scale: 6);
-    _coalNoise = NoiseField(seed: seed ^ _coalChannel, scale: 7);
+  /// Umfang einer Standard-Planetenwelt: ein gemeinsames Vielfaches aller
+  /// Rauschskalen (40, 28, 60, 8, 10, 6, 7, 2), damit die Naht unsichtbar
+  /// bleibt — rund siebeneinhalb Minuten Fußweg einmal herum.
+  static const int planetCircumference = 1680;
+
+  /// Breite des bewohnbaren Gürtels einer Standard-Planetenwelt (|y| darunter).
+  static const int planetPolarLatitude = 300;
+
+  World(this.seed, {this.wrapWidth, this.polarLatitude}) {
+    final period = wrapWidth;
+    _heightNoise = NoiseField(seed: seed ^ _heightChannel, scale: 40, periodX: period);
+    _moistureNoise = NoiseField(seed: seed ^ _moistureChannel, scale: 28, periodX: period);
+    _temperatureNoise = NoiseField(seed: seed ^ _temperatureChannel, scale: 60, periodX: period);
+    _caveEntranceNoise = NoiseField(seed: seed ^ _caveEntranceChannel, scale: 8, periodX: period);
+    _caveOpennessNoise = NoiseField(seed: seed ^ _caveOpennessChannel, scale: 10, periodX: period);
+    _oreNoise = NoiseField(seed: seed ^ _oreChannel, scale: 6, periodX: period);
+    _coalNoise = NoiseField(seed: seed ^ _coalChannel, scale: 7, periodX: period);
     // scale klein (2): Wachstums-Chancen sollen sich zwischen benachbarten
     // Kandidat-Tiles UND zwischen aufeinanderfolgenden Ticks (siehe
     // zOffset in stepForestGrowth) deutlich unterscheiden, statt großer
     // glatter Flächen wie bei den Biom-Karten.
-    _forestGrowthNoise = NoiseField(seed: seed ^ _forestGrowthChannel, scale: 2);
+    _forestGrowthNoise = NoiseField(seed: seed ^ _forestGrowthChannel, scale: 2, periodX: period);
   }
+
+  /// Eine Standard-Planetenwelt: umlaufend in Ost-West-Richtung, mit Polen.
+  factory World.planet(int seed) => World(seed, wrapWidth: planetCircumference, polarLatitude: planetPolarLatitude);
+
+  /// Rechnet x auf den Grundbereich der umlaufenden Welt zurück.
+  int wrapX(int x) {
+    final w = wrapWidth;
+    if (w == null) return x;
+    return (x + w ~/ 2) % w - w ~/ 2;
+  }
+
+  /// Kürzester Abstand in x unter Berücksichtigung der Naht (b − a).
+  int deltaX(int a, int b) => wrapX(b - a);
+
+  /// Ob (|y|) im Polareis liegt.
+  bool isPolar(int worldY) {
+    final latitude = polarLatitude;
+    return latitude != null && worldY.abs() >= latitude;
+  }
+
+  static const Tile _polarIce = Tile(TileType.rockWall);
 
   /// Liefert den Chunk an [coord], generiert ihn deterministisch bei Bedarf.
   Chunk getOrCreateChunk(ChunkCoord coord) {
@@ -142,6 +184,8 @@ class World {
 
   /// Liest ein Tile anhand von Welt-Tile-Koordinaten (nicht Chunk-Koordinaten).
   Tile tileAt(int worldX, int worldY, int z) {
+    if (isPolar(worldY)) return _polarIce;
+    worldX = wrapX(worldX);
     final coord = chunkCoordForWorldTile(worldX, worldY);
     final chunk = getOrCreateChunk(coord);
     final localX = _localCoord(worldX);
@@ -155,6 +199,8 @@ class World {
   /// sichtbaren/besuchten Bereichen arbeiten sollen, statt durch reines
   /// Nachschauen neue Chunks zu erzeugen.
   Tile? peekTileAt(int worldX, int worldY, int z) {
+    if (isPolar(worldY)) return _polarIce;
+    worldX = wrapX(worldX);
     final coord = chunkCoordForWorldTile(worldX, worldY);
     final chunk = peekChunk(coord);
     if (chunk == null) return null;
@@ -165,6 +211,8 @@ class World {
 
   /// Schreibt ein Tile anhand von Welt-Tile-Koordinaten.
   void setTileAt(int worldX, int worldY, int z, Tile tile) {
+    if (isPolar(worldY)) return;
+    worldX = wrapX(worldX);
     final coord = chunkCoordForWorldTile(worldX, worldY);
     final chunk = getOrCreateChunk(coord);
     final localX = _localCoord(worldX);
@@ -188,6 +236,7 @@ class World {
   /// zurück (z.B. als Ressourcen-Ertrag), oder `null` wenn dort nichts
   /// abzubauen war.
   TileType? mineTileAt(int worldX, int worldY, int z) {
+    if (isPolar(worldY)) return null;
     final current = tileAt(worldX, worldY, z);
     if (!current.type.isMinable) return null;
     setTileAt(worldX, worldY, z, Tile(current.type.minedResult));
@@ -220,12 +269,14 @@ class World {
   /// Baukosten).
   bool placeBuildingAt(int worldX, int worldY, int z, BuildingType type) {
     final footprint = type.footprint;
+    worldX = wrapX(worldX);
     final cells = [
       for (var dy = 0; dy < footprint.height; dy++)
         for (var dx = 0; dx < footprint.width; dx++)
-          (x: worldX + dx, y: worldY + dy, z: z),
+          (x: wrapX(worldX + dx), y: worldY + dy, z: z),
     ];
     for (final cell in cells) {
+      if (isPolar(cell.y)) return false;
       if (!tileAt(cell.x, cell.y, z).isWalkable) return false;
       if (_occupancy.containsKey(cell)) return false;
     }
@@ -241,14 +292,14 @@ class World {
   /// Liefert das Gebäude, das die Welt-Tile-Koordinaten belegt — auch,
   /// wenn es nicht der Ankerpunkt eines größeren Gebäudes ist.
   BuildingType? buildingAt(int worldX, int worldY, int z) {
-    final anchor = _occupancy[(x: worldX, y: worldY, z: z)];
+    final anchor = _occupancy[(x: wrapX(worldX), y: worldY, z: z)];
     return anchor == null ? null : _buildings[anchor];
   }
 
   /// Ankerpunkt (obere linke Kachel) des Gebäudes, das die Koordinaten
   /// belegt, oder `null`.
   ({int x, int y})? buildingAnchorAt(int worldX, int worldY, int z) {
-    final anchor = _occupancy[(x: worldX, y: worldY, z: z)];
+    final anchor = _occupancy[(x: wrapX(worldX), y: worldY, z: z)];
     return anchor == null ? null : (x: anchor.x, y: anchor.y);
   }
 
@@ -263,14 +314,22 @@ class World {
     required int maxY,
     required int z,
   }) sync* {
+    // Bei umlaufenden Welten auch die Kopien eine Weltbreite links/rechts
+    // prüfen — so erscheinen Gebäude jenseits der Naht an der richtigen
+    // Bildschirmposition.
+    final w = wrapWidth;
+    final shifts = w == null ? const [0] : [-w, 0, w];
     for (final entry in _buildings.entries) {
       final anchor = entry.key;
       if (anchor.z != z) continue;
       final footprint = entry.value.footprint;
-      if (anchor.x > maxX || anchor.y > maxY) continue;
-      if (anchor.x + footprint.width - 1 < minX) continue;
-      if (anchor.y + footprint.height - 1 < minY) continue;
-      yield (x: anchor.x, y: anchor.y, type: entry.value);
+      for (final shift in shifts) {
+        final x = anchor.x + shift;
+        if (x > maxX || anchor.y > maxY) continue;
+        if (x + footprint.width - 1 < minX) continue;
+        if (anchor.y + footprint.height - 1 < minY) continue;
+        yield (x: x, y: anchor.y, type: entry.value);
+      }
     }
   }
 
@@ -287,6 +346,7 @@ class World {
   /// dort platziertes Gebäude. Gibt `null` zurück, wenn die Bewegung
   /// erlaubt ist, sonst eine deutsche UI-Meldung, warum nicht.
   String? movementBlockReasonAt(int worldX, int worldY, int z) {
+    if (isPolar(worldY)) return 'Polareis — weiter Richtung Pol geht es nicht.';
     final building = buildingAt(worldX, worldY, z);
     if (building != null && building.blocksMovement) {
       return 'Gebäude blockiert den Weg.';
@@ -338,7 +398,7 @@ class World {
   /// seiner Grundfläche). Gibt `true` zurück, falls dort tatsächlich eines
   /// stand.
   bool removeBuildingAt(int worldX, int worldY, int z) {
-    final anchor = _occupancy[(x: worldX, y: worldY, z: z)];
+    final anchor = _occupancy[(x: wrapX(worldX), y: worldY, z: z)];
     if (anchor == null) return false;
     _buildings.remove(anchor);
     _occupancy.removeWhere((_, value) => value == anchor);
