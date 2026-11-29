@@ -747,6 +747,12 @@ extension VoidTraderSpace on VoidTraderGame {
       if (dx * dx + dy * dy > range * range) continue;
       contacts.add(RadarContact(dx: dx, dy: dy, kind: RadarKind.target, radius: target.radius));
     }
+    for (final f in flyingFreighters) {
+      final dx = f.x - flight.x;
+      final dy = f.y - flight.y;
+      if (dx * dx + dy * dy > range * range) continue;
+      contacts.add(RadarContact(dx: dx, dy: dy, kind: RadarKind.freighter, radius: 10, label: 'Transporter ${f.id}'));
+    }
     for (final lane in space.lanes) {
       for (final ring in lane.rings) {
         final dx = ring.x - flight.x;
@@ -770,7 +776,7 @@ extension VoidTraderSpace on VoidTraderGame {
 }
 
 /// Was ein Radarkontakt ist (Farbe/Form auf dem Radar).
-enum RadarKind { star, planet, station, gate, asteroid, oreAsteroid, crystalAsteroid, ring, wreck, anomaly, target }
+enum RadarKind { star, planet, station, gate, asteroid, oreAsteroid, crystalAsteroid, ring, wreck, anomaly, target, freighter }
 
 /// Ein Kontakt auf dem Radar, relativ zum Schiff.
 class RadarContact {

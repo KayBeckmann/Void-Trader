@@ -34,6 +34,7 @@ import 'tutorial_marker_component.dart';
 part 'parts/daily_life.dart';
 part 'parts/drones.dart';
 part 'parts/expedition.dart';
+part 'parts/freight.dart';
 part 'parts/interaction.dart';
 part 'parts/logistics.dart';
 part 'parts/outfitting.dart';
@@ -337,6 +338,11 @@ class VoidTraderGame extends FlameGame
   int _frame = 0;
   int _modeSwitchFrame = -1;
 
+  /// Transportschiffe zwischen Außenposten und Basis (siehe
+  /// [VoidTraderFreight]).
+  final List<Freighter> freighters = [];
+  final Map<String, FreightRoute> _freightRoutes = {};
+
   /// Besuchte Landezonen bleiben erhalten (abgebaute Kacheln).
   final Map<String, ExpeditionState> _expeditions = {};
 
@@ -540,6 +546,7 @@ class VoidTraderGame extends FlameGame
       siteVisible: siteVisible,
       siteLooted: (site) => space.lootedSites.contains(site.id),
       tutorialTarget: () => inSpace ? tutorialTargetPosition : null,
+      freighters: () => flyingFreighters,
     );
     await add(spaceWorld);
 
@@ -604,9 +611,10 @@ class VoidTraderGame extends FlameGame
       _updateFieldOfView();
     }
 
-    for (final settlement in settlements.values) {
+    for (final settlement in settlements.values.toList()) {
       _inSite(settlement, () => _tickSettlement(settlement, dt));
     }
+    _tickFreighters(dt);
 
     _forestGrowthTickAccumulator += dt;
     if (_forestGrowthTickAccumulator >= _forestGrowthTickInterval) {

@@ -56,6 +56,7 @@ class _RadarPainter extends CustomPainter {
     RadarKind.wreck => const Color(0xFFE44537),
     RadarKind.anomaly => const Color(0xFFB57EDC),
     RadarKind.target => const Color(0xFFFDBE53),
+    RadarKind.freighter => const Color(0xFFE38628),
   };
 
   @override
@@ -78,7 +79,7 @@ class _RadarPainter extends CustomPainter {
       dot.color = colorFor(contact.kind);
       final r = switch (contact.kind) {
         RadarKind.asteroid || RadarKind.oreAsteroid || RadarKind.crystalAsteroid || RadarKind.ring => 1.5,
-        RadarKind.wreck || RadarKind.anomaly || RadarKind.target => 3.0,
+        RadarKind.wreck || RadarKind.anomaly || RadarKind.target || RadarKind.freighter => 3.0,
         _ => math.max(3.0, contact.radius * scale),
       };
       if (contact.kind == RadarKind.station) {

@@ -159,6 +159,7 @@ extension VoidTraderInteraction on VoidTraderGame {
             _powerInfo(anchor, type, 'nötig für Schiffsteile'),
             _supplyInfo(anchor, type),
             if (shipAssembled) 'Dein Schiff ist fertig.',
+            if (freighters.isNotEmpty) 'Transporter: ${freighters.length}, davon frei: ${freighters.where((f) => f.outpostId == null).length}',
           ],
           actions: [
             ..._recipeActions(type, position),
@@ -177,6 +178,15 @@ extension VoidTraderInteraction on VoidTraderGame {
                   ? 'Erforschen: ${techFor(TechId.launchClearance).name}'
                   : 'Es fehlt: ${missingText(shipAssemblyCost, supplyAt(anchor, type))}',
               run: assembleShip,
+            ),
+            BuildingAction(
+              label: 'Transporter bauen',
+              detail: freighterBuildCost.entries.map((e) => '${e.value} ${VoidTraderGame.resourceLabel(e.key)}').join(', '),
+              enabled: research.hasEffect(TechEffect.shipAssembly) && supplyAt(anchor, type).hasAll(freighterBuildCost),
+              blockedReason: !research.hasEffect(TechEffect.shipAssembly)
+                  ? 'Erforschen: ${techFor(TechId.launchClearance).name}'
+                  : 'Es fehlt: ${missingText(freighterBuildCost, supplyAt(anchor, type))}',
+              run: () => buildFreighter(anchor),
             ),
             BuildingAction(
               label: 'Schiff ausrüsten und Module bauen',
@@ -243,16 +253,31 @@ extension VoidTraderInteraction on VoidTraderGame {
             ],
           );
         }
+        // Transporter: am Außenposten die zugewiesenen, zuhause alle.
+        final zone = expedition;
+        final serving = !owned ? const <Freighter>[] : zone != null ? freightersOf(zone.body.id) : freighters;
         return BuildingPanelState(
-          title: owned ? 'Eigenes Landepad' : 'Dorf-Landepad',
+          title: zone != null ? 'Landepad des Außenpostens' : owned ? 'Eigenes Landepad' : 'Dorf-Landepad',
           info: [
-            'Schiffsfracht: ${ship.cargoUsed}/${ship.cargoCapacity}, Treibstoff ${ship.cargo.count(Resource.fuel)}',
-            if (owned && shipAssembled) 'Dein Schiff steht startbereit.',
+            if (zone == null) 'Schiffsfracht: ${ship.cargoUsed}/${ship.cargoCapacity}, Treibstoff ${ship.cargo.count(Resource.fuel)}',
+            if (owned && shipAssembled && zone == null) 'Dein Schiff steht startbereit.',
+            if (owned && zone != null) 'Transporter holen hier ab, was in den Lagern in Reichweite $storageRange liegt.',
+            if (owned && zone == null && freighters.isNotEmpty) 'Transporter liefern in die Lager in Reichweite $storageRange.',
+            for (final f in serving) 'Transporter ${f.id}: ${freighterStatus(f)}',
           ],
           actions: [
+            if (owned && zone != null) ...[
+              BuildingAction(
+                label: 'Transporter anfordern',
+                enabled: freighters.any((f) => f.outpostId == null),
+                blockedReason: freighters.isEmpty ? 'Erst einen Transporter in der Werft bauen' : 'Kein freier Transporter',
+                run: assignFreighterHere,
+              ),
+              if (serving.isNotEmpty) BuildingAction(label: 'Einen Transporter abziehen', run: () => releaseFreighter(serving.last)),
+            ],
             BuildingAction(label: 'Fracht laden', run: () => loadCargoAt(position)),
             BuildingAction(label: 'Fracht entladen', run: () => unloadCargoAt(position)),
-            if (owned)
+            if (owned && zone == null)
               BuildingAction(
                 label: 'Schiff starten',
                 enabled: shipAssembled,

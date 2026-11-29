@@ -42,6 +42,7 @@ abstract final class SaveGame {
         if (!settlement.isHome)
           settlement.id: game.inSettlement(settlement, () => _captureSettlement(game)),
     },
+    'freighters': [for (final f in game.freighters) f.toJson()],
     'tutorial': game.tutorial.toJson(),
     'flags': {
       'shipAssembled': game.shipAssembled,
@@ -114,6 +115,10 @@ abstract final class SaveGame {
         game.inSettlement(settlement, () => _restoreSettlement(game, (entry.value as Map).cast<String, dynamic>()));
       }
     }
+
+    game.freighters
+      ..clear()
+      ..addAll([for (final raw in (json['freighters'] as List? ?? const [])) Freighter.fromJson((raw as Map).cast<String, dynamic>())]);
 
     game.inventory.restoreFromJson((json['inventory'] as Map).cast<String, dynamic>());
     game.ship.cargo.restoreFromJson((json['shipCargo'] as Map).cast<String, dynamic>());

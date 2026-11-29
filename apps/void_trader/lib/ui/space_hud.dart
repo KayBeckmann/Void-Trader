@@ -41,6 +41,8 @@ class SpaceHud extends StatelessWidget {
         navTargetId: state.navTarget?.id,
         sites: state.discoveredSites,
         lootedSites: state.lootedSites,
+        freighters: state.freighters,
+        outpostIds: state.outpostIds,
         onSelectBody: game.setNavTarget,
         onClose: game.toggleSpaceMap,
       );
