@@ -40,6 +40,7 @@ part 'parts/outfitting.dart';
 part 'parts/power.dart';
 part 'parts/production.dart';
 part 'parts/progression.dart';
+part 'parts/settlement.dart';
 part 'parts/space.dart';
 part 'parts/space_combat.dart';
 part 'parts/space_tools.dart';
@@ -87,17 +88,12 @@ NpcType _npcTypeFor(vt_world.Villager villager) {
 class VoidTraderGame extends FlameGame
     with HasKeyboardHandlerComponents, TapCallbacks, PointerMoveCallbacks, ScrollDetector {
   VoidTraderGame({this.seed = 1})
-    : simulationWorld = vt_world.World.planet(seed),
+    : home = Settlement(id: Settlement.homeId, world: vt_world.World.planet(seed)),
       weather = WeatherSystem(seed: seed),
       space = SpaceState(starterSystem),
       _random = math.Random(seed) {
-    // In der Initializer-Liste kann fluidBridge noch nicht auf
-    // simulationWorld verweisen (Felder dürfen sich dort nicht gegenseitig
-    // referenzieren) — daher hier im Konstruktor-Body zugewiesen, wo
-    // simulationWorld bereits gesetzt ist. Beide müssen zwingend dieselbe
-    // World-Instanz teilen, sonst simuliert die Fluid-Brücke eine andere
-    // Welt als die, in der der Spieler tatsächlich gräbt/läuft.
-    fluidBridge = WorldFluidBridge(simulationWorld, vt_world.ZLevel.surface);
+    _site = home;
+    settlements[home.id] = home;
   }
 
   /// Sichtradius der Karte um die Spielfigur (in Tiles). Das gerenderte
@@ -129,7 +125,29 @@ class VoidTraderGame extends FlameGame
   /// Welt-Seed — gehört zum Spielstand.
   final int seed;
 
-  final vt_world.World simulationWorld;
+  /// Die Heimatwelt mit dem Dorf.
+  final Settlement home;
+
+  /// Alle bebauten Welten, die Heimatwelt zuerst (siehe [Settlement]).
+  final Map<String, Settlement> settlements = {};
+
+  /// Die Welt, auf die sich Bauen, Lager, Strom und Drohnen gerade beziehen:
+  /// die, auf der der Spieler steht — und während der Ticks reihum jede.
+  late Settlement _site;
+  Settlement get site => _site;
+
+  /// Führt [action] im Kontext von [settlement] aus.
+  T _inSite<T>(Settlement settlement, T Function() action) {
+    final previous = _site;
+    _site = settlement;
+    try {
+      return action();
+    } finally {
+      _site = previous;
+    }
+  }
+
+  vt_world.World get simulationWorld => _site.world;
 
   /// Wird regelmäßig und nach dem Schlafen aufgerufen, damit die App den
   /// Spielstand sichert (siehe SaveGame).
@@ -159,11 +177,11 @@ class VoidTraderGame extends FlameGame
 
   /// Laufende Produktionsaufträge (Schmelzofen, Raffinerie) je
   /// Gebäude-Anker.
-  final Map<({int x, int y}), ProductionJob> productionJobs = {};
+  Map<({int x, int y}), ProductionJob> get productionJobs => _site.productionJobs;
 
   /// Anker der Gebäude, die der Spieler selbst gebaut hat (das Dorf-Landepad
   /// gehört der Siedlung, das eigene Schiff startet vom eigenen).
-  final Set<({int x, int y, int z})> ownedBuildings = {};
+  Set<({int x, int y, int z})> get ownedBuildings => _site.ownedBuildings;
 
   /// Das eigene Schiff ist in der Werft montiert (Akt 3).
   bool shipAssembled = false;
@@ -192,7 +210,7 @@ class VoidTraderGame extends FlameGame
   int _lastDayNumber = 0;
   final WeatherSystem weather;
   final List<Npc> npcs = [];
-  late final WorldFluidBridge fluidBridge;
+  WorldFluidBridge get fluidBridge => _site.fluidBridge;
   late final TileSpriteMapComponent spriteMap;
   late final DebugMapComponent map;
   late final FogOfWarComponent fogOfWar;
@@ -205,9 +223,7 @@ class VoidTraderGame extends FlameGame
   /// Welche Tiles der Spieler entdeckt hat/gerade sieht (Roadmap FOW-01
   /// bis FOW-03) — von [fogOfWar] gerendert, von [_updateFieldOfView]
   /// periodisch aktualisiert.
-  final vt_world.ExplorationTracker explorationTracker = vt_world.ExplorationTracker(
-    wrapWidth: vt_world.World.planetCircumference,
-  );
+  vt_world.ExplorationTracker get explorationTracker => _site.explorationTracker;
 
   /// Sekunden zwischen zwei Sichtfeld-Berechnungen — budgetiert statt jeden
   /// Frame neu zu berechnen (Roadmap FOW-02: "FOV-Berechnung muss
@@ -217,44 +233,43 @@ class VoidTraderGame extends FlameGame
 
   /// Alle Arbeitsdrohnen; jede gehört zu einem Drohnenhub (siehe
   /// [VoidTraderDrones]). Sie fliegen jeden Frame ein Stück weiter.
-  final List<Drone> drones = [];
+  List<Drone> get drones => _site.drones;
   int _nextDroneId = 1;
 
   /// Inhalt jedes Lagers (Dorflager und eigene), indiziert über den Anker
   /// samt Ebene (siehe [VoidTraderLogistics]).
-  final Map<({int x, int y, int z}), StorageState> storages = {};
+  Map<({int x, int y, int z}), StorageState> get storages => _site.storages;
 
   /// Brennstoff und Einstellung je Generator (siehe [VoidTraderPower]).
-  final Map<({int x, int y, int z}), GeneratorState> generators = {};
+  Map<({int x, int y, int z}), GeneratorState> get generators => _site.generators;
 
   /// Ladung je Akku (Leistung × Sekunden).
-  final Map<({int x, int y, int z}), double> batteries = {};
+  Map<({int x, int y, int z}), double> get batteries => _site.batteries;
 
   /// Förderaufzüge → Kachel ihres Schachts.
-  final Map<({int x, int y, int z}), ({int x, int y})> elevators = {};
-  final Map<({int x, int y, int z}), double> _elevatorProgress = {};
+  Map<({int x, int y, int z}), ({int x, int y})> get elevators => _site.elevators;
+  Map<({int x, int y, int z}), double> get _elevatorProgress => _site.elevatorProgress;
 
   /// Die Stromnetze aus der letzten Berechnung (siehe [VoidTraderPower]).
-  List<PowerNetwork> powerNetworks = [];
-  final Map<({int x, int y, int z}), int> _networkIndex = {};
+  List<PowerNetwork> get powerNetworks => _site.powerNetworks;
+  set powerNetworks(List<PowerNetwork> value) => _site.powerNetworks = value;
+  Map<({int x, int y, int z}), int> get _networkIndex => _site.networkIndex;
 
   /// Startpunkt einer Kabelstrecke, die gerade gelegt wird.
   ({int x, int y})? cableStart;
-  double _powerTickAccumulator = 0;
 
   /// Stationen im Dauerbetrieb: Anker → Rezept-ID (siehe
   /// [VoidTraderProduction.toggleAutoProduction]).
-  final Map<({int x, int y}), String> autoProduction = {};
+  Map<({int x, int y}), String> get autoProduction => _site.autoProduction;
 
   /// Platzierte Pumpen, indiziert über ihre Welt-Tile-Koordinate + z-Ebene
   /// (Roadmap MVP-Definition Punkt 5) — nur die Position zählt, sie pumpen
   /// im Umkreis [pumpRange].
-  final Set<({int x, int y, int z})> pumps = {};
+  Set<({int x, int y, int z})> get pumps => _site.pumps;
 
   /// Sekunden zwischen zwei Pumpen-Simulationsschritten — budgetiert statt
   /// jeden Frame.
   static const double _pumpTickInterval = 1.0;
-  double _pumpTickAccumulator = 0;
 
   /// Wasserstand, den eine Pumpe pro Tick aus einem gefluteten Tile in
   /// Reichweite abpumpt. Bei [_pumpTickInterval] von 1s dauert das Trockenlegen
@@ -267,7 +282,7 @@ class VoidTraderGame extends FlameGame
   /// (Roadmap Phase 1: "Feld vorbereiten") — dasselbe Muster wie [drones]/
   /// [pumps]: Acker-Tiles selbst bleiben in vt_world unverändert, der
   /// Anbau-Zustand lebt separat in der Spielschicht.
-  final Map<({int x, int y, int z}), Crop> crops = {};
+  Map<({int x, int y, int z}), Crop> get crops => _site.crops;
 
   double _fluidTickAccumulator = 0;
   double _hudTickAccumulator = 0;
@@ -565,7 +580,6 @@ class VoidTraderGame extends FlameGame
     _checkDayRollover();
     _checkPassOut();
     _tickVillagers(dt);
-    _tickProduction(dt);
     _tickDialog(dt);
     _tickTutorial();
     if (inSpace) {
@@ -606,18 +620,8 @@ class VoidTraderGame extends FlameGame
       _updateFieldOfView();
     }
 
-    _powerTickAccumulator += dt;
-    while (_powerTickAccumulator >= VoidTraderPower.tickSeconds) {
-      _powerTickAccumulator -= VoidTraderPower.tickSeconds;
-      _tickPower(VoidTraderPower.tickSeconds);
-    }
-
-    _tickDrones(dt);
-
-    _pumpTickAccumulator += dt;
-    if (_pumpTickAccumulator >= _pumpTickInterval) {
-      _pumpTickAccumulator -= _pumpTickInterval;
-      _tickPumps();
+    for (final settlement in settlements.values) {
+      _inSite(settlement, () => _tickSettlement(settlement, dt));
     }
 
     _forestGrowthTickAccumulator += dt;
@@ -637,6 +641,23 @@ class VoidTraderGame extends FlameGame
       width: _viewRadius * 2 + 1,
       height: _viewRadius * 2 + 1,
     );
+  }
+
+  /// Produktion, Strom, Drohnen und Pumpen einer Siedlung — jede Welt läuft
+  /// weiter, auch wenn der Spieler gerade woanders ist.
+  void _tickSettlement(Settlement settlement, double dt) {
+    _tickProduction(dt);
+    settlement.powerTickAccumulator += dt;
+    while (settlement.powerTickAccumulator >= VoidTraderPower.tickSeconds) {
+      settlement.powerTickAccumulator -= VoidTraderPower.tickSeconds;
+      _tickPower(VoidTraderPower.tickSeconds);
+    }
+    _tickDrones(dt);
+    settlement.pumpTickAccumulator += dt;
+    if (settlement.pumpTickAccumulator >= _pumpTickInterval) {
+      settlement.pumpTickAccumulator -= _pumpTickInterval;
+      _tickPumps();
+    }
   }
 
   /// Ein Schritt Waldregeneration/-ausbreitung im sichtbaren Fenster um den
