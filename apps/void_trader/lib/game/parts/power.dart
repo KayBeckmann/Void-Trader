@@ -474,6 +474,10 @@ extension VoidTraderPower on VoidTraderGame {
   /// Rucksack und Lagern in Reichweite des Spielers.
   bool layCableAt(Vector2 worldPosition) {
     final tile = _worldTileFor(worldPosition);
+    if (nearWorldSeam(tile.x)) {
+      feedbackMessage.value = VoidTraderGame.seamMessage;
+      return false;
+    }
     final start = cableStart;
     if (start == null) {
       if (!research.isBuildingUnlocked(BuildingType.cable)) return buildAt(worldPosition, BuildingType.cable);

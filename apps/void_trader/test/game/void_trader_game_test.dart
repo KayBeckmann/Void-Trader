@@ -33,10 +33,10 @@ void main() {
       // dieser Test würde fehlschlagen, wenn diese Kopplung zurückkäme.
       final game = await loadedGameAtOrigin(seed: 1);
 
-      game.player.position = Vector2(500 * VoidTraderGame.tileSize, -300 * VoidTraderGame.tileSize);
+      game.player.position = Vector2(500 * VoidTraderGame.tileSize, -250 * VoidTraderGame.tileSize);
       game.simulationWorld.setTileAt(
         500,
-        -300,
+        -250,
         vt_world.ZLevel.surface,
         const vt_world.Tile(vt_world.TileType.stone),
       );
@@ -45,7 +45,7 @@ void main() {
 
       expect(success, isTrue);
       expect(
-        game.simulationWorld.tileAt(500, -300, vt_world.ZLevel.surface).type,
+        game.simulationWorld.tileAt(500, -250, vt_world.ZLevel.surface).type,
         vt_world.TileType.path,
       );
     });
@@ -471,7 +471,7 @@ void main() {
       final game = await loadedGameAtOrigin(seed: 1);
       game.inventory.add(Resource.stone, 20);
       game.inventory.add(Resource.component, 20);
-      final buildPosition = Vector2(500 * VoidTraderGame.tileSize, 300 * VoidTraderGame.tileSize);
+      final buildPosition = Vector2(500 * VoidTraderGame.tileSize, 250 * VoidTraderGame.tileSize);
       // Der Standort liegt weit weg vom Ursprung — die Umgebung im
       // Pumpenradius wird deshalb explizit trockengelegt, statt sich auf
       // echte prozedurale Generierung zu verlassen.
@@ -479,7 +479,7 @@ void main() {
         for (var dx = -pumpRange; dx <= pumpRange; dx++) {
           game.simulationWorld.setTileAt(
             500 + dx,
-            300 + dy,
+            250 + dy,
             vt_world.ZLevel.surface,
             const vt_world.Tile(vt_world.TileType.grass),
           );
@@ -487,7 +487,7 @@ void main() {
       }
       game.simulationWorld.setTileAt(
         501,
-        300,
+        250,
         vt_world.ZLevel.surface,
         vt_world.Tile(vt_world.TileType.path, waterLevel: waterLevel),
       );
@@ -502,7 +502,7 @@ void main() {
       game.update(1.0);
 
       final afterOneTick = game.simulationWorld
-          .tileAt(501, 300, vt_world.ZLevel.surface)
+          .tileAt(501, 250, vt_world.ZLevel.surface)
           .waterLevel;
       expect(afterOneTick, lessThan(0.5));
       expect(afterOneTick, greaterThan(0));
@@ -516,9 +516,9 @@ void main() {
         game.update(1.0);
       }
 
-      expect(game.simulationWorld.tileAt(501, 300, vt_world.ZLevel.surface).waterLevel, 0);
+      expect(game.simulationWorld.tileAt(501, 250, vt_world.ZLevel.surface).waterLevel, 0);
       expect(
-        game.simulationWorld.buildingAt(500, 300, vt_world.ZLevel.surface),
+        game.simulationWorld.buildingAt(500, 250, vt_world.ZLevel.surface),
         BuildingType.pump,
       );
     });
@@ -530,9 +530,9 @@ void main() {
         game.update(1.0);
       }
 
-      expect(game.simulationWorld.tileAt(501, 300, vt_world.ZLevel.surface).waterLevel, 0);
+      expect(game.simulationWorld.tileAt(501, 250, vt_world.ZLevel.surface).waterLevel, 0);
       expect(
-        game.simulationWorld.buildingAt(500, 300, vt_world.ZLevel.surface),
+        game.simulationWorld.buildingAt(500, 250, vt_world.ZLevel.surface),
         BuildingType.pump,
       );
     });
@@ -540,7 +540,7 @@ void main() {
     test('Inspector zeigt aktiven Pump-Status mit gefluteter Nachbarschaft', () async {
       final game = await buildGameWithOneFloodedNeighbor();
 
-      final info = game.inspectTile(500, 300);
+      final info = game.inspectTile(500, 250);
 
       expect(info.details.any((line) => line.contains('Pumpt aktiv')), isTrue);
     });

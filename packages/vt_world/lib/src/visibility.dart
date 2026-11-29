@@ -33,6 +33,18 @@ class ExplorationTracker {
   final Map<int, Set<({int x, int y})>> _discoveredByZ = {};
   final Map<int, Set<({int x, int y})>> _currentlyVisibleByZ = {};
 
+  /// Umfang einer umlaufenden Welt (siehe `World.wrapWidth`): dann zählt
+  /// x = 5 und x = 5 + wrapWidth als dieselbe Kachel.
+  final int? wrapWidth;
+
+  ExplorationTracker({this.wrapWidth});
+
+  ({int x, int y}) _canonical(({int x, int y}) tile) {
+    final w = wrapWidth;
+    if (w == null) return tile;
+    return (x: (tile.x + w ~/ 2) % w - w ~/ 2, y: tile.y);
+  }
+
   /// Ersetzt die aktuell auf Ebene [z] sichtbare Menge (z.B. Ergebnis von
   /// [computeFieldOfView]) und merkt sich alle neuen Tiles dort dauerhaft
   /// als entdeckt.
@@ -46,21 +58,22 @@ class ExplorationTracker {
   /// bleibt davon unberührt, nur die MOMENTANE Sichtbarkeit wird
   /// zurückgesetzt (fällt auf [VisibilityState.seenButNotVisible]).
   void update(Set<({int x, int y})> visibleNow, {int z = ZLevel.surface}) {
+    final canonical = wrapWidth == null ? visibleNow : visibleNow.map(_canonical).toSet();
     _currentlyVisibleByZ
       ..clear()
-      ..[z] = visibleNow;
-    (_discoveredByZ[z] ??= {}).addAll(visibleNow);
+      ..[z] = canonical;
+    (_discoveredByZ[z] ??= {}).addAll(canonical);
   }
 
   /// Markiert [tiles] auf Ebene [z] als bereits entdeckt, ohne die aktuelle
   /// Sicht zu verändern — z. B. für das Startdorf, das der Spieler von
   /// Anfang an kennt (Konzept-Neustart 28.11.2026).
   void reveal(Iterable<({int x, int y})> tiles, {int z = ZLevel.surface}) {
-    (_discoveredByZ[z] ??= {}).addAll(tiles);
+    (_discoveredByZ[z] ??= {}).addAll(wrapWidth == null ? tiles : tiles.map(_canonical));
   }
 
   VisibilityState stateAt(int x, int y, {int z = ZLevel.surface}) {
-    final tile = (x: x, y: y);
+    final tile = _canonical((x: x, y: y));
     if ((_currentlyVisibleByZ[z] ?? const {}).contains(tile)) {
       return VisibilityState.visible;
     }

@@ -326,6 +326,11 @@ class TileSpriteMapComponent extends PositionComponent {
   @override
   Future<void> onLoad() async {
     await super.onLoad();
+    if (gameWorld.polarLatitude != null) {
+      for (final name in const ['tiles/grass_0.png', 'tiles/grass_1.png', 'objects/rock_0.png', 'objects/rock_1.png']) {
+        _images['polar/$name'] = await Flame.images.load('biomes/ice/$name');
+      }
+    }
     for (final file in spriteFiles) {
       final themed = biome != null && (file.startsWith('tiles/') || file.startsWith('overlays/') || file.startsWith('objects/'));
       _images[file] = await Flame.images.load(themed ? 'biomes/$biome/$file' : file);
@@ -364,6 +369,7 @@ class TileSpriteMapComponent extends PositionComponent {
     for (var y = view.minY; y <= view.maxY; y++) {
       for (var x = view.minX; x <= view.maxX; x++) {
         if (bounds != null && (x.abs() > bounds || y.abs() > bounds)) continue;
+        if (_renderPolar(canvas, x, y, z)) continue;
         final tile = gameWorld.tileAt(x, y, z);
         final style = groundFor(tile.type, z);
         final px = x * tileSize;
@@ -436,6 +442,34 @@ class TileSpriteMapComponent extends PositionComponent {
       _draw(canvas, 'buildings/ship.png', ship.x * tileSize, ship.y * tileSize, w: 3, h: 3);
     }
   }
+
+  /// Pole einer umlaufenden Welt: ein Schneegürtel vor dem Polareis, dahinter
+  /// nur Eis und Eisbrocken. `true`, wenn die Kachel damit fertig ist.
+  bool _renderPolar(Canvas canvas, int x, int y, int z) {
+    final latitude = gameWorld.polarLatitude;
+    if (latitude == null || z != vt_world.ZLevel.surface || y.abs() < latitude - polarSnowBand) return false;
+    final px = x * tileSize;
+    final py = y * tileSize;
+    final variant = variantFor(gameWorld.wrapX(x), y);
+    if (gameWorld.isPolar(y)) {
+      _draw(canvas, 'polar/tiles/grass_${variant % 2}.png', px, py);
+      if (variant % 3 == 0) _draw(canvas, 'polar/objects/rock_${variant % 2}.png', px, py);
+      return true;
+    }
+    // Schneegürtel: Untergrund verschneit, Objekte wie üblich.
+    final tile = gameWorld.tileAt(x, y, z);
+    final style = groundFor(tile.type, z);
+    if (style == GroundStyle.grass || style == GroundStyle.dirt) {
+      _draw(canvas, 'polar/tiles/grass_${variant % 2}.png', px, py);
+      final object = objectFileFor(tile.type, z, variant);
+      if (object != null) _draw(canvas, object, px, py);
+      return true;
+    }
+    return false;
+  }
+
+  /// So viele Kacheln vor dem Polareis liegt schon Schnee.
+  static const int polarSnowBand = 10;
 
   bool _isFence(int x, int y, int z) => gameWorld.buildingAt(x, y, z) == BuildingType.fence;
 

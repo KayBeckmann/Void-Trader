@@ -85,9 +85,9 @@ NpcType _npcTypeFor(vt_world.Villager villager) {
 /// und ein [WeatherSystem] treiben drei NPCs mit einfacher Tagesroutine an
 /// (Phase 5).
 class VoidTraderGame extends FlameGame
-    with HasKeyboardHandlerComponents, TapCallbacks, PointerMoveCallbacks {
+    with HasKeyboardHandlerComponents, TapCallbacks, PointerMoveCallbacks, ScrollDetector {
   VoidTraderGame({this.seed = 1})
-    : simulationWorld = vt_world.World(seed),
+    : simulationWorld = vt_world.World.planet(seed),
       weather = WeatherSystem(seed: seed),
       space = SpaceState(starterSystem),
       _random = math.Random(seed) {
@@ -205,8 +205,9 @@ class VoidTraderGame extends FlameGame
   /// Welche Tiles der Spieler entdeckt hat/gerade sieht (Roadmap FOW-01
   /// bis FOW-03) — von [fogOfWar] gerendert, von [_updateFieldOfView]
   /// periodisch aktualisiert.
-  final vt_world.ExplorationTracker explorationTracker =
-      vt_world.ExplorationTracker();
+  final vt_world.ExplorationTracker explorationTracker = vt_world.ExplorationTracker(
+    wrapWidth: vt_world.World.planetCircumference,
+  );
 
   /// Sekunden zwischen zwei Sichtfeld-Berechnungen — budgetiert statt jeden
   /// Frame neu zu berechnen (Roadmap FOW-02: "FOV-Berechnung muss
@@ -555,7 +556,10 @@ class VoidTraderGame extends FlameGame
     super.update(dt);
     _frame++;
 
-    if (mode.value == GameMode.planet) _checkTileTransitions();
+    if (mode.value == GameMode.planet) {
+      _wrapPlayerAroundPlanet();
+      _checkTileTransitions();
+    }
 
     dayNightCycle.update(dt);
     _checkDayRollover();
@@ -1183,17 +1187,55 @@ class VoidTraderGame extends FlameGame
     }
   }
 
+  /// Zoom auf dem Planeten: 0 = nah (Standard), 1 = mittel, 2 = weit
+  /// (Kays Wunsch 29.11.2026: Sicht- und Gebäudereichweiten passen sonst
+  /// nicht auf den Bildschirm).
+  final ValueNotifier<int> zoomLevel = ValueNotifier(0);
+
+  static const List<String> zoomLabels = ['nah', 'mittel', 'weit'];
+
   /// Ganzzahliger Zoom, damit jedes 16-px-Pixel gleich groß erscheint:
-  /// etwa 22 Kacheln in der Breite, mindestens doppelte Pixelgröße.
-  static double zoomForWidth(double width) {
+  /// etwa 22 Kacheln in der Breite, mindestens doppelte Pixelgröße. Weitere
+  /// Stufen verkleinern die Pixel um eine Stufe bzw. auf die Hälfte; nur wo
+  /// das nicht mehr ganzzahlig geht (kleine Bildschirme), wird gebrochen
+  /// skaliert.
+  static double zoomForWidth(double width, {int level = 0}) {
     final pixelScale = (width / (22 * 16)).floor().clamp(2, 6);
-    return pixelScale * 16 / tileSize;
+    final scales = <double>[pixelScale.toDouble()];
+    scales.add(math.max(1, pixelScale - 1).toDouble());
+    scales.add(math.max(1, pixelScale ~/ 2).toDouble());
+    for (var i = 1; i < scales.length; i++) {
+      if (scales[i] >= scales[i - 1]) scales[i] = scales[i - 1] * 0.7;
+    }
+    return scales[level.clamp(0, 2)] * 16 / tileSize;
   }
+
+  /// Zoom der aktuellen Szene.
+  double get _sceneZoom => inSpace ? VoidTraderSpace.spaceZoomForWidth(size.x) : zoomForWidth(size.x, level: zoomLevel.value);
 
   @override
   void onGameResize(Vector2 size) {
     super.onGameResize(size);
-    camera.viewfinder.zoom = inSpace ? VoidTraderSpace.spaceZoomForWidth(size.x) : zoomForWidth(size.x);
+    camera.viewfinder.zoom = _sceneZoom;
+  }
+
+  /// Zoomt auf dem Planeten bzw. in der Landezone eine Stufe hinein (-1)
+  /// oder heraus (+1).
+  void changeZoom(int delta) {
+    if (inSpace) return;
+    final next = (zoomLevel.value + delta).clamp(0, 2);
+    if (next == zoomLevel.value) return;
+    zoomLevel.value = next;
+    if (hasLayout) camera.viewfinder.zoom = _sceneZoom;
+    feedbackMessage.value = 'Zoom: ${zoomLabels[next]}';
+  }
+
+  @override
+  void onScroll(PointerScrollInfo info) {
+    super.onScroll(info);
+    final dy = info.scrollDelta.global.y;
+    if (dy.abs() < 1) return;
+    changeZoom(dy > 0 ? 1 : -1);
   }
 
   /// Kamera mittig auf den Spieler, auf ganze Bildschirmpixel gerundet —
@@ -1230,7 +1272,7 @@ class VoidTraderGame extends FlameGame
 
   /// Wachstumsstufe (0–3) einer Pflanze für den Renderer, oder `null`.
   int? cropStageAt(int x, int y, int z) {
-    final crop = crops[(x: x, y: y, z: z)];
+    final crop = crops[(x: simulationWorld.wrapX(x), y: y, z: z)];
     if (crop == null) return null;
     if (crop.isReady) return 3;
     if (crop.growthProgress >= 0.5) return 2;
@@ -1248,8 +1290,10 @@ class VoidTraderGame extends FlameGame
   /// Kehrt [_pixelForWorldTile] um: zu welchem Welt-Tile gehört eine
   /// Pixel-Position im Weltkoordinatensystem.
   ({int x, int y}) _worldTileFor(Vector2 position) {
+    // Auf der umlaufenden Heimatwelt immer die Kachel im Grundbereich —
+    // Klicks jenseits der Naht treffen so dieselbe Kachel.
     return (
-      x: (position.x / tileSize).floor(),
+      x: simulationWorld.wrapX((position.x / tileSize).floor()),
       y: (position.y / tileSize).floor(),
     );
   }
@@ -1270,6 +1314,34 @@ class VoidTraderGame extends FlameGame
     }
     return null;
   }
+
+  /// Wer über die Naht der umlaufenden Welt läuft, wird auf die andere
+  /// Seite versetzt — dort sieht es genauso aus, man merkt es nicht.
+  void _wrapPlayerAroundPlanet() {
+    final w = simulationWorld.wrapWidth;
+    if (w == null) return;
+    final half = w / 2 * tileSize;
+    if (player.position.x >= half) {
+      player.position.x -= w * tileSize;
+      _updateCamera();
+    } else if (player.position.x < -half) {
+      player.position.x += w * tileSize;
+      _updateCamera();
+    }
+  }
+
+  /// Kacheln beiderseits der Naht, auf denen nicht gebaut wird: Reichweiten
+  /// von Lagern, Strom und Drohnen rechnen nicht über die Naht hinweg.
+  static const int seamBuildMargin = 24;
+
+  /// Ob [x] so nah an der Naht der umlaufenden Welt liegt, dass dort nicht
+  /// gebaut werden darf.
+  bool nearWorldSeam(int x) {
+    final w = simulationWorld.wrapWidth;
+    return w != null && simulationWorld.wrapX(x).abs() >= w ~/ 2 - seamBuildMargin;
+  }
+
+  static const String seamMessage = 'Hier verläuft die Datumsgrenze des Planeten — gebaut wird erst ein Stück weiter östlich oder westlich.';
 
   /// Prüft beim TILE-WECHSEL (nicht jeden Frame, sonst würde ein auf der
   /// Stelle stehender Spieler jeden Frame hin- und herspringen) beide
@@ -1553,6 +1625,8 @@ class VoidTraderGame extends FlameGame
       final onField =
           simulationWorld.tileAt(here.x, here.y, currentZLevel.value).type == vt_world.TileType.farmland;
       tendFarmlandAt(onField ? position : _facedTilePosition());
+    } else if (_isZoomKey(key) != 0) {
+      changeZoom(_isZoomKey(key));
     } else if (key == LogicalKeyboardKey.f1) {
       map.enabled = !map.enabled;
     } else if (key == LogicalKeyboardKey.f2) {
@@ -1562,6 +1636,13 @@ class VoidTraderGame extends FlameGame
     } else if (key == LogicalKeyboardKey.f3) {
       enableDeveloperMode();
     }
+  }
+
+  /// +1 für „heraus“ (−), −1 für „hinein“ (+), sonst 0.
+  static int _isZoomKey(LogicalKeyboardKey key) {
+    if (key == LogicalKeyboardKey.minus || key == LogicalKeyboardKey.numpadSubtract) return 1;
+    if (key == LogicalKeyboardKey.equal || key == LogicalKeyboardKey.numpadAdd || key == LogicalKeyboardKey.add) return -1;
+    return 0;
   }
 
   /// Übernimmt einen geladenen Auftragsstand (Spielstand).
@@ -1720,6 +1801,11 @@ class VoidTraderGame extends FlameGame
       feedbackMessage.value =
           'Für ${definition.name} fehlt: ${missingText(definition.buildCost, supply)} '
           '(Rucksack + Lager in Reichweite $storageRange).';
+      return false;
+    }
+
+    if (nearWorldSeam(tile.x)) {
+      feedbackMessage.value = seamMessage;
       return false;
     }
 

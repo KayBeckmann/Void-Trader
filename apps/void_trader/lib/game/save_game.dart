@@ -106,7 +106,18 @@ abstract final class SaveGame {
       final type = BuildingType.values.where((t) => t.name == entry[3]).firstOrNull;
       if (type == null) continue;
       final x = entry[0] as int, y = entry[1] as int, z = entry[2] as int;
-      if (!world.placeBuildingAt(x, y, z, type)) continue;
+      if (!world.placeBuildingAt(x, y, z, type)) {
+        // Ältere Spielstände entstanden auf anderem Gelände (vor der
+        // umlaufenden Welt): Grund unter dem Gebäude freiräumen statt es zu
+        // verlieren.
+        final footprint = type.footprint;
+        for (var dy = 0; dy < footprint.height; dy++) {
+          for (var dx = 0; dx < footprint.width; dx++) {
+            if (world.buildingAt(x + dx, y + dy, z) == null) world.setTileAt(x + dx, y + dy, z, const vt_world.Tile(vt_world.TileType.grass));
+          }
+        }
+        if (!world.placeBuildingAt(x, y, z, type)) continue;
+      }
       game.ownedBuildings.add((x: x, y: y, z: z));
       game.registerBuilding(type, x, y, z);
     }
