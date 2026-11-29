@@ -834,6 +834,41 @@
         40
       ],
       "source": "eigen"
+    },
+    "space/target_buoy.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "eigen"
+    },
+    "space/target_drone.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "eigen"
+    },
+    "space/space_drone.png": {
+      "size": [
+        12,
+        12
+      ],
+      "source": "eigen"
+    },
+    "space/missile.png": {
+      "size": [
+        384,
+        12
+      ],
+      "source": "eigen (32 Drehrichtungen)"
+    },
+    "space/explosion.png": {
+      "size": [
+        80,
+        16
+      ],
+      "source": "kenney_pixel_shmup#7,4,5,6,8"
     }
   }
 }

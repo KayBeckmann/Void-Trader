@@ -205,23 +205,24 @@ String radarDetailLabel(int detail) => switch (detail) {
 const _kepler = 'trading-station';
 const _outpost = 'outpost-station';
 
-/// Alle Module (Etappe 3: Kern, Antrieb, Fracht, Radar, Werkzeuge).
+/// Alle Module: Kern, Antrieb, Fracht, Radar, Werkzeuge (Etappe 3) sowie
+/// Waffen, Verteidigung und Drohnenbuchten (Etappe 4).
 const List<ShipModule> shipModules = [
   // Energiekerne
-  ShipModule(id: 'core_s1', name: 'Energiekern', kind: ModuleKind.energyCore, size: ModuleSize.s, power: 10, price: 150, soldAt: {_kepler}),
+  ShipModule(id: 'core_s1', name: 'Energiekern', kind: ModuleKind.energyCore, size: ModuleSize.s, power: 14, price: 150, soldAt: {_kepler}),
   ShipModule(
     id: 'core_s2',
     name: 'Energiekern',
     kind: ModuleKind.energyCore,
     size: ModuleSize.s,
     tier: 2,
-    power: 15,
+    power: 19,
     price: 520,
     soldAt: {_kepler},
     buildCost: {Resource.ingot: 4, Resource.circuit: 3, Resource.crystal: 1},
   ),
-  ShipModule(id: 'core_m1', name: 'Energiekern', kind: ModuleKind.energyCore, size: ModuleSize.m, power: 22, price: 1100, soldAt: {_kepler}),
-  ShipModule(id: 'core_m2', name: 'Energiekern', kind: ModuleKind.energyCore, size: ModuleSize.m, tier: 2, power: 30, price: 2200),
+  ShipModule(id: 'core_m1', name: 'Energiekern', kind: ModuleKind.energyCore, size: ModuleSize.m, power: 26, price: 1100, soldAt: {_kepler}),
+  ShipModule(id: 'core_m2', name: 'Energiekern', kind: ModuleKind.energyCore, size: ModuleSize.m, tier: 2, power: 34, price: 2200),
   // Antriebe
   ShipModule(
     id: 'engine_s1',
@@ -383,7 +384,202 @@ const List<ShipModule> shipModules = [
     buildCost: {Resource.ingot: 3, Resource.component: 2, Resource.circuit: 1},
   ),
   ShipModule(id: 'gas_m1', name: 'Gas-Sammler', kind: ModuleKind.gasCollector, size: ModuleSize.m, power: -3, price: 1100, toolInterval: 0.8),
+  // Waffen: Laser treffen sofort, Railguns verschießen schnelle Projektile,
+  // Raketenwerfer feuern Raketen aus dem Magazin.
+  ShipModule(
+    id: 'laser_s1',
+    name: 'Laser',
+    kind: ModuleKind.laser,
+    size: ModuleSize.s,
+    power: -3,
+    price: 220,
+    damage: 6,
+    weaponRange: 450,
+    cooldown: 0.25,
+    soldAt: {_kepler},
+  ),
+  ShipModule(
+    id: 'laser_s2',
+    name: 'Laser',
+    kind: ModuleKind.laser,
+    size: ModuleSize.s,
+    tier: 2,
+    power: -4,
+    price: 700,
+    damage: 9,
+    weaponRange: 520,
+    cooldown: 0.22,
+    soldAt: {_kepler},
+    buildCost: {Resource.ingot: 3, Resource.circuit: 3, Resource.crystal: 2},
+  ),
+  ShipModule(
+    id: 'laser_m1',
+    name: 'Laser',
+    kind: ModuleKind.laser,
+    size: ModuleSize.m,
+    power: -6,
+    price: 1500,
+    damage: 15,
+    weaponRange: 600,
+    cooldown: 0.25,
+    soldAt: {_kepler},
+  ),
+  ShipModule(
+    id: 'railgun_s1',
+    name: 'Railgun',
+    kind: ModuleKind.railgun,
+    size: ModuleSize.s,
+    power: -4,
+    price: 600,
+    damage: 28,
+    weaponRange: 1100,
+    cooldown: 1.2,
+    projectileSpeed: 2400,
+    soldAt: {_kepler},
+    buildCost: {Resource.ingot: 6, Resource.circuit: 2, Resource.component: 2},
+  ),
+  ShipModule(
+    id: 'railgun_m1',
+    name: 'Railgun',
+    kind: ModuleKind.railgun,
+    size: ModuleSize.m,
+    power: -6,
+    price: 1800,
+    damage: 50,
+    weaponRange: 1400,
+    cooldown: 1.4,
+    projectileSpeed: 2800,
+  ),
+  ShipModule(
+    id: 'launcher_s1',
+    name: 'Raketenwerfer',
+    kind: ModuleKind.missileLauncher,
+    size: ModuleSize.s,
+    power: -1,
+    price: 400,
+    cooldown: 0.8,
+    soldAt: {_kepler, _outpost},
+    buildCost: {Resource.ingot: 4, Resource.component: 3},
+  ),
+  ShipModule(id: 'launcher_m1', name: 'Raketenwerfer', kind: ModuleKind.missileLauncher, size: ModuleSize.m, power: -2, price: 1200, cooldown: 0.5, soldAt: {_kepler}),
+  // Verteidigung
+  ShipModule(
+    id: 'shield_s1',
+    name: 'Energieschild',
+    kind: ModuleKind.shield,
+    size: ModuleSize.s,
+    power: -4,
+    price: 260,
+    shield: 40,
+    shieldRegen: 5,
+    soldAt: {_kepler},
+  ),
+  ShipModule(
+    id: 'shield_s2',
+    name: 'Energieschild',
+    kind: ModuleKind.shield,
+    size: ModuleSize.s,
+    tier: 2,
+    power: -5,
+    price: 800,
+    shield: 65,
+    shieldRegen: 7,
+    soldAt: {_kepler},
+    buildCost: {Resource.circuit: 4, Resource.crystal: 2, Resource.ingot: 2},
+  ),
+  ShipModule(id: 'shield_m1', name: 'Energieschild', kind: ModuleKind.shield, size: ModuleSize.m, power: -6, price: 1600, shield: 100, shieldRegen: 9, soldAt: {_kepler}),
+  ShipModule(id: 'armor_s1', name: 'Panzerung', kind: ModuleKind.armor, size: ModuleSize.s, price: 180, armor: 50, soldAt: {_kepler, _outpost}, buildCost: {Resource.ingot: 6, Resource.stone: 6}),
+  ShipModule(id: 'armor_m1', name: 'Panzerung', kind: ModuleKind.armor, size: ModuleSize.m, price: 900, armor: 110, soldAt: {_outpost}),
+  // Drohnenbuchten
+  ShipModule(
+    id: 'dronebay_s1',
+    name: 'Drohnenbucht',
+    kind: ModuleKind.droneBay,
+    size: ModuleSize.s,
+    power: -2,
+    price: 600,
+    drones: 1,
+    soldAt: {_outpost},
+    buildCost: {Resource.ingot: 4, Resource.circuit: 3, Resource.component: 2},
+  ),
+  ShipModule(id: 'dronebay_m1', name: 'Drohnenbucht', kind: ModuleKind.droneBay, size: ModuleSize.m, power: -3, price: 1400, drones: 2, soldAt: {_outpost}),
 ];
+
+/// Raketentypen für den Raketenwerfer (Weltraum-Roadmap 29.11.2026: „Raketen-
+/// werfer mit unterschiedlichen Raketen“). Raketen liegen im Magazin, nicht
+/// im Frachtraum.
+class MissileType {
+  final String id;
+  final String name;
+  final String description;
+  final double damage;
+  final double speed;
+
+  /// Lenkung in Bogenmaß pro Sekunde (0 = fliegt geradeaus).
+  final double homing;
+
+  /// Zerfällt nach [splitAfter] Sekunden in so viele Splitter (0 = nie).
+  final int fragments;
+  final double splitAfter;
+  final int price;
+  final Map<Resource, int> buildCost;
+
+  const MissileType({
+    required this.id,
+    required this.name,
+    required this.description,
+    required this.damage,
+    required this.speed,
+    this.homing = 0,
+    this.fragments = 0,
+    this.splitAfter = 0,
+    required this.price,
+    this.buildCost = const {},
+  });
+}
+
+const List<MissileType> missileTypes = [
+  MissileType(
+    id: 'standard',
+    name: 'Standardrakete',
+    description: 'Fliegt geradeaus, kräftiger Treffer.',
+    damage: 32,
+    speed: 560,
+    price: 12,
+    buildCost: {Resource.ingot: 1, Resource.coal: 1},
+  ),
+  MissileType(
+    id: 'seeker',
+    name: 'Suchkopfrakete',
+    description: 'Lenkt sich selbst ins nächste Ziel.',
+    damage: 24,
+    speed: 480,
+    homing: 3.2,
+    price: 22,
+    buildCost: {Resource.ingot: 1, Resource.circuit: 1},
+  ),
+  MissileType(
+    id: 'cluster',
+    name: 'Streurakete',
+    description: 'Zerfällt nach kurzer Zeit in fünf Splitter.',
+    damage: 10,
+    speed: 520,
+    fragments: 5,
+    splitAfter: 0.45,
+    price: 18,
+    buildCost: {Resource.ingot: 1, Resource.coal: 2},
+  ),
+];
+
+/// So viele Raketen je Typ fasst das Magazin.
+const int missileMagazine = 20;
+
+MissileType? missileById(String id) {
+  for (final type in missileTypes) {
+    if (type.id == id) return type;
+  }
+  return null;
+}
 
 /// Modul mit der [id], oder `null`.
 ShipModule? moduleById(String id) {

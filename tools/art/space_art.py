@@ -96,6 +96,7 @@ def build(ctx) -> None:
     build_nebulae(ctx)
     build_lane_ring(ctx)
     build_sites(ctx)
+    build_combat(ctx)
 
 
 # --------------------------------------------------------------------------
@@ -607,3 +608,65 @@ def build_sites(ctx) -> None:
             elif swirl < -0.6 and (1 - t) * 0.6 > dither(x, y):
                 px[x, y] = ctx.TEAL[:3] + (160,)
     ctx.save(a, "space/anomaly.png", "eigen")
+
+
+# --------------------------------------------------------------------------
+# Kampf: Übungsziele, Raketen, Explosionen (Etappe 4)
+# --------------------------------------------------------------------------
+
+def shmup_tile(ctx, index: int) -> Image.Image:
+    sheet = Image.open(ctx.VENDOR / "kenney_pixel_shmup" / "tilemap_packed.png").convert("RGBA")
+    col, row = index % 12, index // 12
+    return sheet.crop((col * 16, row * 16, col * 16 + 16, row * 16 + 16))
+
+
+def build_combat(ctx) -> None:
+    # Zielscheibe: Ringe in Orange/Weiß mit Ständer-Lichtern
+    buoy = ctx.new(16, 16)
+    dr = ImageDraw.Draw(buoy)
+    dr.ellipse((1, 1, 14, 14), fill=ctx.ORANGE)
+    dr.ellipse((3, 3, 12, 12), fill=ctx.WHITE)
+    dr.ellipse((5, 5, 10, 10), fill=ctx.RED)
+    dr.rectangle((7, 7, 8, 8), fill=ctx.WHITE)
+    ctx.save(ctx.outline(buoy), "space/target_buoy.png", "eigen")
+
+    # Übungsdrohne: kleine Scheibe mit roter Optik und zwei Stummelflügeln
+    drone = ctx.new(16, 16)
+    dr = ImageDraw.Draw(drone)
+    dr.rectangle((1, 6, 14, 9), fill=ctx.STONE_DARK)
+    dr.ellipse((4, 3, 11, 12), fill=ctx.STONE_LIGHT)
+    dr.ellipse((6, 5, 9, 9), fill=ctx.NAVY)
+    dr.point((7, 6), fill=ctx.RED)
+    dr.point((8, 7), fill=ctx.RED)
+    dr.point((1, 7), fill=ctx.YELLOW)
+    dr.point((14, 7), fill=ctx.YELLOW)
+    ctx.save(ctx.outline(drone), "space/target_drone.png", "eigen")
+
+    # Eigene Arbeitsdrohne im All: kompakt, Teal-Akzent
+    worker = ctx.new(12, 12)
+    dr = ImageDraw.Draw(worker)
+    dr.rectangle((1, 4, 10, 7), fill=ctx.STONE)
+    dr.ellipse((3, 2, 8, 9), fill=ctx.STONE_LIGHT)
+    dr.rectangle((5, 4, 6, 6), fill=ctx.TEAL)
+    ctx.save(ctx.outline(worker), "space/space_drone.png", "eigen")
+
+    # Rakete: schlanker Körper, rote Spitze, Leitwerk — 32 Drehrichtungen
+    missile = ctx.new(12, 12)
+    dr = ImageDraw.Draw(missile)
+    dr.rectangle((5, 2, 6, 9), fill=ctx.STONE_LIGHT)
+    dr.rectangle((5, 1, 6, 2), fill=ctx.RED)
+    dr.point((4, 8), fill=ctx.STONE_DARK)
+    dr.point((7, 8), fill=ctx.STONE_DARK)
+    dr.point((4, 9), fill=ctx.STONE_DARK)
+    dr.point((7, 9), fill=ctx.STONE_DARK)
+    strip = ctx.new(12 * SHIP_FRAMES, 12)
+    for i in range(SHIP_FRAMES):
+        strip.alpha_composite(ctx.outline(rot_sprite(missile, i * 360 / SHIP_FRAMES)), (i * 12, 0))
+    ctx.save(strip, "space/missile.png", "eigen (32 Drehrichtungen)")
+
+    # Explosion: Funken, drei Feuerbälle, Rauch (Kenney Pixel Shmup)
+    frames = [7, 4, 5, 6, 8]
+    boom = ctx.new(16 * len(frames), 16)
+    for i, idx in enumerate(frames):
+        boom.alpha_composite(shmup_tile(ctx, idx), (i * 16, 0))
+    ctx.save(boom, "space/explosion.png", "kenney_pixel_shmup#7,4,5,6,8")

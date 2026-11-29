@@ -62,6 +62,9 @@ class StarSystem {
   /// Wracks und Anomalien.
   final List<SpaceSite> sites;
 
+  /// Mitte des Schießstands mit Übungszielen, oder `null`.
+  final ({double x, double y})? trainingRange;
+
   /// Bis hierher reicht das System; weiter draußen zieht der Bordcomputer
   /// das Schiff sanft zurück.
   final double boundaryRadius;
@@ -73,6 +76,7 @@ class StarSystem {
     this.belts = const [],
     this.routes = const [],
     this.sites = const [],
+    this.trainingRange,
     this.boundaryRadius = 15000,
   });
 
@@ -139,6 +143,7 @@ const starterSystem = StarSystem(
   name: 'Kepler-9-System',
   boundaryRadius: 15000,
   belts: [AsteroidBelt(innerRadius: 5700, outerRadius: 6700, count: 460, seed: 9)],
+  trainingRange: (x: 3700, y: 1300),
   sites: [
     SpaceSite(id: 'wreck-belt', name: 'Frachterwrack', kind: SiteKind.wreck, x: -5900, y: 1500),
     SpaceSite(id: 'wreck-ignis', name: 'Ausgebranntes Wrack', kind: SiteKind.wreck, x: -1750, y: -950),

@@ -53,11 +53,12 @@ class ShipLoadout {
 
   ShipLoadout({required this.hullId, required List<String?> slots}) : slots = List.of(slots);
 
-  /// Das erste Schiff: Pionier mit Kern, Antrieb, Bergbau-Laser, zwei
-  /// Frachträumen und Radar — Waffen- und Verteidigungsslot sind frei.
+  /// Das erste Schiff (wie in Kays gewählter Vorschau vom 29.11.2026):
+  /// Pionier mit Kern, Antrieb, Laser, Bergbau-Laser, Energieschild, zwei
+  /// Frachträumen und Radar — ein Waffenslot bleibt frei.
   factory ShipLoadout.starter() => ShipLoadout(
     hullId: 'pionier',
-    slots: ['core_s1', 'engine_s1', null, null, 'mining_s1', null, 'cargo_s1', 'cargo_s1', 'radar_s1'],
+    slots: ['core_s1', 'engine_s1', 'laser_s1', null, 'mining_s1', 'shield_s1', 'cargo_s1', 'cargo_s1', 'radar_s1'],
   );
 
   HullDefinition get hull => hullById(hullId) ?? hulls.first;

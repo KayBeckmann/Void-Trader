@@ -48,7 +48,7 @@ void main() {
   });
 
   group('ShipLoadout', () {
-    test('das Startschiff fliegt, hat Fracht, Radar, Bergbau-Laser und Energie übrig', () {
+    test('das Startschiff fliegt, hat Fracht, Radar, Laser, Schild, Bergbau-Laser und Energie übrig', () {
       final loadout = ShipLoadout.starter();
       final stats = loadout.stats;
       expect(loadout.hull.name, 'Pionier');
@@ -58,7 +58,8 @@ void main() {
       expect(stats.radarRange, 1800);
       expect(stats.miningLaser?.id, 'mining_s1');
       expect(stats.gasCollector, isNull);
-      expect(stats.weapons, isEmpty);
+      expect(stats.weapons.single.id, 'laser_s1');
+      expect(stats.shieldCapacity, 40);
     });
 
     test('Module passen nur in Slots gleichen Typs und gleicher oder größerer Größe', () {
@@ -84,13 +85,14 @@ void main() {
 
     test('zu viel Verbrauch für den Energiekern wird abgelehnt', () {
       final loadout = ShipLoadout(hullId: 'pionier', slots: ['core_s1', 'engine_s2', null, null, 'mining_s2', null, 'cargo_s1', null, 'radar_s3']);
-      // 3 + 3 + 3 = 9 von 10 Leistung; ein Gas-Sammler statt Laser wäre 8, ein Radar S2 statt S3 8.
-      expect(loadout.stats.powerFree, 1);
+      // 3 + 3 + 3 = 9 von 14 Leistung.
+      expect(loadout.stats.powerFree, 5);
       expect(loadout.installBlocker(moduleById('engine_m1')!, 1), isNotNull);
       final big = ShipLoadout(hullId: 'prospektor', slots: List.filled(hullById('prospektor')!.slots.length, null))
         ..slots[0] = 'core_s1'
         ..slots[1] = 'engine_m2'
-        ..slots[9] = 'radar_s3';
+        ..slots[9] = 'radar_s3'
+        ..slots[2] = 'laser_s1';
       expect(big.installBlocker(moduleById('mining_m1')!, 3), contains('Energiekern zu schwach'));
     });
 

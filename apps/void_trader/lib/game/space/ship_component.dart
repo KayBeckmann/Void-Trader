@@ -24,6 +24,9 @@ class ShipComponent extends Component with KeyboardHandler {
   /// Werkzeugtaste (Leertaste) gedrückt bzw. losgelassen.
   final void Function(bool held) onToolHeld;
 
+  /// Feuertaste (F) gedrückt bzw. losgelassen.
+  final void Function(bool held) onFireHeld;
+
   /// Ziel des Werkzeugstrahls und ob es Gas ist, oder `null`.
   final ({double x, double y, bool gas})? Function() beam;
 
@@ -35,6 +38,7 @@ class ShipComponent extends Component with KeyboardHandler {
     required this.onAction,
     required this.sputtering,
     required this.onToolHeld,
+    required this.onFireHeld,
     required this.beam,
   }) : super(priority: 10);
 
@@ -53,6 +57,7 @@ class ShipComponent extends Component with KeyboardHandler {
     LogicalKeyboardKey.arrowLeft,
     LogicalKeyboardKey.arrowRight,
     LogicalKeyboardKey.space,
+    LogicalKeyboardKey.keyF,
   };
 
   @override
@@ -67,6 +72,7 @@ class ShipComponent extends Component with KeyboardHandler {
       ..thrust = (forward ? 1.0 : 0.0) - (back ? 1.0 : 0.0)
       ..turn = (right ? 1.0 : 0.0) - (left ? 1.0 : 0.0);
     onToolHeld(keysPressed.contains(LogicalKeyboardKey.space));
+    onFireHeld(keysPressed.contains(LogicalKeyboardKey.keyF));
     if (event is KeyDownEvent && !_flightKeys.contains(event.logicalKey)) onAction(event.logicalKey);
     return true;
   }

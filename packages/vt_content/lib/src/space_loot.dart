@@ -21,5 +21,5 @@ const Map<String, SiteLoot> siteLoot = {
   'wreck-glacis': SiteLoot(resources: {Resource.ingot: 6, Resource.crystal: 2}, moduleId: 'engine_m2'),
   'anomaly-corona': SiteLoot(resources: {Resource.sample: 3, Resource.crystal: 2}),
   'anomaly-belt': SiteLoot(resources: {Resource.sample: 3, Resource.crystal: 3}, moduleId: 'core_m2'),
-  'anomaly-edge': SiteLoot(resources: {Resource.sample: 5, Resource.crystal: 4}, moduleId: 'radar_s3'),
+  'anomaly-edge': SiteLoot(resources: {Resource.sample: 5, Resource.crystal: 4}, moduleId: 'railgun_m1'),
 };
