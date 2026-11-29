@@ -673,6 +673,146 @@
         16
       ],
       "source": "kenney_tiny_dungeon#96"
+    },
+    "space/ship_pionier.png": {
+      "size": [
+        768,
+        24
+      ],
+      "source": "eigen (32 Drehrichtungen, 11,25° je Bild)"
+    },
+    "space/planet_ignis.png": {
+      "size": [
+        38,
+        38
+      ],
+      "source": "eigen (volcanic, Licht zur Sonne)"
+    },
+    "space/planet_home-planet.png": {
+      "size": [
+        56,
+        56
+      ],
+      "source": "eigen (terran, Licht zur Sonne)"
+    },
+    "space/planet_ferrum.png": {
+      "size": [
+        44,
+        44
+      ],
+      "source": "eigen (rocky, Licht zur Sonne)"
+    },
+    "space/planet_sandor.png": {
+      "size": [
+        50,
+        50
+      ],
+      "source": "eigen (desert, Licht zur Sonne)"
+    },
+    "space/planet_titanor.png": {
+      "size": [
+        264,
+        264
+      ],
+      "source": "eigen (gas, Licht zur Sonne)"
+    },
+    "space/planet_lyra.png": {
+      "size": [
+        22,
+        22
+      ],
+      "source": "eigen (rocky, Licht zur Sonne)"
+    },
+    "space/planet_mira.png": {
+      "size": [
+        18,
+        18
+      ],
+      "source": "eigen (ice, Licht zur Sonne)"
+    },
+    "space/planet_glacis.png": {
+      "size": [
+        46,
+        46
+      ],
+      "source": "eigen (ice, Licht zur Sonne)"
+    },
+    "space/sun.png": {
+      "size": [
+        258,
+        258
+      ],
+      "source": "eigen"
+    },
+    "space/station_trade.png": {
+      "size": [
+        48,
+        48
+      ],
+      "source": "eigen"
+    },
+    "space/station_outpost.png": {
+      "size": [
+        48,
+        48
+      ],
+      "source": "eigen"
+    },
+    "space/gate_ring.png": {
+      "size": [
+        70,
+        70
+      ],
+      "source": "eigen"
+    },
+    "space/gate_core.png": {
+      "size": [
+        70,
+        70
+      ],
+      "source": "eigen"
+    },
+    "space/asteroids_16.png": {
+      "size": [
+        64,
+        48
+      ],
+      "source": "eigen (Zeilen: Gestein, Erz, Kristall; Spalten: Varianten)"
+    },
+    "space/asteroids_24.png": {
+      "size": [
+        96,
+        72
+      ],
+      "source": "eigen (Zeilen: Gestein, Erz, Kristall; Spalten: Varianten)"
+    },
+    "space/asteroids_32.png": {
+      "size": [
+        128,
+        96
+      ],
+      "source": "eigen (Zeilen: Gestein, Erz, Kristall; Spalten: Varianten)"
+    },
+    "space/nebula_0.png": {
+      "size": [
+        128,
+        128
+      ],
+      "source": "eigen"
+    },
+    "space/nebula_1.png": {
+      "size": [
+        128,
+        128
+      ],
+      "source": "eigen"
+    },
+    "space/nebula_2.png": {
+      "size": [
+        128,
+        128
+      ],
+      "source": "eigen"
     }
   }
 }

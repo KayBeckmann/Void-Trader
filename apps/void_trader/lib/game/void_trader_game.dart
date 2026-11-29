@@ -25,6 +25,7 @@ import 'fog_of_war_component.dart';
 import 'npc_component.dart';
 import 'player_component.dart';
 import 'range_overlay_component.dart';
+import 'space/space_world.dart';
 import 'tile_highlight_component.dart';
 import 'tile_sprite_map_component.dart';
 import 'tutorial_marker_component.dart';
@@ -36,6 +37,7 @@ part 'parts/logistics.dart';
 part 'parts/power.dart';
 part 'parts/production.dart';
 part 'parts/progression.dart';
+part 'parts/space.dart';
 part 'parts/tutorial.dart';
 
 /// Welcher [NpcType] (Bedürfnis-Simulation aus vt_npc) zu einem
@@ -82,6 +84,7 @@ class VoidTraderGame extends FlameGame
   VoidTraderGame({this.seed = 1})
     : simulationWorld = vt_world.World(seed),
       weather = WeatherSystem(seed: seed),
+      space = SpaceState(starterSystem),
       _random = math.Random(seed) {
     // In der Initializer-Liste kann fluidBridge noch nicht auf
     // simulationWorld verweisen (Felder dürfen sich dort nicht gegenseitig
@@ -285,27 +288,30 @@ class VoidTraderGame extends FlameGame
     vt_world.ZLevel.surface,
   );
 
-  /// Das System, in dem der Spieler unterwegs ist (Roadmap Phase 9) — in
-  /// V1/V2 immer [defaultHomeSystem], da prozedurale Systemgenerierung
-  /// und Reise zwischen Systemen (statt nur zwischen Körpern innerhalb
-  /// eines Systems) noch nicht Teil dieser Schritte sind.
-  final StarSystem currentSystem = defaultHomeSystem;
+  /// Zu Fuß auf dem Planeten oder im Schiff (Weltraum-Roadmap 29.11.2026).
+  final ValueNotifier<GameMode> mode = ValueNotifier(GameMode.planet);
 
-  /// Ob die Systemkarte gerade als Vollbild-Overlay angezeigt wird
-  /// (Taste M schaltet um, siehe [_handleAction]) — blockiert bewusst die
-  /// übrige Spielinteraktion, solange sie offen ist (siehe
-  /// SystemMapPanel).
+  /// Flugszene: Startsystem, Schiffsposition, Andockstatus (siehe
+  /// [VoidTraderSpace]).
+  final SpaceState space;
+
+  /// Flame-Welt der Flugszene; die Kamera schaltet zwischen [world] und ihr.
+  late final SpaceWorld spaceWorld;
+
+  /// Flugtutorial — startet beim ersten Abheben.
+  final TutorialState spaceTutorial = TutorialState(steps: spaceTutorialSteps)..dismissed = true;
+
+  /// Kamera-Vorlauf in Flugrichtung.
+  final Vector2 _cameraLead = Vector2.zero();
+
+  /// Zählt die Frames; ein Szenenwechsel sperrt Eingaben für den Rest des
+  /// Frames, damit der Tastendruck, der landet, nicht gleich die Figur
+  /// bedient (und umgekehrt).
+  int _frame = 0;
+  int _modeSwitchFrame = -1;
+
+  /// Ob die Systemkarte (Taste M im Weltraum) offen ist.
   final ValueNotifier<bool> showSystemMap = ValueNotifier(false);
-
-  /// An welchem Himmelskörper das Schiff gerade steht (Roadmap Phase 9,
-  /// V2: "Schiffsstandort + Reise zwischen Systemkörpern") — startet am
-  /// Heimatplaneten. Ein Tap auf einen anderen Körper in der Systemkarte
-  /// setzt diesen Wert über [travelTo]. Bewusst noch ohne Reisedauer/
-  /// -animation und ohne jede Auswirkung auf die Planetenoberfläche
-  /// (Andocken/Ankunft folgen später) — reine Standort-Buchhaltung.
-  late final ValueNotifier<String> shipLocationBodyId = ValueNotifier(
-    currentSystem.homePlanet.id,
-  );
 
   /// Zähler für erfolgreich abgebaute Tiles (nützlich für UI/Debug,
   /// unabhängig vom Inventarstand).
@@ -373,6 +379,7 @@ class VoidTraderGame extends FlameGame
       position: _pixelForWorldTile(spawn.x, spawn.y),
       onAction: _handleAction,
       canMoveTo: _canPlayerMoveTo,
+      isActive: () => !inSpace && _modeSwitchFrame != _frame,
     );
 
     spriteMap = TileSpriteMapComponent(
@@ -466,6 +473,21 @@ class VoidTraderGame extends FlameGame
       ),
     ]);
 
+    spaceWorld = SpaceWorld(
+      system: space.system,
+      asteroids: space.asteroids,
+      flight: space.flight,
+      input: space.input,
+      visibleRect: () => camera.visibleWorldRect,
+      cameraCenter: () => camera.viewfinder.position,
+      isActive: () => inSpace && _modeSwitchFrame != _frame,
+      onAction: _handleSpaceAction,
+      sputtering: () => outOfFuel,
+      navTargetId: () => space.navTargetId,
+      tutorialTarget: () => inSpace ? tutorialTargetPosition : null,
+    );
+    await add(spaceWorld);
+
     _updateCamera();
 
     // Sofort einmal berechnen, statt bis zum ersten Visibility-Tick zu
@@ -477,8 +499,9 @@ class VoidTraderGame extends FlameGame
   @override
   void update(double dt) {
     super.update(dt);
+    _frame++;
 
-    _checkTileTransitions();
+    if (!inSpace) _checkTileTransitions();
 
     dayNightCycle.update(dt);
     _checkDayRollover();
@@ -487,8 +510,13 @@ class VoidTraderGame extends FlameGame
     _tickProduction(dt);
     _tickDialog(dt);
     _tickTutorial();
-    _closeDistantPanels();
-    _updateCamera();
+    if (inSpace) {
+      _tickSpace(dt);
+      _updateSpaceCamera(dt);
+    } else {
+      _closeDistantPanels();
+      _updateCamera();
+    }
 
     _autosaveAccumulator += dt;
     if (_autosaveAccumulator >= autosaveInterval) {
@@ -573,6 +601,10 @@ class VoidTraderGame extends FlameGame
   void onTapDown(TapDownEvent event) {
     super.onTapDown(event);
     final worldPosition = camera.globalToLocal(event.canvasPosition);
+    if (inSpace) {
+      selectBodyAt(worldPosition);
+      return;
+    }
     selectedTile.value = _worldTileFor(worldPosition);
     performActionAt(worldPosition);
   }
@@ -580,6 +612,7 @@ class VoidTraderGame extends FlameGame
   @override
   void onPointerMove(PointerMoveEvent event) {
     super.onPointerMove(event);
+    if (inSpace) return;
     final worldPosition = camera.globalToLocal(event.canvasPosition);
     hoveredTile.value = _worldTileFor(worldPosition);
   }
@@ -1103,7 +1136,7 @@ class VoidTraderGame extends FlameGame
   @override
   void onGameResize(Vector2 size) {
     super.onGameResize(size);
-    camera.viewfinder.zoom = zoomForWidth(size.x);
+    camera.viewfinder.zoom = inSpace ? VoidTraderSpace.spaceZoomForWidth(size.x) : zoomForWidth(size.x);
   }
 
   /// Kamera mittig auf den Spieler, auf ganze Bildschirmpixel gerundet —
@@ -1446,7 +1479,7 @@ class VoidTraderGame extends FlameGame
     } else if (key == LogicalKeyboardKey.keyR) {
       sealAt(position);
     } else if (key == LogicalKeyboardKey.keyM) {
-      _toggleSystemMap();
+      toggleSpaceMap();
     } else if (key == LogicalKeyboardKey.keyF) {
       descendCaveShaft();
     } else if (key == LogicalKeyboardKey.keyG) {
@@ -1519,25 +1552,26 @@ class VoidTraderGame extends FlameGame
     selectedBuildingType.value = type;
   }
 
-  /// Öffnet/schließt die Systemkarte (Taste M) — Öffnen setzt voraus, dass
-  /// mindestens ein Landepad gebaut wurde (Roadmap Phase 9, V7:
-  /// "Systemkarte erfordert gebautes Landepad"). Verknüpft den
-  /// Weltraum-Layer erstmals mit einer echten Voraussetzung auf der
-  /// Planetenoberfläche, statt jederzeit als bloßer Menübutton verfügbar
-  /// zu sein — "Fracht in den Orbit wird eine eigene Tech-/
-  /// Infrastrukturprogression" (Roadmap Phase 7, Ergebnis). Schließen
-  /// bleibt immer erlaubt, unabhängig vom Landepad-Status.
-  void _toggleSystemMap() {
-    if (showSystemMap.value) {
-      showSystemMap.value = false;
-      return;
+  /// Tasten in der Flugszene (W/A/S/D steuert [ShipComponent] selbst).
+  void _handleSpaceAction(LogicalKeyboardKey key) {
+    if (key == LogicalKeyboardKey.keyE || key == LogicalKeyboardKey.enter) {
+      spaceInteract();
+    } else if (key == LogicalKeyboardKey.keyM) {
+      toggleSpaceMap();
+    } else if (key == LogicalKeyboardKey.keyH) {
+      toggleTutorial();
+    } else if (key == LogicalKeyboardKey.escape) {
+      if (showSystemMap.value) {
+        showSystemMap.value = false;
+      } else if (space.docked) {
+        undock();
+      }
+    } else if (key == LogicalKeyboardKey.f2) {
+      dayNightCycle.update(dayNightCycle.dayLengthSeconds / 8);
+      _checkDayRollover();
+    } else if (key == LogicalKeyboardKey.f3) {
+      enableDeveloperMode();
     }
-    if (!launched) {
-      feedbackMessage.value =
-          'Ins All kommst du erst mit eigenem Schiff — Ziel von Akt 3.';
-      return;
-    }
-    showSystemMap.value = true;
   }
 
   /// Versucht, das Tile unter [worldPosition] (Pixel-Koordinaten im
@@ -1594,179 +1628,6 @@ class VoidTraderGame extends FlameGame
     }
     feedbackMessage.value = 'Abgedichtet.';
     return true;
-  }
-
-  /// Sekunden Spielzeit pro Einheit Entfernung im System (Roadmap Phase
-  /// 9, V6: "Reisedauer/-kosten statt Instant-Reise") — die Reise selbst
-  /// braucht weiterhin keine Echtzeit-Wartezeit, kostet aber Spielzeit
-  /// (der Tag/Nacht-Zyklus rückt sofort um die Reisedauer vor). Macht
-  /// die Standortwahl zusätzlich zum Preisniveau (siehe [CelestialBody.
-  /// priceMultiplier]) zu einer echten Abwägung: der besser zahlende,
-  /// aber weiter entfernte Außenposten kostet auch mehr Zeit.
-  static const double _travelSecondsPerDistanceUnit = 1.0;
-
-  /// Treibstoff-Verbrauch pro Entfernungseinheit im System (Roadmap Phase
-  /// 9, V9: "Treibstoffverbrauch") — macht Reisen zusätzlich zu den
-  /// Zeitkosten (siehe [_travelSecondsPerDistanceUnit]) auch zu einer
-  /// Ressourcen-Entscheidung: ohne genug [Resource.fuel] im Schiffs-
-  /// frachtraum scheitert [travelTo] vollständig (kein Teilverbrauch, keine
-  /// Zeitkosten), statt das Schiff mit leerem Tank stranden zu lassen.
-  /// Kosten werden aufgerundet (`ceil()`), damit jede tatsächliche Distanz
-  /// mindestens 1 Treibstoffeinheit kostet und keine "kostenlosen"
-  /// Bruchteil-Reisen durch Abrunden entstehen.
-  static const double _fuelPerDistanceUnit = 0.1;
-
-  /// Bewegt das Schiff zu einem anderen Himmelskörper im aktuellen System
-  /// (Roadmap Phase 9, V2: "Schiffsstandort + Reise zwischen
-  /// Systemkörpern", V6: "Reisedauer/-kosten", V9: "Treibstoffverbrauch")
-  /// — ausgelöst durch einen Tap auf einen Körper in der Systemkarte.
-  /// Weiterhin ohne echte Fluganimation und ohne Auswirkung außerhalb der
-  /// Karte selbst (kein Andocken, keine neue Umgebung) — nur Standort-
-  /// Buchhaltung plus Zeit-/Treibstoffkosten, nicht die volle Flugmechanik.
-  /// Gibt `true` bei Erfolg zurück, `false` wenn [bodyId] nicht im
-  /// aktuellen System existiert, das Schiff dort bereits steht, oder nicht
-  /// genug Treibstoff für die Strecke im Schiffsfrachtraum liegt.
-  bool travelTo(String bodyId) {
-    if (bodyId == shipLocationBodyId.value) return false;
-
-    CelestialBody? target;
-    CelestialBody? origin;
-    for (final body in currentSystem.bodies) {
-      if (body.id == bodyId) target = body;
-      if (body.id == shipLocationBodyId.value) origin = body;
-    }
-    if (target == null) return false;
-
-    var distance = 0.0;
-    if (origin != null) {
-      final dx = target.x - origin.x;
-      final dy = target.y - origin.y;
-      distance = math.sqrt(dx * dx + dy * dy);
-    }
-
-    final fuelCost = (distance * _fuelPerDistanceUnit).ceil();
-    if (fuelCost > 0 && !ship.cargo.has(Resource.fuel, fuelCost)) {
-      feedbackMessage.value =
-          'Nicht genug Treibstoff für die Reise zu ${target.name} '
-          '($fuelCost benötigt, ${ship.cargo.count(Resource.fuel)} an Bord).';
-      return false;
-    }
-
-    if (origin != null) {
-      dayNightCycle.update(distance * _travelSecondsPerDistanceUnit);
-    }
-    if (fuelCost > 0) {
-      ship.cargo.remove(Resource.fuel, fuelCost);
-    }
-
-    shipLocationBodyId.value = bodyId;
-    feedbackMessage.value = 'Schiff unterwegs zu ${target.name}.';
-    return true;
-  }
-
-  /// Der Körper, an dem das Schiff gerade "angedockt" steht, sofern es
-  /// eine Handelsstation ist — gemeinsame Grundlage für
-  /// [sellDockedShipCargo] und [buyStationSupplies], damit beide Richtungen
-  /// (verkaufen/kaufen) exakt dieselbe Docking-Regel und denselben
-  /// [CelestialBody.priceMultiplier] verwenden statt zweier Kopien derselben
-  /// Suche.
-  CelestialBody? get _dockedStation {
-    for (final body in currentSystem.bodies) {
-      if (body.id == shipLocationBodyId.value) {
-        return body.type == CelestialBodyType.station ? body : null;
-      }
-    }
-    return null;
-  }
-
-  /// Verkauft die gesamte Schiffsfracht für Credits, sofern das Schiff
-  /// gerade an einem Körper vom Typ [CelestialBodyType.station]
-  /// "angedockt" ist (Roadmap Phase 9, V3: "Andocken an Station verkauft
-  /// Schiffsfracht", V4: "Eigene Stationspreise", V5: "Zweite Station
-  /// mit eigenem Preisniveau") — der erste spielmechanische Effekt des
-  /// Schiffsstandorts über die reine Kartenanzeige hinaus. Credits gehen
-  /// an den Spieler, nicht an den Frachtraum (dieselbe Regel wie beim
-  /// Beladen in [loadCargoAt]: Credits sind keine physische Fracht).
-  /// Nutzt [stationSellPrices] als Basis, skaliert mit dem
-  /// [CelestialBody.priceMultiplier] der jeweiligen Station — macht
-  /// "wohin verkaufe ich" zu einer echten Entscheidung statt überall
-  /// gleich viel Wert zu sein. Gibt die erzielten Credits zurück (0,
-  /// wenn nicht an einer Station angedockt oder nichts verkäuflich war).
-  int sellDockedShipCargo() {
-    final current = _dockedStation;
-    if (current == null) {
-      feedbackMessage.value = 'Hier gibt es keine Handelsstation.';
-      return 0;
-    }
-
-    var totalEarned = 0;
-    for (final entry in stationSellPrices.entries) {
-      final amount = ship.cargo.count(entry.key);
-      if (amount <= 0) continue;
-      ship.cargo.remove(entry.key, amount);
-      final earned = (amount * entry.value * current.priceMultiplier).round();
-      inventory.add(Resource.credits, earned);
-      totalEarned += earned;
-    }
-
-    feedbackMessage.value = totalEarned > 0
-        ? 'Fracht verkauft für $totalEarned Credits.'
-        : 'Keine verkäufliche Fracht an Bord.';
-    return totalEarned;
-  }
-
-  /// Kauft das feste [stationBuyBundle] an Vorräten ein, sofern das Schiff
-  /// an einer Handelsstation angedockt ist und genug Credits vorhanden sind
-  /// (Roadmap Phase 9, V8: "Ankauf an der Station") — das Gegenstück zu
-  /// [sellDockedShipCargo]: erstmals fließt Fracht auch in die andere
-  /// Richtung, ins Schiff hinein statt nur heraus. Credits werden direkt
-  /// aus dem Spieler-[inventory] bezahlt (dieselbe Buchungsregel wie beim
-  /// Verkauf: Credits sind keine physische Fracht, egal wo das Schiff
-  /// gerade steht). Die eingekaufte Fracht landet im Schiffsfrachtraum und
-  /// muss über [unloadCargoAt] am Landepad erst zurück auf den Planeten
-  /// gebracht werden, um nutzbar zu sein. Skaliert mit
-  /// [CelestialBody.priceMultiplier] wie der Verkauf — an einer teuren
-  /// Station zahlt man für beide Richtungen drauf. Gibt die ausgegebenen
-  /// Credits zurück (0 bei fehlgeschlagenem Kauf).
-  int buyStationSupplies() {
-    final current = _dockedStation;
-    if (current == null) {
-      feedbackMessage.value = 'Hier gibt es keine Handelsstation.';
-      return 0;
-    }
-
-    var totalCost = 0;
-    for (final entry in stationBuyBundle.entries) {
-      final price = stationBuyPrices[entry.key];
-      if (price == null) continue;
-      totalCost += (entry.value * price * current.priceMultiplier).round();
-    }
-
-    // Treibstoff belegt keinen Laderaum (siehe [Ship.cargoUsed]); alles
-    // andere im Bündel schon — Kapazitätslimit, Roadmap Phase 9 V10.
-    final bundleCargo = stationBuyBundle.entries
-        .where((entry) => _isTransportableCargo(entry.key))
-        .fold(0, (sum, entry) => sum + entry.value);
-    if (bundleCargo > ship.freeCargoSpace) {
-      feedbackMessage.value =
-          'Laderaum voll: $bundleCargo Einheiten benötigt, '
-          '${ship.freeCargoSpace} frei.';
-      return 0;
-    }
-
-    if (!inventory.has(Resource.credits, totalCost)) {
-      feedbackMessage.value =
-          'Nicht genug Credits für Vorräte ($totalCost benötigt).';
-      return 0;
-    }
-
-    inventory.remove(Resource.credits, totalCost);
-    for (final entry in stationBuyBundle.entries) {
-      ship.cargo.add(entry.key, entry.value);
-    }
-
-    feedbackMessage.value = 'Vorräte für $totalCost Credits gekauft.';
-    return totalCost;
   }
 
   /// Versucht, [type] unter [worldPosition] zu platzieren — nur wenn die

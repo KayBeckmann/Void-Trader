@@ -1,12 +1,12 @@
-/// Sternensystem-Datenmodell für Void Trader (Roadmap Phase 9:
-/// "Erweiterung nach oben: System, Speedways, Galaxy").
+/// Weltraum für Void Trader (Weltraum-Roadmap 29.11.2026): Sternsystem mit
+/// Himmelskörpern und Asteroidengürtel, Arcade-Flugphysik des Schiffs.
 ///
 /// Reine Dart-Simulation ohne Flutter-/Flame-Bezug (siehe
-/// docs/ARCHITECTURE.md: "Dart-Core zuerst") — analog zu `vt_drones`/
-/// `vt_npc`: kennt nur Namen/Typ/Position der Himmelskörper, kein
-/// Rendering und keine Reise-/Flugmechanik. Das lebt in der Spielschicht
-/// (`apps/void_trader`).
+/// docs/ARCHITECTURE.md: "Dart-Core zuerst") — Darstellung, Andocken,
+/// Handel und Eingabe leben in der Spielschicht (`apps/void_trader`).
 library;
 
+export 'src/asteroid_field.dart';
 export 'src/celestial_body.dart';
+export 'src/ship_flight.dart';
 export 'src/star_system.dart';

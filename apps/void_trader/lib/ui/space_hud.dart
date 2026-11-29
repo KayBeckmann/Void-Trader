@@ -1,0 +1,226 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+
+import '../game/void_trader_game.dart';
+import 'design_tokens.dart';
+import 'space_ui_state.dart';
+import 'widgets/building_panel_view.dart';
+import 'widgets/feedback_toast.dart';
+import 'widgets/hud_panel.dart';
+import 'widgets/radar_panel.dart';
+import 'widgets/system_map_panel.dart';
+import 'widgets/touch_flight_controls.dart';
+import 'widgets/tutorial_panel.dart';
+
+/// Ob schon einmal per Touch bedient wurde — dann erscheinen Stick und
+/// Knöpfe (auf Android/iOS immer).
+final ValueNotifier<bool> touchInputSeen = ValueNotifier(
+  !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS),
+);
+
+/// HUD der Flugszene (Weltraum-Roadmap 29.11.2026): Statusleiste, Radar,
+/// Navigationsziel, Tutorial, Stationsmenü, Systemkarte und — bei Touch —
+/// virtueller Stick mit Aktionsknöpfen.
+class SpaceHud extends StatelessWidget {
+  final VoidTraderGame game;
+
+  const SpaceHud({super.key, required this.game});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = SpaceUiState.from(game);
+    if (state.showMap) {
+      return SystemMapPanel(
+        system: state.system,
+        shipX: state.shipX,
+        shipY: state.shipY,
+        shipAngle: state.shipAngle,
+        navTargetId: state.navTarget?.id,
+        onSelectBody: game.setNavTarget,
+        onClose: game.toggleSpaceMap,
+      );
+    }
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (event) {
+        if (event.kind == PointerDeviceKind.touch) touchInputSeen.value = true;
+      },
+      child: ValueListenableBuilder<bool>(
+        valueListenable: touchInputSeen,
+        builder: (context, touch, _) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: LayoutBuilder(
+              builder: (context, constraints) => Stack(
+                children: [
+                  Positioned(top: 0, left: 0, right: 0, child: IgnorePointer(child: Center(child: _SpaceStatusBar(state: state)))),
+                  Positioned(
+                    top: 52,
+                    right: 0,
+                    child: IgnorePointer(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          RadarPanel(contacts: state.radar, range: state.radarRange, shipAngle: state.shipAngle, targetBearing: state.navTarget?.bearing),
+                          if (state.navTarget != null) ...[
+                            const SizedBox(height: 6),
+                            HudPanel(
+                              child: Text(
+                                'Ziel: ${state.navTarget!.name} · ${SpaceUiState.distanceLabel(state.navTarget!.distance)}',
+                                style: const TextStyle(color: Color(0xFF76E4FF), fontSize: 12, fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (state.tutorialStep != null)
+                    Positioned(
+                      top: 52,
+                      left: 0,
+                      child: TutorialPanel(
+                        step: state.tutorialStep!,
+                        index: state.tutorialIndex,
+                        total: state.tutorialTotal,
+                        onNext: game.confirmTutorialStep,
+                        onSkip: game.skipTutorial,
+                        onHide: game.toggleTutorial,
+                      ),
+                    ),
+                  if (state.stationPanel != null)
+                    Positioned(
+                      left: 0,
+                      bottom: 0,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(maxHeight: constraints.maxHeight * 0.55),
+                        child: SingleChildScrollView(child: BuildingPanelView(panel: state.stationPanel!, onClose: game.undock)),
+                      ),
+                    )
+                  else if (touch)
+                    Positioned(
+                      left: 8,
+                      bottom: 8,
+                      child: VirtualStick(
+                        onChanged: (x, y) => game.space.input
+                          ..stickX = x
+                          ..stickY = y,
+                      ),
+                    ),
+                  if (touch)
+                    Positioned(
+                      right: 8,
+                      bottom: 8,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          TouchActionButton(icon: Icons.map_outlined, label: 'Karte', onPressed: game.toggleSpaceMap, size: 52),
+                          const SizedBox(width: 12),
+                          TouchActionButton(
+                            icon: state.stationPanel != null ? Icons.logout : Icons.touch_app,
+                            label: state.stationPanel != null ? 'Abdocken' : 'Aktion',
+                            highlighted: state.interactionHint != null,
+                            onPressed: game.spaceInteract,
+                            size: 72,
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (state.interactionHint != null)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: touch ? 150 : 110,
+                      child: IgnorePointer(
+                        child: Center(
+                          child: HudPanel(
+                            child: Text(state.interactionHint!, style: const TextStyle(color: VtColors.accentAmber, fontSize: 14, fontWeight: FontWeight.bold)),
+                          ),
+                        ),
+                      ),
+                    ),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: touch ? 196 : 150,
+                    child: IgnorePointer(child: Center(child: FeedbackToast(message: state.feedbackMessage))),
+                  ),
+                  if (!touch)
+                    const Positioned(left: 0, right: 0, bottom: 0, child: IgnorePointer(child: Center(child: _FlightLegend()))),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SpaceStatusBar extends StatelessWidget {
+  final SpaceUiState state;
+
+  const _SpaceStatusBar({required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    final fuelColor = state.outOfFuel ? VtColors.accentRed : (state.fuel < 10 ? VtColors.accentAmber : VtColors.accentGreen);
+    return HudPanel(
+      child: Wrap(
+        spacing: 14,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          _Segment(icon: Icons.place_outlined, label: state.location, color: VtColors.accentCyan),
+          _Segment(icon: Icons.speed, label: '${state.speed.round()} m/s', color: VtColors.textPrimary),
+          _Segment(
+            icon: Icons.local_gas_station_outlined,
+            label: state.outOfFuel ? 'Notantrieb' : 'Treibstoff ${state.fuel}/${state.fuelCapacity}',
+            color: fuelColor,
+          ),
+          _Segment(icon: Icons.inventory_2_outlined, label: 'Fracht ${state.cargoUsed}/${state.cargoCapacity}', color: VtColors.textPrimary),
+          _Segment(icon: Icons.toll_outlined, label: '${state.credits} Cr', color: VtColors.accentAmber),
+          _Segment(icon: state.isDay ? Icons.wb_sunny : Icons.nightlight_round, label: state.timeLabel, color: VtColors.textSecondary),
+        ],
+      ),
+    );
+  }
+}
+
+class _Segment extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+
+  const _Segment({required this.icon, required this.label, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 15, color: color),
+        const SizedBox(width: 4),
+        Text(label, style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w600)),
+      ],
+    );
+  }
+}
+
+class _FlightLegend extends StatelessWidget {
+  const _FlightLegend();
+
+  @override
+  Widget build(BuildContext context) {
+    return const HudPanel(
+      color: VtColors.panelBackgroundSubtle,
+      bordered: false,
+      child: Text(
+        'W/S Schub & Bremse · A/D Drehen · E Andocken/Landen · M Systemkarte · Klick auf Ort = Ziel · H Tutorial · Esc Schließen',
+        style: TextStyle(color: VtColors.textSecondary, fontSize: 11),
+        textAlign: TextAlign.center,
+      ),
+    );
+  }
+}

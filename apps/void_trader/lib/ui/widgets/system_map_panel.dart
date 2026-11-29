@@ -1,199 +1,102 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:vt_system/vt_system.dart';
 
 import '../design_tokens.dart';
 
-/// Key des Karten-[CustomPaint] — eindeutig auffindbar für Tests (Tap-
-/// Zielkoordinaten müssen sich exakt auf die Kartenfläche beziehen, nicht
-/// auf das gesamte Overlay inklusive Titelzeile).
+/// Key der Kartenfläche (für Tests).
 const systemMapCanvasKey = Key('systemMapCanvas');
 
-/// Vollbild-Overlay für die Systemkarte (Roadmap Phase 9) — zeigt die
-/// Himmelskörper des aktuellen Systems als beschriftete Punkte, hebt den
-/// aktuellen Standort des Schiffs hervor, erlaubt einen Tap auf einen
-/// anderen Körper als (weiterhin animationslose) Reise dorthin, und
-/// bietet einen "Fracht verkaufen"- und einen "Vorräte kaufen"-Button,
-/// sobald das Schiff an einer Handelsstation angedockt ist (Roadmap
-/// Phase 9 V3 bzw. V8). Bewusst weiterhin ohne echte Flugmechanik: keine
-/// Speedways — das sind spätere Phase-9-Schritte.
-///
-/// Bekommt System/Standort als reine Daten statt selbst auf
-/// [VoidTraderGame] zuzugreifen — bleibt so mit Beispieldaten testbar
-/// (siehe test/ui/widgets/), analog zu [MinimapPanel].
+/// Vollbild-Systemkarte der Flugszene (Taste M, Weltraum-Roadmap
+/// 29.11.2026): Sonne, Umlaufbahnen, Planeten, Gasriese mit Monden,
+/// Asteroidengürtel, Stationen, Sternentor und das eigene Schiff. Ein Tipp
+/// auf einen Ort setzt ihn als Navigationsziel; die Liste rechts tut
+/// dasselbe (bequemer auf dem Handy).
 class SystemMapPanel extends StatelessWidget {
   final StarSystem system;
-  final String currentBodyId;
-
-  /// Aktueller Treibstoffstand des Schiffs (Roadmap Phase 9, V9:
-  /// "Treibstoffverbrauch") — hier statt in der allgemeinen ResourceBar
-  /// angezeigt, weil genau hier die Reiseentscheidung getroffen wird, die
-  /// Treibstoff kostet (siehe VoidTraderGame.travelTo).
-  final int shipFuel;
+  final double shipX;
+  final double shipY;
+  final double shipAngle;
+  final String? navTargetId;
   final ValueChanged<String> onSelectBody;
-  final VoidCallback onSellCargo;
-  final VoidCallback onBuySupplies;
   final VoidCallback onClose;
 
   const SystemMapPanel({
     super.key,
     required this.system,
-    required this.currentBodyId,
-    required this.shipFuel,
+    required this.shipX,
+    required this.shipY,
+    required this.shipAngle,
+    required this.navTargetId,
     required this.onSelectBody,
-    required this.onSellCargo,
-    required this.onBuySupplies,
     required this.onClose,
   });
 
-  /// Der Körper, an dem das Schiff gerade steht, falls es eine Station
-  /// ist — bestimmt, ob der "Fracht verkaufen"-Button erscheint und zu
-  /// welchem Preisniveau (Roadmap Phase 9 V5: unterschiedliche Stationen
-  /// zahlen unterschiedlich viel, siehe [CelestialBody.priceMultiplier]).
-  /// Aus den bereits vorhandenen [system]/[currentBodyId]-Daten
-  /// abgeleitet statt eines eigenen Flags, damit es nie aus dem Takt
-  /// geraten kann.
-  CelestialBody? get _dockedStation {
-    for (final body in system.bodies) {
-      if (body.id == currentBodyId) {
-        return body.type == CelestialBodyType.station ? body : null;
-      }
-    }
-    return null;
-  }
-
   @override
   Widget build(BuildContext context) {
+    final selectable = system.bodies.where((b) => b.type != CelestialBodyType.star).toList()
+      ..sort((a, b) => a.distanceTo(shipX, shipY).compareTo(b.distanceTo(shipX, shipY)));
     return Container(
-      color: const Color(0xF20B1220),
+      color: const Color(0xF20A0C18),
       child: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
                 children: [
+                  const Icon(Icons.public, color: VtColors.accentCyan, size: 18),
+                  const SizedBox(width: 8),
                   Expanded(
-                    child: Text(
-                      'Systemkarte: ${system.name}',
-                      style: const TextStyle(
-                        color: VtColors.textPrimary,
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      overflow: TextOverflow.ellipsis,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Systemkarte: ${system.name}',
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: VtColors.textPrimary, fontSize: 18, fontWeight: FontWeight.bold),
+                        ),
+                        const Text('Tippe ein Ziel an · Mausrad/zwei Finger zoomen · M/Esc schließt', style: TextStyle(color: VtColors.textMuted, fontSize: 12)),
+                      ],
                     ),
                   ),
-                  // Treibstoffstand direkt neben dem Titel (Roadmap V9) —
-                  // immer sichtbar, während hier Reiseentscheidungen
-                  // getroffen werden, die Treibstoff kosten.
-                  const Icon(
-                    Icons.local_gas_station_outlined,
-                    color: VtColors.accentRed,
-                    size: 18,
-                  ),
-                  const SizedBox(width: VtSpacing.xs),
-                  Text(
-                    '$shipFuel',
-                    style: const TextStyle(
-                      color: VtColors.textPrimary,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(width: VtSpacing.md),
-                  IconButton(
-                    onPressed: onClose,
-                    tooltip: 'Schließen (M)',
-                    icon: const Icon(
-                      Icons.close,
-                      color: VtColors.textSecondary,
-                    ),
-                  ),
+                  IconButton(onPressed: onClose, icon: const Icon(Icons.close, color: VtColors.textPrimary), tooltip: 'Schließen'),
                 ],
               ),
-              // Eigene Zeile statt Teil der Titel-Row (Roadmap V8): mit
-              // zwei Stations-Buttons ("Vorräte kaufen" + "Fracht
-              // verkaufen") passt das nicht mehr neben Titel + Schließen-
-              // Button. Als direktes Column-Kind bekommt Wrap eine echte
-              // Breitenbeschränkung und bricht bei Bedarf in eine zweite
-              // Zeile um, statt einen RenderFlex-Overflow zu erzeugen
-              // (dasselbe Muster wie ToolbeltPanel — dort funktioniert es
-              // aus demselben Grund: Wrap braucht begrenzte, nicht
-              // unbegrenzte Constraints, die es innerhalb einer Row als
-              // Row-Geschwister eines Expanded nicht bekommt).
-              if (_dockedStation case final station?) ...[
-                const SizedBox(height: VtSpacing.sm),
-                Wrap(
-                  spacing: VtSpacing.sm,
-                  runSpacing: VtSpacing.sm,
-                  children: [
-                    TextButton.icon(
-                      onPressed: onBuySupplies,
-                      icon: const Icon(
-                        Icons.shopping_cart_outlined,
-                        color: VtColors.accentCyan,
-                      ),
-                      label: Text(
-                        station.priceMultiplier == 1.0
-                            ? 'Vorräte kaufen'
-                            : 'Vorräte kaufen (×${station.priceMultiplier.toStringAsFixed(1)})',
-                        style: const TextStyle(color: VtColors.accentCyan),
-                      ),
-                    ),
-                    TextButton.icon(
-                      onPressed: onSellCargo,
-                      icon: const Icon(
-                        Icons.sell_outlined,
-                        color: VtColors.accentGreen,
-                      ),
-                      label: Text(
-                        station.priceMultiplier == 1.0
-                            ? 'Fracht verkaufen'
-                            : 'Fracht verkaufen (×${station.priceMultiplier.toStringAsFixed(1)})',
-                        style: const TextStyle(color: VtColors.accentGreen),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: VtSpacing.lg),
+              const SizedBox(height: 8),
               Expanded(
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: VtColors.panelBackground,
-                    borderRadius: BorderRadius.circular(VtRadii.panel),
-                    border: Border.all(color: VtColors.panelBorder),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final size = Size(
-                        constraints.maxWidth,
-                        constraints.maxHeight,
-                      );
-                      final positions = layoutSystemBodies(system.bodies, size);
-                      return Stack(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final wide = constraints.maxWidth > 700;
+                    final map = _MapCanvas(
+                      system: system,
+                      shipX: shipX,
+                      shipY: shipY,
+                      shipAngle: shipAngle,
+                      navTargetId: navTargetId,
+                      onSelectBody: onSelectBody,
+                    );
+                    final list = _BodyList(bodies: selectable, shipX: shipX, shipY: shipY, navTargetId: navTargetId, onSelect: onSelectBody);
+                    if (!wide) {
+                      return Column(
                         children: [
-                          CustomPaint(
-                            key: systemMapCanvasKey,
-                            size: size,
-                            painter: _SystemMapPainter(
-                              system: system,
-                              positions: positions,
-                              currentBodyId: currentBodyId,
-                            ),
-                          ),
-                          for (final body in system.bodies)
-                            _BodyTapTarget(
-                              position: positions[body.id]!,
-                              radius: _tapRadiusFor(body.type),
-                              onTap: () => onSelectBody(body.id),
-                            ),
+                          Expanded(flex: 3, child: map),
+                          const SizedBox(height: 8),
+                          Expanded(flex: 2, child: list),
                         ],
                       );
-                    },
-                  ),
+                    }
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(child: map),
+                        const SizedBox(width: 12),
+                        SizedBox(width: 260, child: list),
+                      ],
+                    );
+                  },
                 ),
               ),
             ],
@@ -204,121 +107,270 @@ class SystemMapPanel extends StatelessWidget {
   }
 }
 
-/// Mindest-Trefferradius für einen Körper-Tap — deutlich größer als der
-/// sichtbare Punkt (v.a. beim kleinen Asteroidengürtel-Symbol), damit die
-/// Karte auch auf Touch-Geräten bedienbar bleibt.
-double _tapRadiusFor(CelestialBodyType type) => switch (type) {
-  CelestialBodyType.homePlanet => 24,
-  CelestialBodyType.station => 20,
-  CelestialBodyType.asteroidField => 20,
-};
+class _MapCanvas extends StatefulWidget {
+  final StarSystem system;
+  final double shipX;
+  final double shipY;
+  final double shipAngle;
+  final String? navTargetId;
+  final ValueChanged<String> onSelectBody;
 
-class _BodyTapTarget extends StatelessWidget {
-  final Offset position;
-  final double radius;
-  final VoidCallback onTap;
-
-  const _BodyTapTarget({
-    required this.position,
-    required this.radius,
-    required this.onTap,
+  const _MapCanvas({
+    required this.system,
+    required this.shipX,
+    required this.shipY,
+    required this.shipAngle,
+    required this.navTargetId,
+    required this.onSelectBody,
   });
 
   @override
+  State<_MapCanvas> createState() => _MapCanvasState();
+}
+
+/// Karte mit Zoom (Mausrad, zwei Finger): Punkte und Namen bleiben dabei
+/// gleich groß, nur die Abstände wachsen — so trennt sich das enge innere
+/// System.
+class _MapCanvasState extends State<_MapCanvas> {
+  final TransformationController _transform = TransformationController();
+
+  @override
+  void dispose() {
+    _transform.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Positioned(
-      left: position.dx - radius,
-      top: position.dy - radius,
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: SizedBox(width: radius * 2, height: radius * 2),
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final size = Size(constraints.maxWidth, constraints.maxHeight);
+        final projection = _Projection(widget.system, size);
+        return ClipRect(
+          child: InteractiveViewer(
+            transformationController: _transform,
+            minScale: 1,
+            maxScale: 12,
+            child: AnimatedBuilder(
+              animation: _transform,
+              builder: (context, _) {
+                final zoom = _transform.value.getMaxScaleOnAxis();
+                return GestureDetector(
+                  key: systemMapCanvasKey,
+                  behavior: HitTestBehavior.opaque,
+                  onTapUp: (details) {
+                    CelestialBody? best;
+                    var bestDistance = double.infinity;
+                    for (final body in widget.system.bodies) {
+                      if (body.type == CelestialBodyType.star) continue;
+                      final distance = (projection.toScreen(body.x, body.y) - details.localPosition).distance;
+                      if (distance < 28 / zoom && distance < bestDistance) {
+                        best = body;
+                        bestDistance = distance;
+                      }
+                    }
+                    if (best != null) widget.onSelectBody(best.id);
+                  },
+                  child: CustomPaint(
+                    size: size,
+                    painter: _SystemMapPainter(
+                      system: widget.system,
+                      projection: projection,
+                      shipX: widget.shipX,
+                      shipY: widget.shipY,
+                      shipAngle: widget.shipAngle,
+                      navTargetId: widget.navTargetId,
+                      zoom: zoom,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+      },
     );
   }
 }
 
-/// Bildet die "Systemkarten-Einheiten" aus [CelestialBody.x]/[y] auf
-/// Bildschirmkoordinaten innerhalb von [canvasSize] ab — eine reine
-/// Funktion statt in Painter und Tap-Zielen doppelt zu rechnen, damit
-/// sichtbare Punkte und Trefferflächen immer exakt übereinstimmen.
-Map<String, Offset> layoutSystemBodies(
-  List<CelestialBody> bodies,
-  Size canvasSize,
-) {
-  if (bodies.isEmpty) return {};
+/// Bildet Weltraum-Einheiten auf die Kartenfläche ab (Sonne in der Mitte,
+/// Systemgrenze passt hinein).
+class _Projection {
+  final Offset center;
+  final double scale;
 
-  final maxExtent = bodies
-      .map((b) => [b.x.abs(), b.y.abs()].reduce((a, b) => a > b ? a : b))
-      .reduce((a, b) => a > b ? a : b);
-  final scale = maxExtent == 0
-      ? 1.0
-      : (canvasSize.shortestSide / 2 - 40) / maxExtent;
-  final center = Offset(canvasSize.width / 2, canvasSize.height / 2);
+  _Projection(StarSystem system, Size size)
+    : center = Offset(size.width / 2, size.height / 2),
+      scale = (math.min(size.width, size.height) / 2 - 16) / system.boundaryRadius;
 
-  return {
-    for (final body in bodies)
-      body.id: center + Offset(body.x * scale, body.y * scale),
-  };
+  Offset toScreen(double x, double y) => center + Offset(x, y) * scale;
 }
 
 class _SystemMapPainter extends CustomPainter {
   final StarSystem system;
-  final Map<String, Offset> positions;
-  final String currentBodyId;
+  final _Projection projection;
+  final double shipX;
+  final double shipY;
+  final double shipAngle;
+  final String? navTargetId;
+
+  /// Aktueller Zoom der Karte; Punkte, Linien und Schrift werden durch ihn
+  /// geteilt, damit sie auf dem Bildschirm gleich groß bleiben.
+  final double zoom;
 
   _SystemMapPainter({
     required this.system,
-    required this.positions,
-    required this.currentBodyId,
+    required this.projection,
+    required this.shipX,
+    required this.shipY,
+    required this.shipAngle,
+    required this.navTargetId,
+    this.zoom = 1,
   });
+
+  static Color colorFor(CelestialBody body) => switch (body.type) {
+    CelestialBodyType.star => const Color(0xFFFDBE53),
+    CelestialBodyType.homePlanet => VtColors.accentGreen,
+    CelestialBodyType.station => VtColors.accentCyan,
+    CelestialBodyType.stargate => const Color(0xFFB57EDC),
+    CelestialBodyType.gasGiant => const Color(0xFFEAA56C),
+    _ => switch (body.kind) {
+      PlanetKind.ice => const Color(0xFFC0E8FF),
+      PlanetKind.volcanic => const Color(0xFFE38628),
+      PlanetKind.desert => const Color(0xFFFCBC8F),
+      _ => const Color(0xFF8B9BB4),
+    },
+  };
 
   @override
   void paint(Canvas canvas, Size size) {
-    for (final body in system.bodies) {
-      final position = positions[body.id]!;
-      final radius = _visualRadiusFor(body.type);
+    final z = zoom;
+    final orbit = Paint()
+      ..color = const Color(0x553A4466)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1 / z;
+    final center = projection.center;
 
-      if (body.id == currentBodyId) {
-        final ringPaint = Paint()
-          ..color = VtColors.accentAmber
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2;
-        canvas.drawCircle(position, radius + 6, ringPaint);
-      }
-
-      final paint = Paint()..color = _colorFor(body.type);
-      canvas.drawCircle(position, radius, paint);
-
-      final textPainter = TextPainter(
-        text: TextSpan(
-          text: body.name,
-          style: const TextStyle(color: VtColors.textSecondary, fontSize: 12),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      textPainter.paint(
-        canvas,
-        position + Offset(-textPainter.width / 2, radius + 4),
-      );
+    for (final belt in system.belts) {
+      final band = Paint()
+        ..color = const Color(0x338B9BB4)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = (belt.outerRadius - belt.innerRadius) * projection.scale;
+      canvas.drawCircle(center, (belt.innerRadius + belt.outerRadius) / 2 * projection.scale, band);
     }
+    for (final body in system.bodies) {
+      if (body.type == CelestialBodyType.planet || body.type == CelestialBodyType.homePlanet || body.type == CelestialBodyType.gasGiant) {
+        canvas.drawCircle(center, body.distanceTo(0, 0) * projection.scale, orbit);
+      }
+    }
+    canvas.drawCircle(center, system.boundaryRadius * projection.scale, orbit..color = const Color(0x33E44537));
+
+    for (final body in system.bodies) {
+      final p = projection.toScreen(body.x, body.y);
+      final paint = Paint()..color = colorFor(body);
+      final r = switch (body.type) {
+            CelestialBodyType.star => 10.0,
+            CelestialBodyType.gasGiant => 8.0,
+            CelestialBodyType.moon => 3.0,
+            CelestialBodyType.station => 4.0,
+            _ => 5.5,
+          } /
+          z;
+      if (body.type == CelestialBodyType.station) {
+        canvas.drawRect(Rect.fromCenter(center: p, width: r * 2, height: r * 2), paint);
+      } else if (body.type == CelestialBodyType.stargate) {
+        canvas.drawCircle(p, 6 / z, paint..style = PaintingStyle.stroke..strokeWidth = 2.5 / z);
+      } else {
+        canvas.drawCircle(p, r, paint);
+      }
+      if (body.id == navTargetId) {
+        canvas.drawCircle(
+          p,
+          r + 6 / z,
+          Paint()
+            ..color = const Color(0xFF76E4FF)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2 / z,
+        );
+      }
+      // Monde und Stationen erst beim Hineinzoomen beschriften, sonst
+      // überdecken sie die Namen ihrer Planeten.
+      final crowded = body.type == CelestialBodyType.moon || body.type == CelestialBodyType.station;
+      if (!crowded || z >= 3) {
+        final text = TextPainter(
+          text: TextSpan(text: body.name, style: TextStyle(color: VtColors.textSecondary, fontSize: 11 / z)),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        text.paint(canvas, p + Offset(-text.width / 2, r + 3 / z));
+      }
+    }
+
+    // Schiff
+    final ship = projection.toScreen(shipX, shipY);
+    canvas.save();
+    canvas.translate(ship.dx, ship.dy);
+    canvas.scale(1 / z);
+    canvas.rotate(shipAngle);
+    canvas.drawPath(
+      Path()
+        ..moveTo(0, -8)
+        ..lineTo(6, 6)
+        ..lineTo(0, 3)
+        ..lineTo(-6, 6)
+        ..close(),
+      Paint()..color = Colors.white,
+    );
+    canvas.restore();
   }
 
-  double _visualRadiusFor(CelestialBodyType type) => switch (type) {
-    CelestialBodyType.homePlanet => 14,
-    CelestialBodyType.station => 8,
-    CelestialBodyType.asteroidField => 6,
-  };
+  @override
+  bool shouldRepaint(covariant _SystemMapPainter old) => true;
+}
 
-  Color _colorFor(CelestialBodyType type) => switch (type) {
-    CelestialBodyType.homePlanet => VtColors.accentGreen,
-    CelestialBodyType.station => VtColors.accentCyan,
-    CelestialBodyType.asteroidField => VtColors.textMuted,
-  };
+class _BodyList extends StatelessWidget {
+  final List<CelestialBody> bodies;
+  final double shipX;
+  final double shipY;
+  final String? navTargetId;
+  final ValueChanged<String> onSelect;
+
+  const _BodyList({required this.bodies, required this.shipX, required this.shipY, required this.navTargetId, required this.onSelect});
 
   @override
-  bool shouldRepaint(covariant _SystemMapPainter oldDelegate) =>
-      oldDelegate.system != system ||
-      oldDelegate.positions != positions ||
-      oldDelegate.currentBodyId != currentBodyId;
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: VtColors.panelBackground,
+        borderRadius: BorderRadius.circular(VtRadii.panel),
+        border: Border.all(color: VtColors.panelBorder),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: ListView(
+        padding: const EdgeInsets.all(6),
+        children: [
+          for (final body in bodies)
+            ListTile(
+              dense: true,
+              selected: body.id == navTargetId,
+              selectedTileColor: const Color(0x335FD1FF),
+              leading: Icon(Icons.circle, size: 12, color: _SystemMapPainter.colorFor(body)),
+              title: Text(body.name, style: const TextStyle(color: VtColors.textPrimary, fontSize: 13)),
+              subtitle: Text(
+                '${body.description} · ${_distance(body.distanceTo(shipX, shipY) - body.radius)}',
+                style: const TextStyle(color: VtColors.textMuted, fontSize: 11),
+              ),
+              onTap: () => onSelect(body.id),
+            ),
+        ],
+        ),
+      ),
+    );
+  }
+
+  static String _distance(double units) {
+    final value = math.max(0.0, units);
+    if (value < 1000) return '${value.round()} m';
+    return '${(value / 1000).toStringAsFixed(1).replaceAll('.', ',')} km';
+  }
 }

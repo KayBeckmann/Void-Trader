@@ -370,7 +370,7 @@ void main() {
       expect(game.parkedShipAnchor, (x: -6, y: 4));
       expect(game.launchShip(), isTrue);
       expect(game.launched, isTrue);
-      expect(game.showSystemMap.value, isTrue);
+      expect(game.inSpace, isTrue);
     });
   });
 }

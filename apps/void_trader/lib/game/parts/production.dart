@@ -184,28 +184,10 @@ extension VoidTraderProduction on VoidTraderGame {
     return true;
   }
 
-  /// Startet das fertige Schiff von einem selbst gebauten Landepad — Ende
-  /// von Akt 3, ab hier ist die Systemkarte frei.
-  bool launchShip() {
-    if (!shipAssembled) {
-      feedbackMessage.value = 'Du hast noch kein Schiff — es entsteht in der Werft.';
-      return false;
-    }
-    if (!_isNearBuildingType(BuildingType.landingPad, 2, ownedOnly: true)) {
-      feedbackMessage.value = 'Starten kannst du nur von deinem eigenen Landepad.';
-      return false;
-    }
-    launched = true;
-    showSystemMap.value = true;
-    feedbackMessage.value =
-        'Abgehoben! Du bist jetzt ein Void Trader. Deine eigene Kolonie wartet auf einer neuen Welt.';
-    return true;
-  }
-
   /// Anker des eigenen Landepads, auf dem das fertige Schiff steht (für den
   /// Renderer), oder `null`.
   ({int x, int y})? get parkedShipAnchor {
-    if (!shipAssembled || launched) return null;
+    if (!shipAssembled || inSpace) return null;
     for (final owned in ownedBuildings) {
       if (owned.z != currentZLevel.value) continue;
       if (simulationWorld.buildingAt(owned.x, owned.y, owned.z) == BuildingType.landingPad) {

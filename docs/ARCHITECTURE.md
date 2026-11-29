@@ -19,7 +19,8 @@ packages/
   vt_physics/          Oberfläche: Fluid/Druck/Temperatur/Solid-State
   vt_npc/              NPC-Zustände, Bedürfnisse
   vt_drones/           Drohnenlogik
-  vt_system/           Sternsystem, Himmelskörper
+  vt_system/           Weltraum: Startsystem, Himmelskörper, Asteroiden-
+                       gürtel, Arcade-Flugphysik (ShipFlight)
   vt_content/          Startdaten/Balancing: Gebäude, Rezepte, Markt,
                        Tech-Tree, Forschungsstand, Aufträge
 assets/
@@ -68,6 +69,33 @@ später auf einem anderen Planeten.
   unten im Umkreis des Schachts ans Netz an. Kohle kommt aus Höhlenflözen
   oder dem Kohlenmeiler.
 
+## Weltraum (Weltraum-Roadmap 29.11.2026)
+
+Nach dem ersten Start vom eigenen Landepad gibt es zwei Szenen: zu Fuß im
+Dorf und im Schiff. `VoidTraderGame.mode` schaltet die Kamera zwischen der
+Planetenwelt (`world`) und der `SpaceWorld` (`lib/game/space/`) um; beide
+bleiben eingehängt, das Dorf (Drohnen, Strom, Produktion, Tageszeit) läuft
+also weiter, während man fliegt.
+
+- **Startsystem** (`vt_system`, `starterSystem`): Sonne, Heimatwelt mit
+  Handelsstation, Ignis, Ferrum, Sandor, Gasriese Titanor mit zwei Monden,
+  Glacis, Asteroidengürtel mit Außenposten, Sternentor am Rand. Körper stehen
+  still; der Gürtel wird aus einem Seed erzeugt.
+- **Flug** (`ShipFlight`, `FlightInput`): Arcade-Modell — Schub entlang der
+  Nase, Drehen, selbsttätiges Abbremsen, gedämpftes Seitwärtsrutschen.
+  Tastatur (W/S/A/D) oder Touch-Stick (Schiff dreht zur Stickrichtung).
+  Kollisionen prallen ab, Schaden gibt es im Startsystem nicht. Schub
+  verbraucht Treibstoff, leer bleibt ein Notantrieb.
+- **Spielschicht** (`parts/space.dart`): Starten/Landen, Andocken mit
+  Stationsmenü (Fracht verkaufen, Vorräte, Tanken), Navigationsziel, Radar,
+  Flugtutorial (`spaceTutorialSteps`), Spielstand (`spaceToJson`).
+- **HUD** (`lib/ui/space_hud.dart`): Statusleiste, Radar, Systemkarte (M,
+  zoombar), Stationsmenü, Tutorial, bei Touch Stick und Aktionsknöpfe.
+- **Grafik**: `tools/art/space_art.py` zeichnet Schiff (32 Drehrichtungen),
+  Planeten (Licht zur Sonne), Sonne, Stationen, Sternentor, Asteroiden und
+  Nebel in der Palette der Oberfläche; Sternenhimmel und Triebwerksfunken
+  entstehen zur Laufzeit.
+
 Spielstand: `lib/game/save_game.dart` sichert Änderungen gegenüber der aus
 dem Seed erzeugten Welt plus Spielerzustand (Autosave alle zwei Minuten und
 nach dem Schlafen, `shared_preferences`, im Web LocalStorage).
@@ -75,16 +103,21 @@ nach dem Schlafen, `shared_preferences`, im Web LocalStorage).
 ## Grafik
 
 Alle Sprites erzeugt `python3 tools/art/build_pixel_art.py`: Kenney
-„Tiny Town“/„Tiny Dungeon“ (CC0) plus eigene Sprites in derselben Palette.
+„Tiny Town“/„Tiny Dungeon“/„Pixel Shmup“ (CC0) plus eigene Sprites in
+derselben Palette (Weltraum: `tools/art/space_art.py`).
 16 px je Kachel, ganzzahlig skaliert. Das Skript spiegelt `assets/pixel-art/`
 nach `apps/void_trader/assets/pixel-art/`.
 
 ## Tasten
 
 WASD laufen · E/Klick benutzen und reden · Leertaste abbauen · N Acker ·
-Q essen · Z schlafen (an der Hütte) · K Tech-Tree · H Tutorial · M Systemkarte (nach dem
-Start) · Esc schließen · F1 Debug-Karte · F2 drei Stunden vorspulen ·
-F3 Entwicklermodus (alles freigeschaltet).
+Q essen · Z schlafen (an der Hütte) · K Tech-Tree · H Tutorial · Esc schließen ·
+F1 Debug-Karte · F2 drei Stunden vorspulen · F3 Entwicklermodus (alles
+freigeschaltet).
+
+Im Schiff: W/S Schub und Bremse · A/D drehen · E andocken, abdocken, landen ·
+M Systemkarte · Klick/Tipp auf einen Ort setzt das Ziel · H Tutorial ·
+Esc schließen.
 
 Details zur Rollenverteilung: siehe Vault-Notizen
 Framework_Vermerk_Dart_Flutter_Flame_2026-08-04,

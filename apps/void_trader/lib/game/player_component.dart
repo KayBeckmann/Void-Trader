@@ -67,11 +67,16 @@ class PlayerComponent extends PositionComponent with KeyboardHandler {
   /// testbar.
   final bool Function(Vector2 targetPosition)? canMoveTo;
 
+  /// Ob die Figur gerade auf Eingaben hört — im Weltraum steuert man das
+  /// Schiff, nicht die Figur.
+  final bool Function()? isActive;
+
   PlayerComponent({
     required Vector2 position,
     this.speed = 120,
     this.onAction,
     this.canMoveTo,
+    this.isActive,
   }) : super(position: position, size: Vector2(32, 32), anchor: Anchor.center);
 
   Image? _image;
@@ -144,6 +149,10 @@ class PlayerComponent extends PositionComponent with KeyboardHandler {
 
   @override
   bool onKeyEvent(KeyEvent event, Set<LogicalKeyboardKey> keysPressed) {
+    if (!(isActive?.call() ?? true)) {
+      velocity = Vector2.zero();
+      return true;
+    }
     final up = _pressed(keysPressed, LogicalKeyboardKey.arrowUp, LogicalKeyboardKey.keyW);
     final down = _pressed(keysPressed, LogicalKeyboardKey.arrowDown, LogicalKeyboardKey.keyS);
     final left = _pressed(keysPressed, LogicalKeyboardKey.arrowLeft, LogicalKeyboardKey.keyA);

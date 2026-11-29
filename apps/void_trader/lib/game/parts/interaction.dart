@@ -228,18 +228,18 @@ extension VoidTraderInteraction on VoidTraderGame {
         return BuildingPanelState(
           title: owned ? 'Eigenes Landepad' : 'Dorf-Landepad',
           info: [
-            'Schiffsfracht: ${ship.cargoUsed}/${Ship.cargoCapacity}, Treibstoff ${ship.cargo.count(Resource.fuel)}',
-            if (owned && shipAssembled && !launched) 'Dein Schiff steht startbereit.',
+            'Schiffsfracht: ${ship.cargoUsed}/${ship.cargoCapacity}, Treibstoff ${ship.cargo.count(Resource.fuel)}',
+            if (owned && shipAssembled) 'Dein Schiff steht startbereit.',
           ],
           actions: [
             BuildingAction(label: 'Fracht laden', run: () => loadCargoAt(position)),
             BuildingAction(label: 'Fracht entladen', run: () => unloadCargoAt(position)),
             if (owned)
               BuildingAction(
-                label: launched ? 'Systemkarte öffnen' : 'Schiff starten',
+                label: 'Schiff starten',
                 enabled: shipAssembled,
                 blockedReason: 'Noch kein Schiff — es entsteht in der Werft.',
-                run: launched ? () => showSystemMap.value = true : launchShip,
+                run: launchShip,
               ),
           ],
         );

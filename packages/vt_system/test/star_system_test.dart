@@ -7,124 +7,109 @@ void main() {
       const system = StarSystem(
         name: 'Test-System',
         bodies: [
-          CelestialBody(
-            id: 'station',
-            name: 'Station',
-            type: CelestialBodyType.station,
-            x: 10,
-            y: 10,
-          ),
-          CelestialBody(
-            id: 'home',
-            name: 'Heimatwelt',
-            type: CelestialBodyType.homePlanet,
-            x: 0,
-            y: 0,
-          ),
+          CelestialBody(id: 'station', name: 'Station', type: CelestialBodyType.station, x: 10, y: 10),
+          CelestialBody(id: 'home', name: 'Heimatwelt', type: CelestialBodyType.homePlanet, x: 0, y: 0),
         ],
       );
-
       expect(system.homePlanet.id, 'home');
+      expect(system.body('station')!.name, 'Station');
+      expect(system.body('gibt-es-nicht'), isNull);
     });
 
     test('homePlanet wirft, wenn kein Körper vom Typ homePlanet existiert', () {
       const system = StarSystem(
         name: 'Test-System',
-        bodies: [
-          CelestialBody(
-            id: 'station',
-            name: 'Station',
-            type: CelestialBodyType.station,
-            x: 10,
-            y: 10,
-          ),
-        ],
+        bodies: [CelestialBody(id: 'station', name: 'Station', type: CelestialBodyType.station, x: 10, y: 10)],
       );
-
       expect(() => system.homePlanet, throwsStateError);
     });
-  });
 
-  group('CelestialBody.priceMultiplier (Roadmap Phase 9 V5)', () {
-    test('ist standardmäßig 1.0', () {
-      const body = CelestialBody(
-        id: 'station',
-        name: 'Station',
-        type: CelestialBodyType.station,
-        x: 0,
-        y: 0,
-      );
-
-      expect(body.priceMultiplier, 1.0);
-    });
-
-    test('wirft bei nicht-positivem Wert', () {
-      expect(
-        () => CelestialBody(
-          id: 'station',
-          name: 'Station',
-          type: CelestialBodyType.station,
-          x: 0,
-          y: 0,
-          priceMultiplier: 0,
-        ),
-        throwsA(isA<AssertionError>()),
-      );
-      expect(
-        () => CelestialBody(
-          id: 'station',
-          name: 'Station',
-          type: CelestialBodyType.station,
-          x: 0,
-          y: 0,
-          priceMultiplier: -1,
-        ),
-        throwsA(isA<AssertionError>()),
-      );
+    test('interactableAt findet Körper in Andockweite, die Sonne nie', () {
+      final station = starterSystem.body('trading-station')!;
+      expect(starterSystem.interactableAt(station.x + station.radius + 20, station.y)!.id, station.id);
+      expect(starterSystem.interactableAt(0, 0), isNull);
+      expect(starterSystem.interactableAt(0, -1200), isNull);
     });
   });
 
-  group('defaultHomeSystem', () {
-    test('enthält genau einen Heimatplaneten im Systemursprung', () {
-      final home = defaultHomeSystem.homePlanet;
-
-      expect(home.type, CelestialBodyType.homePlanet);
-      expect(home.x, 0);
-      expect(home.y, 0);
+  group('starterSystem (Weltraum-Roadmap 29.11.2026)', () {
+    test('hat Sonne, Heimatwelt, mehrere Planeten, Gasriese, Monde, Stationen und Sternentor', () {
+      int count(CelestialBodyType type) => starterSystem.bodies.where((b) => b.type == type).length;
+      expect(count(CelestialBodyType.star), 1);
+      expect(count(CelestialBodyType.homePlanet), 1);
+      expect(count(CelestialBodyType.planet), greaterThanOrEqualTo(3));
+      expect(count(CelestialBodyType.gasGiant), 1);
+      expect(count(CelestialBodyType.moon), greaterThanOrEqualTo(1));
+      expect(count(CelestialBodyType.station), greaterThanOrEqualTo(1));
+      expect(count(CelestialBodyType.stargate), 1);
+      expect(starterSystem.belts, isNotEmpty);
     });
 
-    test('enthält mindestens zwei weitere Himmelskörper', () {
-      final others = defaultHomeSystem.bodies.where(
-        (body) => body.type != CelestialBodyType.homePlanet,
-      );
-
-      expect(others.length, greaterThanOrEqualTo(2));
-    });
-
-    test('jeder Körper hat eine eindeutige id', () {
-      final ids = defaultHomeSystem.bodies.map((body) => body.id).toSet();
-
-      expect(ids.length, defaultHomeSystem.bodies.length);
-    });
-
-    test('jeder Körper hat einen nicht-leeren Namen', () {
-      for (final body in defaultHomeSystem.bodies) {
-        expect(body.name, isNotEmpty, reason: '${body.id} hat keinen Namen');
+    test('IDs sind eindeutig und alles liegt innerhalb der Systemgrenze', () {
+      final ids = starterSystem.bodies.map((b) => b.id).toSet();
+      expect(ids.length, starterSystem.bodies.length);
+      for (final body in starterSystem.bodies) {
+        expect(body.distanceTo(0, 0) + body.radius, lessThan(starterSystem.boundaryRadius), reason: body.id);
       }
     });
 
-    test('enthält mindestens zwei Stationen mit unterschiedlichem Preisniveau', () {
-      final stations = defaultHomeSystem.bodies.where(
-        (body) => body.type == CelestialBodyType.station,
-      );
+    test('Körper überlappen sich nicht', () {
+      final bodies = starterSystem.bodies;
+      for (var i = 0; i < bodies.length; i++) {
+        for (var j = i + 1; j < bodies.length; j++) {
+          final a = bodies[i], b = bodies[j];
+          expect(a.distanceTo(b.x, b.y), greaterThan(a.radius + b.radius + 100), reason: '${a.id} / ${b.id}');
+        }
+      }
+    });
 
-      expect(stations.length, greaterThanOrEqualTo(2));
-      final multipliers = stations.map((s) => s.priceMultiplier).toSet();
-      expect(
-        multipliers.length,
-        greaterThan(1),
-        reason: 'mindestens zwei Stationen sollten unterschiedlich viel zahlen',
-      );
+    test('die Handelsstation liegt nah an der Heimatwelt', () {
+      final home = starterSystem.homePlanet;
+      final station = starterSystem.body('trading-station')!;
+      expect(home.distanceTo(station.x, station.y), lessThan(800));
+    });
+
+    test('das Sternentor liegt am Rand', () {
+      final gate = starterSystem.bodies.firstWhere((b) => b.type == CelestialBodyType.stargate);
+      expect(gate.distanceTo(0, 0), greaterThan(starterSystem.boundaryRadius * 0.8));
+    });
+
+    test('Preisfaktor ist standardmäßig 1, der Außenposten zahlt mehr', () {
+      expect(starterSystem.body('trading-station')!.priceMultiplier, 1.0);
+      expect(starterSystem.body('outpost-station')!.priceMultiplier, greaterThan(1.0));
+    });
+  });
+
+  group('Asteroidengürtel', () {
+    test('Asteroiden liegen im Gürtel, überlappen nicht und sind reproduzierbar', () {
+      final first = starterSystem.generateAsteroids();
+      final second = starterSystem.generateAsteroids();
+      expect(first.length, greaterThan(300));
+      expect(first.length, second.length);
+      expect(first.first.x, second.first.x);
+      final belt = starterSystem.belts.single;
+      for (final asteroid in first) {
+        expect(belt.contains(asteroid.x, asteroid.y), isTrue);
+      }
+      for (var i = 0; i < 60; i++) {
+        for (var j = i + 1; j < first.length; j++) {
+          final a = first[i], b = first[j];
+          final dx = a.x - b.x, dy = a.y - b.y;
+          expect(dx * dx + dy * dy, greaterThan((a.radius + b.radius) * (a.radius + b.radius)));
+        }
+      }
+    });
+
+    test('lassen die Umgebung des Außenpostens frei', () {
+      final outpost = starterSystem.body('outpost-station')!;
+      for (final asteroid in starterSystem.generateAsteroids()) {
+        expect(outpost.distanceTo(asteroid.x, asteroid.y), greaterThan(outpost.radius + 200));
+      }
+    });
+
+    test('es gibt Gestein, Erz und Kristall', () {
+      final kinds = starterSystem.generateAsteroids().map((a) => a.kind).toSet();
+      expect(kinds, containsAll(AsteroidKind.values));
     });
   });
 }

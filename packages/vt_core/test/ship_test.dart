@@ -14,7 +14,7 @@ void main() {
       ship.cargo.add(Resource.fuel, 100);
 
       expect(ship.cargoUsed, 0);
-      expect(ship.freeCargoSpace, Ship.cargoCapacity);
+      expect(ship.freeCargoSpace, Ship.defaultCargoCapacity);
     });
 
     test('Fracht belegt Laderaum, freier Platz sinkt und wird nie negativ', () {
@@ -23,9 +23,9 @@ void main() {
       ship.cargo.add(Resource.ore, 5);
 
       expect(ship.cargoUsed, 25);
-      expect(ship.freeCargoSpace, Ship.cargoCapacity - 25);
+      expect(ship.freeCargoSpace, Ship.defaultCargoCapacity - 25);
 
-      ship.cargo.add(Resource.stone, Ship.cargoCapacity);
+      ship.cargo.add(Resource.stone, Ship.defaultCargoCapacity);
       expect(ship.freeCargoSpace, 0);
     });
 

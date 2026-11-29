@@ -26,7 +26,7 @@ abstract final class SaveGame {
     },
     'inventory': game.inventory.toJson(),
     'shipCargo': game.ship.cargo.toJson(),
-    'shipLocation': game.shipLocationBodyId.value,
+    'space': game.spaceToJson(),
     'stamina': game.stamina.value,
     'research': game.research.toJson(),
     'quests': game.quests.toJson(),
@@ -174,7 +174,6 @@ abstract final class SaveGame {
 
     game.inventory.restoreFromJson((json['inventory'] as Map).cast<String, dynamic>());
     game.ship.cargo.restoreFromJson((json['shipCargo'] as Map).cast<String, dynamic>());
-    game.shipLocationBodyId.value = json['shipLocation'] as String? ?? game.shipLocationBodyId.value;
     game.stamina.set((json['stamina'] as num?)?.toDouble() ?? Stamina.max);
     game.research = ResearchState.fromJson((json['research'] as Map).cast<String, dynamic>());
     game.restoreQuests(QuestLog.fromJson((json['quests'] as Map).cast<String, dynamic>()));
@@ -200,6 +199,9 @@ abstract final class SaveGame {
     game.currentZLevel.value = player['z'] as int;
 
     game.restoreClock((json['clock'] as num).toDouble());
+
+    final spaceJson = json['space'];
+    if (spaceJson is Map) game.restoreSpaceFromJson(spaceJson.cast<String, dynamic>());
   }
 }
 

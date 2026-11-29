@@ -1,0 +1,71 @@
+import 'package:flame/components.dart';
+import 'package:flutter/services.dart';
+import 'package:vt_system/vt_system.dart';
+
+import '../tutorial_marker_component.dart';
+import 'ship_component.dart';
+import 'space_sprites.dart';
+import 'starfield_component.dart';
+import 'system_bodies_component.dart';
+
+/// Eigene Flame-[World] der Flugszene (Weltraum-Roadmap 29.11.2026). Die
+/// Kamera schaltet zwischen der Planetenwelt und dieser um; beide bleiben
+/// eingehängt, damit das Dorf weiterläuft, während man fliegt.
+class SpaceWorld extends World {
+  final StarSystem system;
+  final List<Asteroid> asteroids;
+  final ShipFlight flight;
+  final FlightInput input;
+  final Rect Function() visibleRect;
+  final Vector2 Function() cameraCenter;
+  final bool Function() isActive;
+  final void Function(LogicalKeyboardKey key) onAction;
+  final bool Function() sputtering;
+  final String? Function() navTargetId;
+  final Vector2? Function() tutorialTarget;
+
+  SpaceWorld({
+    required this.system,
+    required this.asteroids,
+    required this.flight,
+    required this.input,
+    required this.visibleRect,
+    required this.cameraCenter,
+    required this.isActive,
+    required this.onAction,
+    required this.sputtering,
+    required this.navTargetId,
+    required this.tutorialTarget,
+  });
+
+  late SpaceSprites sprites;
+
+  @override
+  Future<void> onLoad() async {
+    await super.onLoad();
+    sprites = await SpaceSprites.load(system);
+    SpaceSprites spritesNow() => sprites;
+    await addAll([
+      StarfieldComponent(visibleRect: visibleRect, cameraCenter: cameraCenter, sprites: spritesNow),
+      SystemBodiesComponent(
+        system: system,
+        sprites: spritesNow,
+        visibleRect: visibleRect,
+        shipPosition: () => Vector2(flight.x, flight.y),
+        navTarget: navTargetId,
+      ),
+      AsteroidLayerComponent(asteroids: asteroids, sprites: spritesNow, visibleRect: visibleRect),
+      ShipComponent(flight: flight, input: input, sprites: spritesNow, isActive: isActive, onAction: onAction, sputtering: sputtering),
+      TutorialMarkerComponent(
+        targetProvider: () {
+          final id = navTargetId();
+          final body = id == null ? null : system.body(id);
+          return body == null ? null : Vector2(body.x, body.y - body.radius + 12);
+        },
+        visibleRectProvider: visibleRect,
+        color: const Color(0xFF76E4FF),
+      )..priority = 20,
+      TutorialMarkerComponent(targetProvider: tutorialTarget, visibleRectProvider: visibleRect)..priority = 21,
+    ]);
+  }
+}
