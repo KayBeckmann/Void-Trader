@@ -18,6 +18,28 @@ class SpaceState {
   /// Wie oft auf eine Route eingestiegen bzw. ausgestiegen wurde (Tutorial).
   int lanesEntered = 0;
   int lanesExited = 0;
+
+  /// Werkzeugtaste (Leertaste bzw. Touch-Knopf) gehalten.
+  bool toolHeld = false;
+  double toolProgress = 0;
+  double toolHintCooldown = 0;
+
+  /// Was das Werkzeug gerade bearbeitet (für den Strahl).
+  ToolBeam beam = ToolBeam.none;
+  ({double x, double y})? beamTarget;
+
+  /// Abgebaute bzw. gesammelte Einheiten insgesamt.
+  int minedUnits = 0;
+  int gasCollected = 0;
+
+  /// Abgebaute Asteroiden: ID → Sekunden bis zum Nachwachsen.
+  final Map<int, double> asteroidRespawn = {};
+
+  /// Durchsuchte bzw. gescannte und bereits entdeckte Fundorte.
+  final Set<String> lootedSites = {};
+  final Set<String> discoveredSites = {};
+
+  double _discoverTimer = 0;
   final ShipFlight flight = ShipFlight();
   final FlightInput input = FlightInput();
 
@@ -81,14 +103,24 @@ extension VoidTraderSpace on VoidTraderGame {
 
   bool get inSpace => mode.value == GameMode.space;
 
-  /// Flugwerte des Schiffs (Etappe 3 berechnet sie aus den Modulen).
-  FlightStats get shipFlightStats => const FlightStats();
+  /// Flugwerte des Schiffs aus Rumpf und Antrieb.
+  FlightStats get shipFlightStats {
+    final stats = shipStats;
+    return FlightStats(maxSpeed: stats.maxSpeed, acceleration: stats.acceleration, turnRate: stats.turnRate);
+  }
 
   bool get outOfFuel => ship.cargo.count(Resource.fuel) <= 0;
 
   /// Ein Schritt der Flugszene.
   void _tickSpace(double dt) {
     final flight = space.flight;
+    space.toolHintCooldown = math.max(0, space.toolHintCooldown - dt);
+    _tickTools(dt);
+    space._discoverTimer -= dt;
+    if (space._discoverTimer <= 0) {
+      space._discoverTimer = 0.5;
+      _discoverSites();
+    }
     if (space.inLane) {
       _tickLane(dt);
       return;
@@ -231,6 +263,7 @@ extension VoidTraderSpace on VoidTraderGame {
       ..angle = math.atan2(dx, -dy);
     space.dockedAt = null;
     space.input.clear();
+    space.toolHeld = false;
     _setMode(GameMode.space);
     _snapSpaceCamera(flight);
   }
@@ -246,6 +279,8 @@ extension VoidTraderSpace on VoidTraderGame {
       undock();
       return true;
     }
+    final site = nearbySite;
+    if (site != null && !space.lootedSites.contains(site.id)) return exploreSite(site);
     final ring = space.nearbyRing;
     final body = space.nearbyBody;
     if (ring != null && body == null) return enterLane(ring.lane, ring.ring);
@@ -403,6 +438,10 @@ extension VoidTraderSpace on VoidTraderGame {
       return '${travel.lane.route.name} → ${target.name} · [E] Aussteigen';
     }
     if (space.docked) return '[E] Abdocken';
+    final site = nearbySite;
+    if (site != null && !space.lootedSites.contains(site.id)) {
+      return site.kind == SiteKind.wreck ? '[E] ${site.name} durchsuchen' : '[E] ${site.name} scannen';
+    }
     final body = space.nearbyBody;
     final ring = space.nearbyRing;
     if (body == null && ring != null) {
@@ -568,6 +607,12 @@ extension VoidTraderSpace on VoidTraderGame {
     'docked': space.dockedAt,
     'nav': space.navTargetId,
     'tutorial': spaceTutorial.toJson(),
+    'looted': space.lootedSites.toList(),
+    'discovered': space.discoveredSites.toList(),
+    'asteroids': [
+      for (final asteroid in space.asteroids)
+        if (asteroid.remaining != VoidTraderSpaceTools.initialAsteroidAmount(asteroid)) [asteroid.id, asteroid.remaining, space.asteroidRespawn[asteroid.id] ?? 0],
+    ],
   };
 
   /// Stellt [spaceToJson] wieder her; war man im All, geht es dort weiter.
@@ -583,6 +628,21 @@ extension VoidTraderSpace on VoidTraderGame {
     space.dockedAt = docked != null && space.system.body(docked) != null ? docked : null;
     final nav = json['nav'] as String?;
     space.navTargetId = nav != null && space.system.body(nav) != null ? nav : null;
+    space.lootedSites
+      ..clear()
+      ..addAll((json['looted'] as List? ?? const []).cast<String>());
+    space.discoveredSites
+      ..clear()
+      ..addAll((json['discovered'] as List? ?? const []).cast<String>());
+    space.asteroidRespawn.clear();
+    for (final raw in (json['asteroids'] as List? ?? const [])) {
+      final entry = raw as List;
+      final id = (entry[0] as num).toInt();
+      if (id < 0 || id >= space.asteroids.length) continue;
+      space.asteroids[id].remaining = (entry[1] as num).toInt();
+      final respawn = (entry[2] as num).toDouble();
+      if (respawn > 0) space.asteroidRespawn[id] = respawn;
+    }
     final tutorialJson = json['tutorial'];
     if (tutorialJson is Map) spaceTutorial.restoreFromJson(tutorialJson.cast<String, dynamic>());
     if (json['inSpace'] == true && launched) {
@@ -602,12 +662,31 @@ extension VoidTraderSpace on VoidTraderGame {
       if (dx * dx + dy * dy > (range + body.radius) * (range + body.radius)) continue;
       contacts.add(RadarContact(dx: dx, dy: dy, kind: _radarKindOf(body), radius: body.radius, label: body.name));
     }
+    final detail = shipStats.radarDetail;
     for (final asteroid in space.asteroids) {
       if (asteroid.depleted) continue;
       final dx = asteroid.x - flight.x;
       final dy = asteroid.y - flight.y;
       if (dx * dx + dy * dy > range * range) continue;
-      contacts.add(RadarContact(dx: dx, dy: dy, kind: RadarKind.asteroid, radius: asteroid.radius));
+      // Ab Detailgrad 2 unterscheidet das Radar Erz und Kristall.
+      final kind = detail < 2
+          ? RadarKind.asteroid
+          : switch (asteroid.kind) {
+              AsteroidKind.rock => RadarKind.asteroid,
+              AsteroidKind.ore => RadarKind.oreAsteroid,
+              AsteroidKind.crystal => RadarKind.crystalAsteroid,
+            };
+      contacts.add(RadarContact(dx: dx, dy: dy, kind: kind, radius: asteroid.radius));
+    }
+    for (final site in space.system.sites) {
+      if (site.kind == SiteKind.wreck && detail < 2) continue;
+      if (site.kind == SiteKind.anomaly && detail < 3) continue;
+      final dx = site.x - flight.x;
+      final dy = site.y - flight.y;
+      if (dx * dx + dy * dy > range * range) continue;
+      contacts.add(
+        RadarContact(dx: dx, dy: dy, kind: site.kind == SiteKind.wreck ? RadarKind.wreck : RadarKind.anomaly, radius: 10, label: site.name),
+      );
     }
     for (final lane in space.lanes) {
       for (final ring in lane.rings) {
@@ -620,8 +699,8 @@ extension VoidTraderSpace on VoidTraderGame {
     return contacts;
   }
 
-  /// Radarreichweite (Etappe 3: aus dem Sensor-Modul).
-  double get radarRange => 1800;
+  /// Radarreichweite aus dem Sensor-Modul.
+  double get radarRange => shipStats.radarRange;
 
   static RadarKind _radarKindOf(CelestialBody body) => switch (body.type) {
     CelestialBodyType.star => RadarKind.star,
@@ -632,7 +711,7 @@ extension VoidTraderSpace on VoidTraderGame {
 }
 
 /// Was ein Radarkontakt ist (Farbe/Form auf dem Radar).
-enum RadarKind { star, planet, station, gate, asteroid, ring }
+enum RadarKind { star, planet, station, gate, asteroid, oreAsteroid, crystalAsteroid, ring, wreck, anomaly }
 
 /// Ein Kontakt auf dem Radar, relativ zum Schiff.
 class RadarContact {

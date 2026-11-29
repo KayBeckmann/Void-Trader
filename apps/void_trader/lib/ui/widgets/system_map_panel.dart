@@ -19,6 +19,10 @@ class SystemMapPanel extends StatelessWidget {
   final double shipY;
   final double shipAngle;
   final String? navTargetId;
+
+  /// Entdeckte Wracks und Anomalien; durchsuchte erscheinen blass.
+  final List<SpaceSite> sites;
+  final Set<String> lootedSites;
   final ValueChanged<String> onSelectBody;
   final VoidCallback onClose;
 
@@ -29,6 +33,8 @@ class SystemMapPanel extends StatelessWidget {
     required this.shipY,
     required this.shipAngle,
     required this.navTargetId,
+    this.sites = const [],
+    this.lootedSites = const {},
     required this.onSelectBody,
     required this.onClose,
   });
@@ -71,6 +77,8 @@ class SystemMapPanel extends StatelessWidget {
                   builder: (context, constraints) {
                     final wide = constraints.maxWidth > 700;
                     final map = _MapCanvas(
+                      sites: sites,
+                      lootedSites: lootedSites,
                       system: system,
                       shipX: shipX,
                       shipY: shipY,
@@ -108,6 +116,8 @@ class SystemMapPanel extends StatelessWidget {
 }
 
 class _MapCanvas extends StatefulWidget {
+  final List<SpaceSite> sites;
+  final Set<String> lootedSites;
   final StarSystem system;
   final double shipX;
   final double shipY;
@@ -116,6 +126,8 @@ class _MapCanvas extends StatefulWidget {
   final ValueChanged<String> onSelectBody;
 
   const _MapCanvas({
+    required this.sites,
+    required this.lootedSites,
     required this.system,
     required this.shipX,
     required this.shipY,
@@ -174,6 +186,8 @@ class _MapCanvasState extends State<_MapCanvas> {
                   child: CustomPaint(
                     size: size,
                     painter: _SystemMapPainter(
+                      sites: widget.sites,
+                      lootedSites: widget.lootedSites,
                       system: widget.system,
                       projection: projection,
                       shipX: widget.shipX,
@@ -207,6 +221,8 @@ class _Projection {
 }
 
 class _SystemMapPainter extends CustomPainter {
+  final List<SpaceSite> sites;
+  final Set<String> lootedSites;
   final StarSystem system;
   final _Projection projection;
   final double shipX;
@@ -219,6 +235,8 @@ class _SystemMapPainter extends CustomPainter {
   final double zoom;
 
   _SystemMapPainter({
+    this.sites = const [],
+    this.lootedSites = const {},
     required this.system,
     required this.projection,
     required this.shipX,
@@ -309,6 +327,30 @@ class _SystemMapPainter extends CustomPainter {
           textDirection: TextDirection.ltr,
         )..layout();
         text.paint(canvas, p + Offset(-text.width / 2, r + 3 / z));
+      }
+    }
+
+    for (final site in sites) {
+      final p = projection.toScreen(site.x, site.y);
+      final looted = lootedSites.contains(site.id);
+      final color = site.kind == SiteKind.wreck ? const Color(0xFFE44537) : const Color(0xFFB57EDC);
+      final paint = Paint()..color = looted ? color.withValues(alpha: 0.35) : color;
+      final r = 4 / z;
+      canvas.drawPath(
+        Path()
+          ..moveTo(p.dx, p.dy - r)
+          ..lineTo(p.dx + r, p.dy)
+          ..lineTo(p.dx, p.dy + r)
+          ..lineTo(p.dx - r, p.dy)
+          ..close(),
+        paint,
+      );
+      if (!looted && z >= 2) {
+        final text = TextPainter(
+          text: TextSpan(text: site.name, style: TextStyle(color: color, fontSize: 10 / z)),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        text.paint(canvas, p + Offset(-text.width / 2, r + 2 / z));
       }
     }
 

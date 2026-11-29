@@ -155,3 +155,48 @@ class AsteroidLayerComponent extends Component {
     }
   }
 }
+
+/// Wracks und (mit Tiefenradar) Anomalien. Durchsuchte Wracks werden blass.
+class SiteLayerComponent extends Component {
+  final List<SpaceSite> sites;
+  final SpaceSprites Function() sprites;
+  final Rect Function() visibleRect;
+  final bool Function(SpaceSite site) visible;
+  final bool Function(SpaceSite site) looted;
+
+  SiteLayerComponent({required this.sites, required this.sprites, required this.visibleRect, required this.visible, required this.looted})
+    : super(priority: -42);
+
+  double _time = 0;
+  final Paint _paint = Paint()
+    ..filterQuality = FilterQuality.none
+    ..isAntiAlias = false;
+
+  static final TextPaint _label = TextPaint(
+    style: const TextStyle(color: Color(0xFFB57EDC), fontSize: 9, shadows: [Shadow(color: Color(0xFF0A0C18), offset: Offset(1, 1))]),
+  );
+
+  @override
+  void update(double dt) {
+    _time += dt;
+  }
+
+  @override
+  void render(Canvas canvas) {
+    final view = visibleRect().inflate(60);
+    if (!view.isFinite || view.isEmpty) return;
+    final images = sprites();
+    for (final site in sites) {
+      if (!view.contains(Offset(site.x, site.y)) || !visible(site)) continue;
+      final done = looted(site);
+      if (site.kind == SiteKind.wreck) {
+        _paint.color = Color.fromRGBO(255, 255, 255, done ? 0.45 : 1);
+        drawPixelSprite(canvas, images.wreck, site.x, site.y, paint: _paint);
+      } else {
+        _paint.color = Color.fromRGBO(255, 255, 255, done ? 0.25 : 0.55 + 0.35 * math.sin(_time * 2.2));
+        drawPixelSprite(canvas, images.anomaly, site.x, site.y, paint: _paint);
+      }
+      if (!done) _label.render(canvas, site.name, Vector2(site.x, site.y + 36), anchor: Anchor.topCenter);
+    }
+  }
+}

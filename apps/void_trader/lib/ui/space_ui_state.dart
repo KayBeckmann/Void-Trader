@@ -45,6 +45,16 @@ class SpaceUiState {
   final int tutorialTotal;
   final StationMenuState? stationMenu;
 
+  /// Ausrüster der angedockten Station, sonst `null`.
+  final OutfitterState? outfitter;
+
+  /// Entdeckte Fundorte (für die Karte).
+  final List<SpaceSite> discoveredSites;
+  final Set<String> lootedSites;
+
+  /// Ob ein Werkzeug eingebaut ist (für den Touch-Knopf).
+  final bool hasTool;
+
   /// Gerade auf einer Reiseroute unterwegs.
   final bool inLane;
   final bool showMap;
@@ -74,6 +84,10 @@ class SpaceUiState {
     required this.tutorialIndex,
     required this.tutorialTotal,
     required this.stationMenu,
+    required this.outfitter,
+    required this.discoveredSites,
+    required this.lootedSites,
+    required this.hasTool,
     required this.inLane,
     required this.showMap,
     required this.system,
@@ -121,6 +135,10 @@ class SpaceUiState {
       tutorialIndex: tutorial.stepIndex,
       tutorialTotal: tutorial.steps.length,
       stationMenu: game.stationMenu,
+      outfitter: space.docked ? game.outfitter : null,
+      discoveredSites: [for (final site in space.system.sites) if (space.discoveredSites.contains(site.id)) site],
+      lootedSites: space.lootedSites,
+      hasTool: game.shipStats.miningLaser != null || game.shipStats.gasCollector != null,
       inLane: space.inLane,
       showMap: game.showSystemMap.value,
       system: space.system,

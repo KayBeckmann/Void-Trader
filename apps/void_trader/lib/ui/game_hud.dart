@@ -13,6 +13,7 @@ import 'widgets/hud_panel.dart';
 import 'widgets/inspector_panel.dart';
 import 'widgets/minimap_panel.dart';
 import 'widgets/objective_panel.dart';
+import 'widgets/outfitter_view.dart';
 import 'widgets/resource_bar.dart';
 import 'widgets/tech_tree_panel.dart';
 import 'widgets/tutorial_panel.dart';
@@ -46,6 +47,7 @@ class GameHud extends StatelessWidget {
         game.feedbackMessage,
         game.currentZLevel,
         game.showSystemMap,
+        game.showOutfitter,
         game.mode,
         game.showTechTree,
         game.openBuilding,
@@ -54,6 +56,14 @@ class GameHud extends StatelessWidget {
       ]),
       builder: (context, _) {
         if (game.inSpace) return SpaceHud(game: game);
+        if (game.showOutfitter.value) {
+          if (!game.canOutfit) {
+            // Weggegangen: Ausrüster schließen (nach dem Bauen des Frames).
+            WidgetsBinding.instance.addPostFrameCallback((_) => game.showOutfitter.value = false);
+          } else {
+            return _WorkshopOutfitter(game: game);
+          }
+        }
         final state = GameUiState.from(game);
         if (state.showTechTree) {
           return TechTreePanel(
@@ -220,6 +230,68 @@ class GameHud extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Ausrüster der Werft im Dorf als Vollbild (Weltraum-Roadmap 29.11.2026).
+class _WorkshopOutfitter extends StatelessWidget {
+  final VoidTraderGame game;
+
+  const _WorkshopOutfitter({required this.game});
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: const Color(0xE60A0C18),
+      child: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: HudPanel(
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.construction, color: VtColors.accentAmber, size: 18),
+                          const SizedBox(width: 6),
+                          const Expanded(
+                            child: Text('Werft: Schiff ausrüsten', style: TextStyle(color: VtColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
+                          ),
+                          IconButton(
+                            onPressed: () => game.showOutfitter.value = false,
+                            icon: const Icon(Icons.close, color: VtColors.textPrimary),
+                            tooltip: 'Schließen',
+                          ),
+                        ],
+                      ),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          child: OutfitterView(
+                            state: game.outfitter,
+                            onUnequip: game.unequipModule,
+                            onEquip: game.equipStoredModule,
+                            onSellStored: game.sellStoredModule,
+                            onOffer: game.craftModule,
+                            onBuyHull: game.buyHull,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Center(child: FeedbackToast(message: game.feedbackMessage.value)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -27,6 +27,8 @@ abstract final class SaveGame {
     'inventory': game.inventory.toJson(),
     'shipCargo': game.ship.cargo.toJson(),
     'space': game.spaceToJson(),
+    'loadout': game.loadout.toJson(),
+    'moduleStorage': game.moduleStorage,
     'stamina': game.stamina.value,
     'research': game.research.toJson(),
     'quests': game.quests.toJson(),
@@ -199,6 +201,13 @@ abstract final class SaveGame {
     game.currentZLevel.value = player['z'] as int;
 
     game.restoreClock((json['clock'] as num).toDouble());
+
+    final loadoutJson = json['loadout'];
+    if (loadoutJson is Map) game.loadout = ShipLoadout.fromJson(loadoutJson.cast<String, dynamic>());
+    game.moduleStorage
+      ..clear()
+      ..addAll([for (final id in (json['moduleStorage'] as List? ?? const []).cast<String>()) if (moduleById(id) != null) id]);
+    game.applyLoadout();
 
     final spaceJson = json['space'];
     if (spaceJson is Map) game.restoreSpaceFromJson(spaceJson.cast<String, dynamic>());

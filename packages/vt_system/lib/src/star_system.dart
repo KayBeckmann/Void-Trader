@@ -24,6 +24,31 @@ class AsteroidBelt {
   }
 }
 
+/// Art eines Fundorts im All.
+enum SiteKind {
+  /// Treibendes Wrack — durchsuchen bringt Material und manchmal Module.
+  wreck,
+
+  /// Messbare Anomalie — nur mit Tiefenradar sichtbar, Scannen bringt Proben.
+  anomaly,
+}
+
+/// Ein Fundort im System (Weltraum-Roadmap 29.11.2026, Etappe 3).
+class SpaceSite {
+  final String id;
+  final String name;
+  final SiteKind kind;
+  final double x;
+  final double y;
+
+  const SpaceSite({required this.id, required this.name, required this.kind, required this.x, required this.y});
+
+  /// So nah muss man heran, um zu durchsuchen bzw. zu scannen.
+  static const double reach = 100;
+
+  double distanceTo(double px, double py) => math.sqrt((px - x) * (px - x) + (py - y) * (py - y));
+}
+
 /// Ein Sternsystem: Himmelskörper und Asteroidengürtel.
 class StarSystem {
   final String id;
@@ -33,6 +58,9 @@ class StarSystem {
 
   /// Reiserouten (Ringketten) zwischen Körpern.
   final List<LaneRoute> routes;
+
+  /// Wracks und Anomalien.
+  final List<SpaceSite> sites;
 
   /// Bis hierher reicht das System; weiter draußen zieht der Bordcomputer
   /// das Schiff sanft zurück.
@@ -44,6 +72,7 @@ class StarSystem {
     required this.bodies,
     this.belts = const [],
     this.routes = const [],
+    this.sites = const [],
     this.boundaryRadius = 15000,
   });
 
@@ -92,7 +121,10 @@ class StarSystem {
       for (final belt in belts)
         ...generateBeltAsteroids(
           belt,
-          keepClear: [for (final b in bodies) (x: b.x, y: b.y, radius: b.radius + 260)],
+          keepClear: [
+            for (final b in bodies) (x: b.x, y: b.y, radius: b.radius + 260),
+            for (final site in sites) (x: site.x, y: site.y, radius: 180.0),
+          ],
           keepClearOf: (x, y) => lanes.any((lane) => lane.distanceTo(x, y) < 220),
         ),
     ];
@@ -107,6 +139,16 @@ const starterSystem = StarSystem(
   name: 'Kepler-9-System',
   boundaryRadius: 15000,
   belts: [AsteroidBelt(innerRadius: 5700, outerRadius: 6700, count: 460, seed: 9)],
+  sites: [
+    SpaceSite(id: 'wreck-belt', name: 'Frachterwrack', kind: SiteKind.wreck, x: -5900, y: 1500),
+    SpaceSite(id: 'wreck-ignis', name: 'Ausgebranntes Wrack', kind: SiteKind.wreck, x: -1750, y: -950),
+    SpaceSite(id: 'wreck-sandor', name: 'Bergungsschiff', kind: SiteKind.wreck, x: 4750, y: -3450),
+    SpaceSite(id: 'wreck-titanor', name: 'Gasfrachter', kind: SiteKind.wreck, x: 9300, y: 3350),
+    SpaceSite(id: 'wreck-glacis', name: 'Eisbrecher-Wrack', kind: SiteKind.wreck, x: -10150, y: 4250),
+    SpaceSite(id: 'anomaly-corona', name: 'Koronaflimmern', kind: SiteKind.anomaly, x: 650, y: -700),
+    SpaceSite(id: 'anomaly-belt', name: 'Gravitationsknoten', kind: SiteKind.anomaly, x: 6150, y: -1300),
+    SpaceSite(id: 'anomaly-edge', name: 'Signal vom Rand', kind: SiteKind.anomaly, x: -6200, y: -11200),
+  ],
   routes: [
     LaneRoute(id: 'sandor-route', name: 'Sandor-Route', fromId: 'trading-station', toId: 'sandor'),
     LaneRoute(id: 'belt-route', name: 'Gürtel-Route', fromId: 'trading-station', toId: 'outpost-station'),

@@ -111,4 +111,25 @@ void main() {
       expect(kinds, containsAll(AsteroidKind.values));
     });
   });
+
+  group('Fundorte', () {
+    test('Wracks und Anomalien liegen frei: nicht in Körpern, Asteroiden oder auf Routen', () {
+      expect(starterSystem.sites.where((s) => s.kind == SiteKind.wreck).length, greaterThanOrEqualTo(4));
+      expect(starterSystem.sites.where((s) => s.kind == SiteKind.anomaly).length, greaterThanOrEqualTo(2));
+      final asteroids = starterSystem.generateAsteroids();
+      final lanes = starterSystem.buildLanes();
+      for (final site in starterSystem.sites) {
+        expect(site.distanceTo(0, 0), lessThan(starterSystem.boundaryRadius), reason: site.id);
+        for (final body in starterSystem.bodies) {
+          expect(body.distanceTo(site.x, site.y), greaterThan(body.radius + 120), reason: '${site.id} / ${body.id}');
+        }
+        for (final asteroid in asteroids) {
+          expect(site.distanceTo(asteroid.x, asteroid.y), greaterThan(150), reason: site.id);
+        }
+        for (final lane in lanes) {
+          expect(lane.distanceTo(site.x, site.y), greaterThan(150), reason: '${site.id} / ${lane.route.id}');
+        }
+      }
+    });
+  });
 }

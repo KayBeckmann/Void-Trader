@@ -34,10 +34,12 @@ part 'parts/daily_life.dart';
 part 'parts/drones.dart';
 part 'parts/interaction.dart';
 part 'parts/logistics.dart';
+part 'parts/outfitting.dart';
 part 'parts/power.dart';
 part 'parts/production.dart';
 part 'parts/progression.dart';
 part 'parts/space.dart';
+part 'parts/space_tools.dart';
 part 'parts/tutorial.dart';
 
 /// Welcher [NpcType] (Bedürfnis-Simulation aus vt_npc) zu einem
@@ -310,6 +312,15 @@ class VoidTraderGame extends FlameGame
   int _frame = 0;
   int _modeSwitchFrame = -1;
 
+  /// Ausrüstung des Schiffs: Rumpf und Module (siehe [VoidTraderOutfitting]).
+  ShipLoadout loadout = ShipLoadout.starter();
+
+  /// Gekaufte, gefundene oder ausgebaute Module, die nicht eingebaut sind.
+  final List<String> moduleStorage = [];
+
+  /// Ausrüster der Werft im Dorf als Vollbild.
+  final ValueNotifier<bool> showOutfitter = ValueNotifier(false);
+
   /// Ob die Systemkarte (Taste M im Weltraum) offen ist.
   final ValueNotifier<bool> showSystemMap = ValueNotifier(false);
 
@@ -486,6 +497,13 @@ class VoidTraderGame extends FlameGame
       onAction: _handleSpaceAction,
       sputtering: () => outOfFuel,
       navTargetId: () => space.navTargetId,
+      onToolHeld: (held) => space.toolHeld = held,
+      beam: () {
+        final target = space.beamTarget;
+        return target == null ? null : (x: target.x, y: target.y, gas: space.beam == ToolBeam.gas);
+      },
+      siteVisible: siteVisible,
+      siteLooted: (site) => space.lootedSites.contains(site.id),
       tutorialTarget: () => inSpace ? tutorialTargetPosition : null,
     );
     await add(spaceWorld);
@@ -1458,6 +1476,7 @@ class VoidTraderGame extends FlameGame
     } else if (key == LogicalKeyboardKey.escape) {
       openBuilding.value = null;
       showTechTree.value = false;
+      showOutfitter.value = false;
       dialog.value = null;
       if (activeTool.value == ToolMode.build) closeBuildMenu();
     } else if (key == LogicalKeyboardKey.digit1) {

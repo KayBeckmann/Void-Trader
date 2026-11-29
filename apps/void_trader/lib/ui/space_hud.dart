@@ -7,6 +7,7 @@ import 'design_tokens.dart';
 import 'space_ui_state.dart';
 import 'widgets/feedback_toast.dart';
 import 'widgets/hud_panel.dart';
+import 'widgets/outfitter_view.dart';
 import 'widgets/radar_panel.dart';
 import 'widgets/station_menu_panel.dart';
 import 'widgets/system_map_panel.dart';
@@ -37,6 +38,8 @@ class SpaceHud extends StatelessWidget {
         shipY: state.shipY,
         shipAngle: state.shipAngle,
         navTargetId: state.navTarget?.id,
+        sites: state.discoveredSites,
+        lootedSites: state.lootedSites,
         onSelectBody: game.setNavTarget,
         onClose: game.toggleSpaceMap,
       );
@@ -104,6 +107,17 @@ class SpaceHud extends StatelessWidget {
                             onSellAll: game.sellDockedShipCargo,
                             onRefuel: game.refuel,
                             onUndock: game.undock,
+                            extraTabs: {
+                              if (state.outfitter != null)
+                                'Ausrüster': OutfitterView(
+                                  state: state.outfitter!,
+                                  onUnequip: game.unequipModule,
+                                  onEquip: game.equipStoredModule,
+                                  onSellStored: game.sellStoredModule,
+                                  onOffer: game.buyModule,
+                                  onBuyHull: game.buyHull,
+                                ),
+                            },
                           ),
                         ),
                       ),
@@ -127,6 +141,10 @@ class SpaceHud extends StatelessWidget {
                         children: [
                           TouchActionButton(icon: Icons.map_outlined, label: 'Karte', onPressed: game.toggleSpaceMap, size: 52),
                           const SizedBox(width: 12),
+                          if (state.hasTool && state.stationMenu == null) ...[
+                            HoldActionButton(icon: Icons.flare, label: 'Werkzeug', onChanged: (held) => game.space.toolHeld = held),
+                            const SizedBox(width: 12),
+                          ],
                           TouchActionButton(
                             icon: state.stationMenu != null ? Icons.logout : (state.inLane ? Icons.exit_to_app : Icons.touch_app),
                             label: state.stationMenu != null ? 'Abdocken' : (state.inLane ? 'Aussteigen' : 'Aktion'),
@@ -227,7 +245,7 @@ class _FlightLegend extends StatelessWidget {
       color: VtColors.panelBackgroundSubtle,
       bordered: false,
       child: Text(
-        'W/S Schub & Bremse · A/D Drehen · E Andocken/Landen/Reiseroute · M Systemkarte · Klick auf Ort = Ziel · H Tutorial · Esc Schließen',
+        'W/S Schub & Bremse · A/D Drehen · Leertaste Werkzeug · E Andocken/Landen/Reiseroute/Durchsuchen · M Karte · Klick = Ziel · H Tutorial · Esc',
         style: TextStyle(color: VtColors.textSecondary, fontSize: 11),
         textAlign: TextAlign.center,
       ),

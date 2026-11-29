@@ -71,6 +71,56 @@ class _VirtualStickState extends State<VirtualStick> {
   }
 }
 
+/// Runder Knopf, der wirkt, solange er gedrückt ist (Werkzeug).
+class HoldActionButton extends StatefulWidget {
+  final IconData icon;
+  final String label;
+  final ValueChanged<bool> onChanged;
+  final double size;
+
+  const HoldActionButton({super.key, required this.icon, required this.label, required this.onChanged, this.size = 60});
+
+  @override
+  State<HoldActionButton> createState() => _HoldActionButtonState();
+}
+
+class _HoldActionButtonState extends State<HoldActionButton> {
+  bool _held = false;
+
+  void _set(bool held) {
+    if (_held == held) return;
+    setState(() => _held = held);
+    widget.onChanged(held);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = _held ? VtColors.accentGreen : VtColors.accentCyan;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Listener(
+          onPointerDown: (_) => _set(true),
+          onPointerUp: (_) => _set(false),
+          onPointerCancel: (_) => _set(false),
+          child: Container(
+            width: widget.size,
+            height: widget.size,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: _held ? const Color(0x5543E1B3) : const Color(0x880B1220),
+              border: Border.all(color: color, width: 2),
+            ),
+            child: Icon(widget.icon, color: color, size: widget.size * 0.45),
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(widget.label, style: const TextStyle(color: VtColors.textSecondary, fontSize: 11)),
+      ],
+    );
+  }
+}
+
 /// Runder Aktionsknopf für Touch.
 class TouchActionButton extends StatelessWidget {
   final IconData icon;
