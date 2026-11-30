@@ -4,59 +4,106 @@ import 'package:test/test.dart';
 import 'package:vt_system/vt_system.dart';
 
 void main() {
-  final lanes = starterSystem.buildLanes();
+  final network = starterSystem.buildLanes();
 
-  group('Reiserouten im Startsystem', () {
-    test('jede Route hat Ringe im festen Abstand, von Körperrand zu Körperrand', () {
-      expect(lanes.length, starterSystem.routes.length);
-      for (final lane in lanes) {
-        expect(lane.rings.length, greaterThanOrEqualTo(2), reason: lane.route.id);
-        for (var i = 1; i < lane.rings.length; i++) {
-          final a = lane.rings[i - 1], b = lane.rings[i];
-          final gap = math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
-          expect(gap, inInclusiveRange(TradeLane.ringSpacing * 0.6, TradeLane.ringSpacing * 1.5), reason: lane.route.id);
+  group('Ringbahnen und Speichen im Startsystem', () {
+    test('jede Umlaufbahn hat eine Ringbahn mit mindestens acht Ausstiegen', () {
+      expect(network.rings.length, starterSystem.laneRings.length);
+      for (final ring in network.rings) {
+        expect(ring.exits.length, greaterThanOrEqualTo(LaneNetwork.minExitsPerRing), reason: ring.id);
+        for (final exit in ring.exits) {
+          expect(math.sqrt(exit.x * exit.x + exit.y * exit.y), closeTo(ring.radius, 0.01));
         }
-        final from = starterSystem.body(lane.route.fromId)!;
-        expect(from.distanceTo(lane.startX, lane.startY), closeTo(from.radius + TradeLane.endClearance, 0.01));
       }
+      // Große Ringe haben mehr Ausstiege als kleine.
+      expect(network.lane('glacis-ring')!.exits.length, greaterThan(network.lane('home-ring')!.exits.length));
     });
 
-    test('keine Route führt durch einen fremden Körper', () {
-      for (final lane in lanes) {
+    test('Ringbahnen bleiben neben allen Umlaufbahnen', () {
+      for (final ring in network.rings) {
         for (final body in starterSystem.bodies) {
-          if (body.id == lane.route.fromId || body.id == lane.route.toId) continue;
-          expect(lane.distanceTo(body.x, body.y), greaterThan(body.radius + 150), reason: '${lane.route.id} / ${body.id}');
+          if (body.type == CelestialBodyType.star || body.type == CelestialBodyType.stargate) continue;
+          // Kleinster und größter Abstand zur Sonne, den der Körper auf seiner Bahn erreicht.
+          final parent = body.orbitsAround == null ? null : starterSystem.body(body.orbitsAround!);
+          final own = math.sqrt(body.startX * body.startX + body.startY * body.startY);
+          var lo = own, hi = own;
+          if (parent != null && body.orbitPeriod != parent.orbitPeriod) {
+            final p = math.sqrt(parent.startX * parent.startX + parent.startY * parent.startY);
+            final arm = math.sqrt(math.pow(body.startX - parent.startX, 2) + math.pow(body.startY - parent.startY, 2));
+            lo = p - arm;
+            hi = p + arm;
+          }
+          final gap = ring.radius < lo ? lo - ring.radius : (ring.radius > hi ? ring.radius - hi : 0.0);
+          expect(gap, greaterThan(body.radius + 150), reason: '${ring.id} / ${body.id}');
         }
       }
     });
 
-    test('von der Handelsstation (neben der Heimat) sind Gürtel, Gasriese, Glacis und Sternentor per Route erreichbar', () {
-      final reachable = <String>{'trading-station'};
+    test('Speichen verbinden benachbarte Ringe über gemeinsame Ausstiege', () {
+      final spokes = network.lanes.whereType<SpokeLane>().toList();
+      expect(spokes.length, (network.rings.length - 1) * LaneNetwork.spokes.length + 1);
+      for (final spoke in spokes) {
+        expect(spoke.exits.length, 2);
+        for (final exit in spoke.exits) {
+          final shared = network.lanes.where((l) => l != spoke && l.exits.any((e) => e.node == exit.node));
+          if (spoke.id == 'gate-route' && exit == spoke.exits.last) continue;
+          expect(shared, isNotEmpty, reason: '${spoke.id} ${exit.node}');
+        }
+      }
+    });
+
+    test('alle Ausstiege hängen zusammen; das Sternentor ist erreichbar', () {
+      final reachable = <int>{network.rings.first.exits.first.node};
       var grew = true;
       while (grew) {
         grew = false;
-        for (final route in starterSystem.routes) {
-          if (reachable.contains(route.fromId) && reachable.add(route.toId)) grew = true;
-          if (reachable.contains(route.toId) && reachable.add(route.fromId)) grew = true;
+        for (final lane in network.lanes) {
+          if (lane.exits.any((e) => reachable.contains(e.node))) {
+            for (final e in lane.exits) {
+              if (reachable.add(e.node)) grew = true;
+            }
+          }
         }
       }
-      expect(reachable, containsAll(['outpost-station', 'titanor', 'stargate', 'glacis', 'sandor']));
-      expect(starterSystem.routes.any((r) => r.fromId == 'home-planet'), isTrue);
+      expect(reachable.length, network.nodes.length);
+      final gateRoute = network.lane('gate-route')!;
+      final gate = starterSystem.body('stargate')!;
+      final end = gateRoute.exits.last;
+      expect(gate.distanceTo(end.x, end.y), closeTo(gate.radius + TradeLane.endClearance, 0.01));
     });
 
-    test('auf den Routen liegen keine Asteroiden', () {
-      for (final asteroid in starterSystem.generateAsteroids()) {
-        for (final lane in lanes) {
-          expect(lane.distanceTo(asteroid.x, asteroid.y), greaterThan(150));
+    test('Ringbahnen: s und Punkt passen zusammen, Richtung +1 im Uhrzeigersinn', () {
+      final ring = network.lane('home-ring')! as RingLane;
+      final top = ring.pointAt(0);
+      expect(top.x, closeTo(0, 1e-9));
+      expect(top.y, closeTo(-ring.radius, 1e-9));
+      final right = ring.pointAt(ring.length / 4);
+      expect(right.x, closeTo(ring.radius, 1e-6));
+      expect(ring.project(right.x + 40, right.y), closeTo(ring.length / 4, 1e-6));
+      expect(ring.angleAt(0), closeTo(math.pi / 2, 1e-9), reason: 'oben fliegt man nach rechts');
+      expect(ring.travelDistance(ring.length - 100, 100, 1), closeTo(200, 1e-9));
+      expect(ring.travelDistance(100, ring.length - 100, -1), closeTo(200, 1e-9));
+    });
+
+    test('auf den Ringbahnen liegen keine Asteroiden — auch nicht, wenn sich der Gürtel dreht', () {
+      final asteroids = starterSystem.generateAsteroids();
+      for (final t in [0.0, 600.0, 1700.0]) {
+        advanceAsteroids(asteroids, t);
+        for (final asteroid in asteroids) {
+          for (final ring in network.rings) {
+            expect(ring.distanceTo(asteroid.x, asteroid.y), greaterThan(150));
+          }
         }
       }
     });
   });
 
   group('LaneTravel', () {
-    test('beschleunigt auf Reisegeschwindigkeit und kommt am Ende an', () {
-      final lane = lanes.firstWhere((l) => l.route.id == 'titanor-route');
-      final travel = LaneTravel(lane: lane, direction: 1, position: 0);
+    test('Speiche: beschleunigt auf Reisegeschwindigkeit und kommt am Ende an', () {
+      final lane = network.lane('glacis-ring')!;
+      final spoke = network.lanes.whereType<SpokeLane>().firstWhere((l) => l.id == 'titanor-ring-glacis-ring-nord');
+      expect(lane, isNotNull);
+      final travel = LaneTravel(lane: spoke, direction: 1, position: 0);
       var maxSpeed = 0.0;
       var seconds = 0.0;
       while (!travel.arrived && seconds < 60) {
@@ -66,26 +113,35 @@ void main() {
       }
       expect(travel.arrived, isTrue);
       expect(maxSpeed, TradeLane.cruiseSpeed);
-      expect(seconds, lessThan(lane.length / 300), reason: 'viel schneller als freier Flug');
+      expect(seconds, lessThan(spoke.length / 300), reason: 'viel schneller als freier Flug');
       expect(travel.speed, lessThanOrEqualTo(LaneTravel.arrivalSpeed + 60));
     });
 
-    test('rückwärts fährt Richtung Start', () {
-      final lane = lanes.first;
-      final travel = LaneTravel(lane: lane, direction: -1, position: lane.length);
-      for (var i = 0; i < 2000 && !travel.arrived; i++) {
+    test('Ringbahn: ohne Halt kreist man weiter, mit Halt endet die Fahrt am Ausstieg', () {
+      final ring = network.lane('ferrum-ring')!;
+      final travel = LaneTravel(lane: ring, direction: -1, position: ring.exits[1].s);
+      for (var i = 0; i < 30 * 20; i++) {
         travel.step(1 / 30);
       }
-      expect(travel.position, 0);
-      expect(normalizeAngle(travel.heading - lane.angle).abs(), closeTo(math.pi, 1e-9));
+      expect(travel.arrived, isFalse, reason: 'ohne Halt geht es immer weiter im Kreis');
+      expect(travel.position, inInclusiveRange(0, ring.length));
+      final exit = travel.nextExit();
+      expect(ring.travelDistance(travel.position, exit.s, -1), greaterThanOrEqualTo(travel.brakingDistance));
+      travel.stopAt = exit.s;
+      for (var i = 0; i < 30 * 30 && !travel.arrived; i++) {
+        travel.step(1 / 30);
+      }
+      expect(travel.arrived, isTrue);
+      expect(travel.position, exit.s);
+      expect(normalizeAngle(travel.heading - ring.angleAt(exit.s)).abs(), closeTo(math.pi, 1e-9), reason: 'rückwärts gegen den Uhrzeigersinn');
     });
 
-    test('ringNear findet Ringe in Einstiegsweite', () {
-      final lane = lanes.first;
-      final ring = lane.rings[1];
-      expect(lane.ringNear(ring.x + 30, ring.y - 30), same(ring));
-      expect(lane.ringNear(ring.x + 300, ring.y), isNull);
-      expect(lane.ringPosition(lane.rings.last), closeTo(lane.length, 1e-9));
+    test('exitNear findet Ausstiege in Einstiegsweite', () {
+      final ring = network.lane('home-ring')!;
+      final exit = ring.exits[2];
+      expect(ring.exitNear(exit.x + 30, exit.y - 30), same(exit));
+      expect(ring.exitNear(exit.x + 300, exit.y), isNull);
+      expect(network.exitsNear(exit.x, exit.y).map((e) => e.lane.id), contains('home-ring'));
     });
   });
 }

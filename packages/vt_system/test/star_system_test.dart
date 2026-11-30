@@ -4,7 +4,7 @@ import 'package:vt_system/vt_system.dart';
 void main() {
   group('StarSystem', () {
     test('homePlanet liefert den Körper vom Typ homePlanet', () {
-      const system = StarSystem(
+      final system = StarSystem(
         name: 'Test-System',
         bodies: [
           CelestialBody(id: 'station', name: 'Station', type: CelestialBodyType.station, x: 10, y: 10),
@@ -17,7 +17,7 @@ void main() {
     });
 
     test('homePlanet wirft, wenn kein Körper vom Typ homePlanet existiert', () {
-      const system = StarSystem(
+      final system = StarSystem(
         name: 'Test-System',
         bodies: [CelestialBody(id: 'station', name: 'Station', type: CelestialBodyType.station, x: 10, y: 10)],
       );
@@ -74,8 +74,71 @@ void main() {
       expect(gate.distanceTo(0, 0), greaterThan(starterSystem.boundaryRadius * 0.8));
     });
 
+    test('die Handelsstation bleibt beim Umlauf neben der Heimatwelt', () {
+      final system = buildStarterSystem();
+      final home = system.homePlanet;
+      final station = system.body('trading-station')!;
+      final before = home.distanceTo(station.x, station.y);
+      system.advanceTo(437);
+      expect(home.distanceTo(station.x, station.y), closeTo(before, 1e-6));
+      expect(home.startX, isNot(closeTo(home.x, 100)), reason: 'die Heimatwelt ist weitergezogen');
+    });
+
     test('die beiden Stationen sehen unterschiedlich aus', () {
       expect(starterSystem.body('trading-station')!.variant, isNot(starterSystem.body('outpost-station')!.variant));
+    });
+  });
+
+  group('Umlaufbahnen (30.11.2026)', () {
+    test('Planeten kreisen im Uhrzeigersinn mit festem Abstand und kommen nach einem Umlauf zurück', () {
+      final system = buildStarterSystem();
+      final home = system.homePlanet;
+      final r = home.distanceTo(0, 0);
+      system.advanceTo(home.orbitPeriod! / 4);
+      expect(home.distanceTo(0, 0), closeTo(r, 1e-6));
+      // Eine Vierteldrehung im Uhrzeigersinn (y nach unten): (x, y) → (−y, x).
+      expect(home.x, closeTo(-home.startY, 1e-6));
+      expect(home.y, closeTo(home.startX, 1e-6));
+      system.advanceTo(home.orbitPeriod!);
+      expect(home.x, closeTo(home.startX, 1e-6));
+    });
+
+    test('innen schneller als außen, Sonne und Sternentor stehen fest', () {
+      final system = buildStarterSystem();
+      double period(String id) => system.body(id)!.orbitPeriod!;
+      expect(period('ignis'), lessThan(period('home-planet')));
+      expect(period('home-planet'), lessThan(period('ferrum')));
+      expect(period('titanor'), lessThan(period('glacis')));
+      system.advanceTo(999);
+      expect(system.body('kepler-9')!.x, 0);
+      expect(system.body('stargate')!.x, system.body('stargate')!.startX);
+    });
+
+    test('Monde kreisen um Titanor, Wracks treiben mit', () {
+      final system = buildStarterSystem();
+      final titanor = system.body('titanor')!;
+      final lyra = system.body('lyra')!;
+      final arm = titanor.distanceTo(lyra.x, lyra.y);
+      for (final t in [30.0, 400.0, 2000.0]) {
+        system.advanceTo(t);
+        expect(titanor.distanceTo(lyra.x, lyra.y), closeTo(arm, 1e-6));
+      }
+      final wreck = system.sites.firstWhere((s) => s.id == 'wreck-belt');
+      expect(wreck.x, isNot(closeTo(wreck.startX, 10)));
+    });
+
+    test('Körper überlappen sich zu keiner Zeit', () {
+      final system = buildStarterSystem();
+      for (var t = 0.0; t < 3600; t += 37) {
+        system.advanceTo(t);
+        final bodies = system.bodies;
+        for (var i = 0; i < bodies.length; i++) {
+          for (var j = i + 1; j < bodies.length; j++) {
+            final a = bodies[i], b = bodies[j];
+            expect(a.distanceTo(b.x, b.y), greaterThan(a.radius + b.radius + 100), reason: '${a.id} / ${b.id} bei $t s');
+          }
+        }
+      }
     });
   });
 
@@ -117,7 +180,7 @@ void main() {
       expect(starterSystem.sites.where((s) => s.kind == SiteKind.wreck).length, greaterThanOrEqualTo(4));
       expect(starterSystem.sites.where((s) => s.kind == SiteKind.anomaly).length, greaterThanOrEqualTo(2));
       final asteroids = starterSystem.generateAsteroids();
-      final lanes = starterSystem.buildLanes();
+      final lanes = starterSystem.buildLanes().rings;
       for (final site in starterSystem.sites) {
         expect(site.distanceTo(0, 0), lessThan(starterSystem.boundaryRadius), reason: site.id);
         for (final body in starterSystem.bodies) {
@@ -127,7 +190,7 @@ void main() {
           expect(site.distanceTo(asteroid.x, asteroid.y), greaterThan(150), reason: site.id);
         }
         for (final lane in lanes) {
-          expect(lane.distanceTo(site.x, site.y), greaterThan(150), reason: '${site.id} / ${lane.route.id}');
+          expect(lane.distanceTo(site.x, site.y), greaterThan(150), reason: '${site.id} / ${lane.id}');
         }
       }
     });

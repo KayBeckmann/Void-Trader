@@ -14,12 +14,22 @@ enum AsteroidKind {
   crystal,
 }
 
-/// Ein Asteroid im Gürtel. Position und Größe stehen fest; [remaining] sinkt
-/// beim Abbau.
+/// Ein Asteroid im Gürtel. Er dreht sich mit dem Gürtel um die Sonne
+/// ([advanceAsteroids]); [remaining] sinkt beim Abbau.
 class Asteroid {
   final int id;
-  final double x;
-  final double y;
+
+  /// Position zur Zeit 0.
+  final double startX;
+  final double startY;
+
+  /// Aktuelle Position.
+  double x;
+  double y;
+
+  /// Sekunden je Umdrehung des Gürtels; `null`: steht still.
+  final double? period;
+
   /// 16, 24 oder 32 — passend zu den Sprite-Größen.
   final double radius;
   final AsteroidKind kind;
@@ -38,7 +48,9 @@ class Asteroid {
     required this.kind,
     required this.variant,
     required this.remaining,
-  });
+    this.period,
+  }) : startX = x,
+       startY = y;
 
   bool get depleted => remaining <= 0;
 }
@@ -81,10 +93,24 @@ List<Asteroid> generateBeltAsteroids(
         kind: kind,
         variant: random.nextInt(4),
         remaining: (radius / 4).round(),
+        period: belt.period,
       ),
     );
   }
   return asteroids;
+}
+
+/// Dreht alle [asteroids] mit ihrem Gürtel auf die Zeit [t].
+void advanceAsteroids(List<Asteroid> asteroids, double t) {
+  for (final asteroid in asteroids) {
+    final period = asteroid.period;
+    if (period == null) continue;
+    final a = 2 * math.pi * t / period;
+    final cos = math.cos(a), sin = math.sin(a);
+    asteroid
+      ..x = asteroid.startX * cos - asteroid.startY * sin
+      ..y = asteroid.startX * sin + asteroid.startY * cos;
+  }
 }
 
 double _dist(double ax, double ay, double bx, double by) {

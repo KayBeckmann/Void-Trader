@@ -21,8 +21,8 @@ void main() {
       for (final body in starterSystem.bodies) {
         expect(body.distanceTo(center.x, center.y), greaterThan(body.radius + 600), reason: body.id);
       }
-      for (final lane in starterSystem.buildLanes()) {
-        expect(lane.distanceTo(center.x, center.y), greaterThan(550), reason: lane.route.id);
+      for (final lane in starterSystem.buildLanes().lanes) {
+        expect(lane.distanceTo(center.x, center.y), greaterThan(550), reason: lane.id);
       }
     });
   });

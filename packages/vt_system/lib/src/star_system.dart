@@ -15,7 +15,10 @@ class AsteroidBelt {
   /// Startwert für die Erzeugung (gleicher Seed → gleiche Asteroiden).
   final int seed;
 
-  const AsteroidBelt({required this.innerRadius, required this.outerRadius, required this.count, required this.seed});
+  /// Sekunden für eine Umdrehung des Gürtels; `null`: steht still.
+  final double? period;
+
+  const AsteroidBelt({required this.innerRadius, required this.outerRadius, required this.count, required this.seed, this.period});
 
   /// Ob der Punkt ([x], [y]) im Gürtel liegt.
   bool contains(double x, double y) {
@@ -33,15 +36,29 @@ enum SiteKind {
   anomaly,
 }
 
-/// Ein Fundort im System (Weltraum-Roadmap 29.11.2026, Etappe 3).
-class SpaceSite {
+/// Ein Fundort im System (Weltraum-Roadmap 29.11.2026, Etappe 3). Wracks
+/// und Anomalien treiben auf eigenen Bahnen (Kays Wunsch 30.11.2026).
+class SpaceSite implements Orbiting {
   final String id;
   final String name;
   final SiteKind kind;
-  final double x;
-  final double y;
 
-  const SpaceSite({required this.id, required this.name, required this.kind, required this.x, required this.y});
+  @override
+  final double startX;
+  @override
+  final double startY;
+  @override
+  final String? orbitsAround;
+  @override
+  final double? orbitPeriod;
+
+  /// Aktuelle Position.
+  double x;
+  double y;
+
+  SpaceSite({required this.id, required this.name, required this.kind, required this.x, required this.y, this.orbitsAround, this.orbitPeriod})
+    : startX = x,
+      startY = y;
 
   /// So nah muss man heran, um zu durchsuchen bzw. zu scannen.
   static const double reach = 100;
@@ -49,32 +66,43 @@ class SpaceSite {
   double distanceTo(double px, double py) => math.sqrt((px - x) * (px - x) + (py - y) * (py - y));
 }
 
-/// Ein Sternsystem: Himmelskörper und Asteroidengürtel.
+/// Ein Sternsystem: Himmelskörper, Asteroidengürtel, Reiserouten und
+/// Fundorte. Körper und Fundorte kreisen; [advanceTo] stellt sie auf die
+/// Systemzeit.
 class StarSystem {
   final String id;
   final String name;
   final List<CelestialBody> bodies;
   final List<AsteroidBelt> belts;
 
-  /// Reiserouten (Ringketten) zwischen Körpern.
-  final List<LaneRoute> routes;
+  /// Ringbahnen (innen nach außen); Speichen verbinden benachbarte Ringe.
+  final List<OrbitLaneSpec> laneRings;
+
+  /// Zu diesem Körper (dem Sternentor) führt eine Speiche vom äußersten
+  /// Ring, oder `null`.
+  final String? gateLaneTo;
 
   /// Wracks und Anomalien.
   final List<SpaceSite> sites;
 
-  /// Mitte des Schießstands mit Übungszielen, oder `null`.
+  /// Mitte des Schießstands mit Übungszielen, oder `null`. Er steht fest
+  /// zwischen den Bahnen von Ferrum und Sandor.
   final ({double x, double y})? trainingRange;
 
   /// Bis hierher reicht das System; weiter draußen zieht der Bordcomputer
   /// das Schiff sanft zurück.
   final double boundaryRadius;
 
-  const StarSystem({
+  /// Systemzeit in Sekunden (Stand der Umläufe).
+  double time = 0;
+
+  StarSystem({
     this.id = 'system',
     required this.name,
     required this.bodies,
     this.belts = const [],
-    this.routes = const [],
+    this.laneRings = const [],
+    this.gateLaneTo,
     this.sites = const [],
     this.trainingRange,
     this.boundaryRadius = 15000,
@@ -110,68 +138,113 @@ class StarSystem {
     return best;
   }
 
-  /// Baut die Ringketten aller [routes].
-  List<TradeLane> buildLanes() => [
-    for (final route in routes)
-      if (body(route.fromId) case final from?)
-        if (body(route.toId) case final to?) TradeLane.between(route, from, to),
-  ];
+  /// Position von [object] zur Zeit [t] (Sekunden).
+  ({double x, double y}) positionAt(Orbiting object, double t) {
+    final parentId = object.orbitsAround;
+    final parent = parentId == null ? null : body(parentId);
+    final center = parent == null ? (x: 0.0, y: 0.0) : positionAt(parent, t);
+    final period = object.orbitPeriod;
+    if (period == null) {
+      if (parent == null) return (x: object.startX, y: object.startY);
+      return (x: center.x + object.startX - parent.startX, y: center.y + object.startY - parent.startY);
+    }
+    final dx = object.startX - (parent?.startX ?? 0);
+    final dy = object.startY - (parent?.startY ?? 0);
+    final a = 2 * math.pi * t / period;
+    final cos = math.cos(a), sin = math.sin(a);
+    return (x: center.x + dx * cos - dy * sin, y: center.y + dx * sin + dy * cos);
+  }
+
+  /// Stellt alle Körper und Fundorte auf die Zeit [t].
+  void advanceTo(double t) {
+    time = t;
+    for (final body in bodies) {
+      final p = positionAt(body, t);
+      body
+        ..x = p.x
+        ..y = p.y;
+    }
+    for (final site in sites) {
+      final p = positionAt(site, t);
+      site
+        ..x = p.x
+        ..y = p.y;
+    }
+  }
+
+  /// Baut das Netz aus Ringbahnen und Speichen.
+  LaneNetwork buildLanes() {
+    final gate = gateLaneTo == null ? null : body(gateLaneTo!);
+    return LaneNetwork.build(
+      laneRings,
+      gate: gate == null ? null : (x: gate.startX, y: gate.startY, radius: gate.radius, name: gate.name),
+    );
+  }
 
   /// Alle Asteroiden aller Gürtel, ohne die Umgebung von Körpern (Stationen
-  /// im Gürtel bleiben frei anfliegbar) und ohne die Reiserouten.
-  List<Asteroid> generateAsteroids() {
-    final lanes = buildLanes();
-    return [
-      for (final belt in belts)
-        ...generateBeltAsteroids(
-          belt,
-          keepClear: [
-            for (final b in bodies) (x: b.x, y: b.y, radius: b.radius + 260),
-            for (final site in sites) (x: site.x, y: site.y, radius: 180.0),
-          ],
-          keepClearOf: (x, y) => lanes.any((lane) => lane.distanceTo(x, y) < 220),
-        ),
-    ];
-  }
+  /// im Gürtel bleiben frei anfliegbar) und ohne die Ringbahnen. Die
+  /// Ringbahnen sind Kreise um die Sonne — die Lücke bleibt frei, auch wenn
+  /// sich der Gürtel dreht.
+  List<Asteroid> generateAsteroids() => [
+    for (final belt in belts)
+      ...generateBeltAsteroids(
+        belt,
+        keepClear: [
+          for (final b in bodies) (x: b.startX, y: b.startY, radius: b.radius + 260),
+          for (final site in sites) (x: site.startX, y: site.startY, radius: 180.0),
+        ],
+        keepClearOf: (x, y) {
+          final r = math.sqrt(x * x + y * y);
+          return laneRings.any((ring) => (r - ring.radius).abs() < 220);
+        },
+      ),
+  ];
 }
+
+/// Umlaufzeiten im Startsystem (Sekunden, Kays Wahl 30.11.2026: innen rund
+/// 8 Minuten, Heimatwelt 20, außen 60).
+const double _beltPeriod = 2400;
+const double _homePeriod = 1200;
 
 /// Das Startsystem (Weltraum-Roadmap 29.11.2026): Sonne, Heimatwelt mit
 /// Handelsstation, vier weitere Planeten, ein Gasriese mit zwei Monden, ein
 /// Asteroidengürtel mit Außenposten und das Sternentor am Rand.
-const starterSystem = StarSystem(
+///
+/// Seit 30.11.2026 kreist alles außer Sonne, Sternentor und Schießstand:
+/// Planeten um die Sonne, Monde um Titanor, die Handelsstation bleibt
+/// neben der Heimatwelt, Gürtel samt Außenposten dreht sich. Die
+/// Positionen unten gelten zur Zeit 0. Jede Umlaufbahn hat eine Ringbahn
+/// mit Ausstiegen; Speichen verbinden die Ringe.
+StarSystem buildStarterSystem() => StarSystem(
   id: 'kepler-9',
   name: 'Kepler-9-System',
   boundaryRadius: 15000,
-  belts: [AsteroidBelt(innerRadius: 5700, outerRadius: 6700, count: 460, seed: 9)],
-  trainingRange: (x: 3700, y: 1300),
-  sites: [
-    SpaceSite(id: 'wreck-belt', name: 'Frachterwrack', kind: SiteKind.wreck, x: -5900, y: 1500),
-    SpaceSite(id: 'wreck-ignis', name: 'Ausgebranntes Wrack', kind: SiteKind.wreck, x: -1750, y: -950),
-    SpaceSite(id: 'wreck-sandor', name: 'Bergungsschiff', kind: SiteKind.wreck, x: 4750, y: -3450),
-    SpaceSite(id: 'wreck-titanor', name: 'Gasfrachter', kind: SiteKind.wreck, x: 9300, y: 3350),
-    SpaceSite(id: 'wreck-glacis', name: 'Eisbrecher-Wrack', kind: SiteKind.wreck, x: -10150, y: 4250),
-    SpaceSite(id: 'anomaly-corona', name: 'Koronaflimmern', kind: SiteKind.anomaly, x: 650, y: -700),
-    SpaceSite(id: 'anomaly-belt', name: 'Gravitationsknoten', kind: SiteKind.anomaly, x: 6150, y: -1300),
-    SpaceSite(id: 'anomaly-edge', name: 'Signal vom Rand', kind: SiteKind.anomaly, x: -6200, y: -11200),
+  belts: const [AsteroidBelt(innerRadius: 5700, outerRadius: 6700, count: 460, seed: 9, period: _beltPeriod)],
+  trainingRange: (x: 3940, y: -2275),
+  gateLaneTo: 'stargate',
+  laneRings: const [
+    OrbitLaneSpec(id: 'ignis-ring', name: 'Ignis-Ring', shortName: 'Ignis', radius: 1750),
+    // Innen an der Heimatwelt vorbei — außen liegt die Handelsstation.
+    OrbitLaneSpec(id: 'home-ring', name: 'Heimat-Ring', shortName: 'Heimat', radius: 2230),
+    OrbitLaneSpec(id: 'ferrum-ring', name: 'Ferrum-Ring', shortName: 'Ferrum', radius: 3975),
+    OrbitLaneSpec(id: 'sandor-ring', name: 'Sandor-Ring', shortName: 'Sandor', radius: 5590),
+    OrbitLaneSpec(id: 'belt-ring', name: 'Gürtel-Ring', shortName: 'Gürtel', radius: 6500),
+    // Innen an Titanor vorbei, damit die Monde frei kreisen.
+    OrbitLaneSpec(id: 'titanor-ring', name: 'Titanor-Ring', shortName: 'Titanor', radius: 8250),
+    OrbitLaneSpec(id: 'glacis-ring', name: 'Glacis-Ring', shortName: 'Glacis', radius: 11150),
   ],
-  routes: [
-    LaneRoute(id: 'sandor-route', name: 'Sandor-Route', fromId: 'trading-station', toId: 'sandor'),
-    LaneRoute(id: 'belt-route', name: 'Gürtel-Route', fromId: 'trading-station', toId: 'outpost-station'),
-    LaneRoute(id: 'titanor-route', name: 'Titanor-Route', fromId: 'trading-station', toId: 'titanor'),
-    LaneRoute(id: 'gate-route', name: 'Tor-Route', fromId: 'titanor', toId: 'stargate'),
-    LaneRoute(id: 'ferrum-route', name: 'Ferrum-Route', fromId: 'home-planet', toId: 'ferrum'),
-    LaneRoute(id: 'glacis-route', name: 'Glacis-Route', fromId: 'outpost-station', toId: 'glacis'),
+  sites: [
+    SpaceSite(id: 'wreck-belt', name: 'Frachterwrack', kind: SiteKind.wreck, x: -5900, y: 1500, orbitPeriod: _beltPeriod),
+    SpaceSite(id: 'wreck-ignis', name: 'Ausgebranntes Wrack', kind: SiteKind.wreck, x: -1750, y: -950, orbitPeriod: 720),
+    SpaceSite(id: 'wreck-sandor', name: 'Bergungsschiff', kind: SiteKind.wreck, x: 4750, y: -3450, orbitPeriod: _beltPeriod),
+    SpaceSite(id: 'wreck-titanor', name: 'Gasfrachter', kind: SiteKind.wreck, x: 9480, y: 3510, orbitsAround: 'titanor', orbitPeriod: 360),
+    SpaceSite(id: 'wreck-glacis', name: 'Eisbrecher-Wrack', kind: SiteKind.wreck, x: -9810, y: 4450, orbitsAround: 'glacis', orbitPeriod: 240),
+    SpaceSite(id: 'anomaly-corona', name: 'Koronaflimmern', kind: SiteKind.anomaly, x: 650, y: -700, orbitPeriod: 360),
+    SpaceSite(id: 'anomaly-belt', name: 'Gravitationsknoten', kind: SiteKind.anomaly, x: 6150, y: -1300, orbitPeriod: _beltPeriod),
+    SpaceSite(id: 'anomaly-edge', name: 'Signal vom Rand', kind: SiteKind.anomaly, x: -6200, y: -11200, orbitPeriod: 4500),
   ],
   bodies: [
-    CelestialBody(
-      id: 'kepler-9',
-      name: 'Kepler-9',
-      type: CelestialBodyType.star,
-      x: 0,
-      y: 0,
-      radius: 170,
-      description: 'Gelber Zwergstern',
-    ),
+    CelestialBody(id: 'kepler-9', name: 'Kepler-9', type: CelestialBodyType.star, x: 0, y: 0, radius: 170, description: 'Gelber Zwergstern'),
     CelestialBody(
       id: 'ignis',
       name: 'Ignis',
@@ -180,6 +253,7 @@ const starterSystem = StarSystem(
       x: -1350,
       y: -520,
       radius: 38,
+      orbitPeriod: 480,
       description: 'Vulkanwelt nahe der Sonne',
     ),
     CelestialBody(
@@ -190,8 +264,11 @@ const starterSystem = StarSystem(
       x: 2600,
       y: 420,
       radius: 56,
+      orbitPeriod: _homePeriod,
       description: 'Dein Startdorf',
     ),
+    // Gleiche Umlaufzeit wie die Heimatwelt: die Station bleibt auf
+    // derselben Seite neben ihr.
     CelestialBody(
       id: 'trading-station',
       name: 'Handelsstation Kepler',
@@ -199,6 +276,8 @@ const starterSystem = StarSystem(
       x: 3060,
       y: 120,
       radius: 44,
+      orbitsAround: 'home-planet',
+      orbitPeriod: _homePeriod,
       description: 'Großer Markt, Treibstoff, Ausrüster',
     ),
     CelestialBody(
@@ -209,6 +288,7 @@ const starterSystem = StarSystem(
       x: -1500,
       y: 3300,
       radius: 44,
+      orbitPeriod: 1560,
       description: 'Kraterwelt, reich an Erz',
     ),
     CelestialBody(
@@ -219,6 +299,7 @@ const starterSystem = StarSystem(
       x: 4300,
       y: -3000,
       radius: 50,
+      orbitPeriod: 2040,
       description: 'Wüstenplanet',
     ),
     CelestialBody(
@@ -229,6 +310,7 @@ const starterSystem = StarSystem(
       y: -4400,
       radius: 40,
       variant: 1,
+      orbitPeriod: _beltPeriod,
       description: 'Bergbau-Außenposten: kauft Erz und Kristall, braucht Nahrung',
     ),
     CelestialBody(
@@ -239,6 +321,7 @@ const starterSystem = StarSystem(
       x: 8800,
       y: 3000,
       radius: 150,
+      orbitPeriod: 3000,
       description: 'Gasriese',
     ),
     CelestialBody(
@@ -246,9 +329,11 @@ const starterSystem = StarSystem(
       name: 'Lyra',
       type: CelestialBodyType.moon,
       kind: PlanetKind.rocky,
-      x: 9200,
-      y: 2700,
+      x: 9104,
+      y: 2772,
       radius: 22,
+      orbitsAround: 'titanor',
+      orbitPeriod: 150,
       description: 'Mond des Titanor',
     ),
     CelestialBody(
@@ -256,9 +341,11 @@ const starterSystem = StarSystem(
       name: 'Mira',
       type: CelestialBodyType.moon,
       kind: PlanetKind.ice,
-      x: 8470,
-      y: 3430,
+      x: 8404,
+      y: 3516,
       radius: 18,
+      orbitsAround: 'titanor',
+      orbitPeriod: 240,
       description: 'Eismond des Titanor',
     ),
     CelestialBody(
@@ -269,6 +356,7 @@ const starterSystem = StarSystem(
       x: -9600,
       y: 4600,
       radius: 46,
+      orbitPeriod: 3600,
       description: 'Eisplanet am Rand',
     ),
     CelestialBody(
@@ -282,3 +370,7 @@ const starterSystem = StarSystem(
     ),
   ],
 );
+
+/// Ein gemeinsames Startsystem zur Zeit 0 — für Nachschlagen und Tests.
+/// Das Spiel baut sich mit [buildStarterSystem] ein eigenes, das kreist.
+final StarSystem starterSystem = buildStarterSystem();

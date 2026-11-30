@@ -8,10 +8,10 @@ void main() {
   FreightRoute plan(String from, String to) => FreightRoute.plan(system: starterSystem, lanes: lanes, fromId: from, toId: to);
 
   group('Transporter-Routen', () {
-    test('Heimatwelt → Ferrum nutzt die Ferrum-Route', () {
-      final route = plan('home-planet', 'ferrum');
-      expect(route.segments.map((s) => s.laneId), contains('ferrum-route'));
-      final direct = math.sqrt(math.pow(2600 + 1500, 2) + math.pow(420 - 3300, 2)) / FreightRoute.freeSpeed;
+    test('Heimatwelt → Glacis nutzt Reiserouten und ist schneller als frei geflogen', () {
+      final route = plan('home-planet', 'glacis');
+      expect(route.usesLanes, isTrue);
+      final direct = math.sqrt(math.pow(2600 + 9600, 2) + math.pow(420 - 4600, 2)) / FreightRoute.freeSpeed;
       expect(route.duration, lessThan(direct));
     });
 
@@ -22,7 +22,21 @@ void main() {
       final start = route.at(0);
       final end = route.at(route.duration);
       expect(home.distanceTo(start.x, start.y), closeTo(home.radius + FreightRoute.surfaceClearance, 1));
-      expect(glacis.distanceTo(end.x, end.y), closeTo(glacis.radius + FreightRoute.surfaceClearance, 1));
+      // Glacis ist während des Flugs weitergezogen: das Ziel ist der Treffpunkt.
+      final there = starterSystem.positionAt(glacis, route.duration);
+      final dx = there.x - end.x, dy = there.y - end.y;
+      expect(math.sqrt(dx * dx + dy * dy), closeTo(glacis.radius + FreightRoute.surfaceClearance, 5));
+    });
+
+    test('spätere Abflüge starten dort, wo der Planet dann ist', () {
+      final system = buildStarterSystem();
+      final network = system.buildLanes();
+      final ferrum = system.body('ferrum')!;
+      final route = FreightRoute.plan(system: system, lanes: network, fromId: 'ferrum', toId: 'home-planet', departure: 700);
+      final start = route.at(0);
+      final there = system.positionAt(ferrum, 700);
+      final dx = there.x - start.x, dy = there.y - start.y;
+      expect(math.sqrt(dx * dx + dy * dy), closeTo(ferrum.radius + FreightRoute.surfaceClearance, 1));
     });
 
     test('freie Strecken führen nicht durch die Sonne', () {
