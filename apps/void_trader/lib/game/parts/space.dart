@@ -9,8 +9,9 @@ class SpaceState {
   final StarSystem system;
   final List<Asteroid> asteroids;
 
-  /// Reiserouten (Ringketten) des Systems.
-  final List<TradeLane> lanes;
+  /// Reiserouten des Systems: Ringbahnen und Speichen.
+  final LaneNetwork network;
+  List<TradeLane> get lanes => network.lanes;
 
   /// Laufende Fahrt auf einer Reiseroute, sonst `null`.
   LaneTravel? laneTravel;
@@ -84,26 +85,36 @@ class SpaceState {
 
   SpaceState(this.system)
     : asteroids = system.generateAsteroids(),
-      lanes = system.buildLanes(),
+      network = system.buildLanes(),
       combat = system.trainingRange == null ? null : CombatField.trainingRange(system.trainingRange!.x, system.trainingRange!.y);
 
   bool get inLane => laneTravel != null;
 
-  /// Ring einer Route in Einstiegsweite, oder `null`.
-  ({TradeLane lane, LaneRing ring})? get nearbyRing {
-    for (final lane in lanes) {
-      final ring = lane.ringNear(flight.x, flight.y);
-      if (ring != null) return (lane: lane, ring: ring);
+  /// Route und Richtung, die man am Ausstieg in Einstiegsweite nehmen
+  /// würde, oder `null`. An Kreuzungen (Ring und Speichen) entscheidet die
+  /// Nase des Schiffs.
+  ({TradeLane lane, LaneExit exit, int direction})? get boardingOption {
+    final options = network.exitsNear(flight.x, flight.y);
+    ({TradeLane lane, LaneExit exit, int direction})? best;
+    var bestAlong = -double.infinity;
+    for (final option in options) {
+      final lane = option.lane;
+      final d = lane.directionAt(option.exit.s);
+      final along = flight.headingX * d.x + flight.headingY * d.y;
+      for (final direction in const [1, -1]) {
+        // Am Ende einer Speiche geht es nur zurück.
+        if (!lane.closed && lane.travelDistance(option.exit.s, direction > 0 ? lane.length : 0, direction) < 1) continue;
+        final score = along * direction;
+        if (score > bestAlong) {
+          bestAlong = score;
+          best = (lane: lane, exit: option.exit, direction: direction);
+        }
+      }
     }
-    return null;
+    return best;
   }
 
-  TradeLane? lane(String id) {
-    for (final lane in lanes) {
-      if (lane.route.id == id) return lane;
-    }
-    return null;
-  }
+  TradeLane? lane(String id) => network.lane(id);
 
   bool get docked => dockedAt != null;
   CelestialBody? get dockedStation => dockedAt == null ? null : system.body(dockedAt!);
@@ -149,6 +160,7 @@ extension VoidTraderSpace on VoidTraderGame {
       _tickLane(dt);
       return;
     }
+    _driftWithNearbyBody();
     if (space.docked) {
       flight.vx = 0;
       flight.vy = 0;
@@ -189,6 +201,67 @@ extension VoidTraderSpace on VoidTraderGame {
 
   static const double _shipRadius = 16;
 
+  /// Auch knapp neben dem Gürtel dreht das Schiff noch mit ihm mit.
+  static const double _beltFrameMargin = 300;
+
+  /// Umlaufzeit: Körper, Fundorte und Asteroiden ziehen weiter — auch
+  /// wenn man gerade zu Fuß unterwegs ist (Kays Wunsch 30.11.2026).
+  void _advanceOrbits(double dt) {
+    final system = space.system;
+    final flying = inSpace && !space.inLane;
+    final body = flying ? _frameBody() : null;
+    final before = body == null ? null : (x: body.x, y: body.y);
+    system.advanceTo(system.time + dt);
+    advanceAsteroids(space.asteroids, system.time);
+    if (body != null && before != null) {
+      _frameShift = (x: body.x - before.x, y: body.y - before.y, angle: 0.0);
+      return;
+    }
+    // Im Gürtel dreht sich das Schiff mit den Asteroiden mit — sonst zögen
+    // sie einem beim Abbau unter der Nase weg.
+    final flight = space.flight;
+    for (final belt in system.belts) {
+      final period = belt.period;
+      final r = math.sqrt(flight.x * flight.x + flight.y * flight.y);
+      if (!flying || period == null || r < belt.innerRadius - _beltFrameMargin || r > belt.outerRadius + _beltFrameMargin) continue;
+      final a = 2 * math.pi * dt / period;
+      final cos = math.cos(a), sin = math.sin(a);
+      _frameShift = (x: flight.x * cos - flight.y * sin - flight.x, y: flight.x * sin + flight.y * cos - flight.y, angle: a);
+      return;
+    }
+  }
+
+  /// Körper, in dessen Bezugssystem das Schiff gerade mitfliegt: angedockt
+  /// die Station, sonst der nächste Körper in [CelestialBody.influenceRadius].
+  CelestialBody? _frameBody() {
+    if (space.docked) return space.dockedStation;
+    final flight = space.flight;
+    CelestialBody? best;
+    var bestDistance = double.infinity;
+    for (final body in space.system.bodies) {
+      final distance = body.distanceTo(flight.x, flight.y);
+      if (distance > body.influenceRadius) continue;
+      final surface = distance - body.radius;
+      if (surface < bestDistance) {
+        bestDistance = surface;
+        best = body;
+      }
+    }
+    return best;
+  }
+
+  /// Nahe an einem Körper zieht das Schiff mit ihm auf seiner Bahn mit —
+  /// sonst flöge einem der Planet beim Landen davon.
+  void _driftWithNearbyBody() {
+    final shift = _frameShift;
+    _frameShift = null;
+    if (shift == null) return;
+    space.flight
+      ..x += shift.x
+      ..y += shift.y
+      ..angle = normalizeAngle(space.flight.angle + shift.angle);
+  }
+
   /// Fahrt auf einer Reiseroute: Position und Geschwindigkeit kommen von der
   /// Route, Kollisionen und Treibstoff entfallen.
   void _tickLane(double dt) {
@@ -206,35 +279,69 @@ extension VoidTraderSpace on VoidTraderGame {
     if (travel.arrived) _leaveLane(arrived: true);
   }
 
-  /// Steigt an [ring] auf [lane] ein. Die Richtung folgt der Nase des
-  /// Schiffs; am letzten Ring geht es zwangsläufig zurück.
-  bool enterLane(TradeLane lane, LaneRing ring) {
+  /// Steigt am Ausstieg [exit] auf [lane] ein, in [direction]. Ist ein
+  /// Navigationsziel gesetzt, hält die Fahrt am Ausstieg, der ihm am
+  /// nächsten liegt.
+  bool enterLane(TradeLane lane, LaneExit exit, int direction) {
     final flight = space.flight;
-    final along = flight.headingX * lane.dirX + flight.headingY * lane.dirY;
-    var direction = along >= 0 ? 1 : -1;
-    if (ring.index == lane.rings.length - 1) direction = -1;
-    if (ring.index == 0) direction = 1;
-    space.laneTravel = LaneTravel(lane: lane, direction: direction, position: lane.ringPosition(ring), speed: math.max(200, flight.speed));
+    final travel = LaneTravel(lane: lane, direction: direction, position: exit.s, speed: math.max(200, flight.speed));
+    final target = space.navTarget;
+    if (target != null) {
+      final stop = lane.nearestExit(target.x, target.y);
+      if (lane.travelDistance(exit.s, stop.s, direction) > 1) travel.stopAt = stop.s;
+    }
+    space.laneTravel = travel;
     space.lanesEntered++;
     space.dockedAt = null;
-    final target = space.system.body(direction > 0 ? lane.route.toId : lane.route.fromId)!;
-    feedbackMessage.value = '${lane.route.name}: Kurs ${target.name}. [E] steigt unterwegs aus.';
+    final stopping = travel.stopAt != null ? ' Halt am Ausstieg nahe ${target!.name}.' : '';
+    feedbackMessage.value = '${lane.name}: ${lane.destinationLabel(direction)}.$stopping [E] hält am nächsten Ausstieg.';
     return true;
   }
 
-  /// Verlässt die Reiseroute — am Ziel oder unterwegs per Taste.
+  /// Taste E auf der Route: Halt am nächsten Ausstieg; ein zweites E
+  /// während des Bremsens steigt sofort aus.
+  void _requestLaneStop() {
+    final travel = space.laneTravel!;
+    final exit = travel.nextExit();
+    if (travel.stopAt == exit.s || travel.remaining <= travel.brakingDistance + 1) {
+      _leaveLane(arrived: false);
+      return;
+    }
+    travel.stopAt = exit.s;
+    feedbackMessage.value = 'Halt am nächsten Ausstieg. Nochmal [E] steigt sofort aus.';
+  }
+
+  /// Verlässt die Reiseroute — am Ausstieg oder sofort per Taste.
   void _leaveLane({required bool arrived}) {
     final travel = space.laneTravel;
     if (travel == null) return;
     space.laneTravel = null;
     space.lanesExited++;
     final flight = space.flight;
-    final exitSpeed = shipFlightStats.maxSpeed * 0.8;
+    final exitSpeed = shipFlightStats.maxSpeed * (arrived ? 0.4 : 0.8);
     flight
       ..vx = flight.headingX * exitSpeed
       ..vy = flight.headingY * exitSpeed;
-    final target = space.system.body(travel.direction > 0 ? travel.lane.route.toId : travel.lane.route.fromId)!;
-    feedbackMessage.value = arrived ? 'Ende der ${travel.lane.route.name}: ${target.name} voraus.' : 'Aus der ${travel.lane.route.name} ausgestiegen.';
+    final near = _nearestBodyName(flight.x, flight.y);
+    feedbackMessage.value = arrived
+        ? 'Ausstieg der ${travel.lane.name} erreicht${near == null ? '' : ' — $near ist nicht weit'}.'
+        : 'Aus der ${travel.lane.name} ausgestiegen.';
+  }
+
+  /// Name des nächsten Planeten, Mondes oder der nächsten Station im
+  /// Umkreis von 2500 Einheiten.
+  String? _nearestBodyName(double x, double y) {
+    String? name;
+    var best = 2500.0;
+    for (final body in space.system.bodies) {
+      if (body.type == CelestialBodyType.star) continue;
+      final d = body.distanceTo(x, y) - body.radius;
+      if (d < best) {
+        best = d;
+        name = body.name;
+      }
+    }
+    return name;
   }
 
   void _burnFuel(double thrustSeconds) {
@@ -303,7 +410,7 @@ extension VoidTraderSpace on VoidTraderGame {
   /// je nachdem, was in Reichweite ist.
   bool spaceInteract() {
     if (space.inLane) {
-      _leaveLane(arrived: false);
+      _requestLaneStop();
       return true;
     }
     if (space.docked) {
@@ -312,9 +419,9 @@ extension VoidTraderSpace on VoidTraderGame {
     }
     final site = nearbySite;
     if (site != null && !space.lootedSites.contains(site.id)) return exploreSite(site);
-    final ring = space.nearbyRing;
+    final boarding = space.boardingOption;
     final body = space.nearbyBody;
-    if (ring != null && body == null) return enterLane(ring.lane, ring.ring);
+    if (boarding != null && body == null) return enterLane(boarding.lane, boarding.exit, boarding.direction);
     if (body == null) {
       feedbackMessage.value = 'Nichts in Reichweite — flieg näher an eine Station oder einen Planeten.';
       return false;
@@ -466,8 +573,8 @@ extension VoidTraderSpace on VoidTraderGame {
   String? get spaceInteractionHint {
     final travel = space.laneTravel;
     if (travel != null) {
-      final target = space.system.body(travel.direction > 0 ? travel.lane.route.toId : travel.lane.route.fromId)!;
-      return '${travel.lane.route.name} → ${target.name} · [E] Aussteigen';
+      final action = travel.stopAt == null ? '[E] Halt am nächsten Ausstieg' : 'hält am Ausstieg · [E] sofort aussteigen';
+      return '${travel.lane.name} · ${travel.lane.destinationLabel(travel.direction)} · $action';
     }
     if (space.docked) return '[E] Abdocken';
     final site = nearbySite;
@@ -475,16 +582,9 @@ extension VoidTraderSpace on VoidTraderGame {
       return site.kind == SiteKind.wreck ? '[E] ${site.name} durchsuchen' : '[E] ${site.name} scannen';
     }
     final body = space.nearbyBody;
-    final ring = space.nearbyRing;
-    if (body == null && ring != null) {
-      final lane = ring.lane;
-      final flight = space.flight;
-      final along = flight.headingX * lane.dirX + flight.headingY * lane.dirY;
-      var forward = along >= 0;
-      if (ring.ring.index == lane.rings.length - 1) forward = false;
-      if (ring.ring.index == 0) forward = true;
-      final target = space.system.body(forward ? lane.route.toId : lane.route.fromId)!;
-      return '[E] ${lane.route.name} → ${target.name}';
+    final boarding = space.boardingOption;
+    if (body == null && boarding != null) {
+      return '[E] ${boarding.lane.name} · ${boarding.lane.destinationLabel(boarding.direction)} (Nase bestimmt die Richtung)';
     }
     if (body == null) return null;
     return switch (body.type) {
@@ -500,7 +600,7 @@ extension VoidTraderSpace on VoidTraderGame {
   /// Name des nächstgelegenen Körpers, fürs HUD („bei Heimatwelt“).
   String get spaceLocationLabel {
     if (space.docked) return 'Angedockt: ${space.dockedStation!.name}';
-    if (space.inLane) return space.laneTravel!.lane.route.name;
+    if (space.inLane) return space.laneTravel!.lane.name;
     CelestialBody? nearest;
     var best = double.infinity;
     for (final body in space.system.bodies) {
@@ -646,6 +746,7 @@ extension VoidTraderSpace on VoidTraderGame {
     'angle': space.flight.angle,
     'docked': space.dockedAt,
     'nav': space.navTargetId,
+    'orbitTime': space.system.time,
     'tutorial': spaceTutorial.toJson(),
     'looted': space.lootedSites.toList(),
     'discovered': space.discoveredSites.toList(),
@@ -657,6 +758,11 @@ extension VoidTraderSpace on VoidTraderGame {
 
   /// Stellt [spaceToJson] wieder her; war man im All, geht es dort weiter.
   void restoreSpaceFromJson(Map<String, dynamic> json) {
+    final orbitTime = (json['orbitTime'] as num?)?.toDouble();
+    if (orbitTime != null) {
+      space.system.advanceTo(orbitTime);
+      advanceAsteroids(space.asteroids, orbitTime);
+    }
     final flight = space.flight;
     flight
       ..x = (json['x'] as num?)?.toDouble() ?? flight.x
@@ -753,13 +859,11 @@ extension VoidTraderSpace on VoidTraderGame {
       if (dx * dx + dy * dy > range * range) continue;
       contacts.add(RadarContact(dx: dx, dy: dy, kind: RadarKind.freighter, radius: 10, label: 'Transporter ${f.id}'));
     }
-    for (final lane in space.lanes) {
-      for (final ring in lane.rings) {
-        final dx = ring.x - flight.x;
-        final dy = ring.y - flight.y;
-        if (dx * dx + dy * dy > range * range) continue;
-        contacts.add(RadarContact(dx: dx, dy: dy, kind: RadarKind.ring, radius: 8));
-      }
+    for (final node in space.network.nodes) {
+      final dx = node.x - flight.x;
+      final dy = node.y - flight.y;
+      if (dx * dx + dy * dy > range * range) continue;
+      contacts.add(RadarContact(dx: dx, dy: dy, kind: RadarKind.ring, radius: 8));
     }
     return contacts;
   }

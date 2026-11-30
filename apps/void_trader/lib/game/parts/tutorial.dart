@@ -30,11 +30,10 @@ class BodyTarget extends TutorialTarget {
   const BodyTarget(this.bodyId);
 }
 
-/// Auf einen Ring einer Reiseroute.
-class RingTarget extends TutorialTarget {
+/// Auf den Ausstieg einer Reiseroute, der dem Schiff am nächsten ist.
+class LaneExitTarget extends TutorialTarget {
   final String laneId;
-  final int ringIndex;
-  const RingTarget(this.laneId, this.ringIndex);
+  const LaneExitTarget(this.laneId);
 }
 
 /// Auf einen festen Punkt in der Flugszene.
@@ -290,7 +289,7 @@ final List<TutorialStep> spaceTutorialSteps = [
   TutorialStep(
     title: 'Schießstand',
     text:
-        'Unterhalb der Station liegt ein Schießstand mit Zielscheiben und Übungsdrohnen. Dein Pionier hat einen Laser: '
+        'Zwischen den Bahnen von Ferrum und Sandor liegt ein Schießstand mit Zielscheiben und Übungsdrohnen. Dein Pionier hat einen Laser: '
         'Nase aufs Ziel, F halten. Echte Gegner gibt es erst hinter dem Sternentor — hier lernst du zielen. '
         'Raketenwerfer, Railguns und stärkere Schilde gibt es beim Ausrüster.',
     controls: 'F halten · Touch: Feuer-Knopf',
@@ -300,16 +299,17 @@ final List<TutorialStep> spaceTutorialSteps = [
   TutorialStep(
     title: 'Reiseroute',
     text:
-        'Von der Station führen Reiserouten durchs System — Ketten aus Ringen. Dock ab, flieg an den ersten Ring '
-        'der Titanor-Route und drück E: die Route zieht dich mit hoher Geschwindigkeit zum Gasriesen. '
-        'Die Richtung bestimmt die Nase deines Schiffs.',
-    controls: 'E am Ring · Touch: Aktionsknopf',
-    target: const RingTarget('titanor-route', 0),
+        'Alle Planeten kreisen um die Sonne, und neben jeder Umlaufbahn liegt eine Ringbahn aus Reiseringen. '
+        'Speichen verbinden die Ringbahnen. Flieg zum nächsten Ausstieg des Heimat-Rings (der helle Ring) und drück E: '
+        'die Route zieht dich mit hoher Geschwindigkeit mit. Die Richtung bestimmt die Nase deines Schiffs. '
+        'Mit einem Navigationsziel hält die Fahrt am passenden Ausstieg.',
+    controls: 'E am Ausstieg · Touch: Aktionsknopf',
+    target: const LaneExitTarget('home-ring'),
     isDone: (game) => game.space.lanesEntered > 0,
   ),
   TutorialStep(
     title: 'Aussteigen',
-    text: 'Am letzten Ring endet die Fahrt von selbst. Mit E steigst du schon unterwegs aus — etwa mitten im Asteroidengürtel.',
+    text: 'Mit E hält die Route am nächsten Ausstieg, ein zweites E steigt sofort aus. Speichen enden von selbst am nächsten Ring.',
     controls: 'E · Touch: Aktionsknopf',
     isDone: (game) => game.space.lanesExited > 0,
   ),
@@ -445,11 +445,11 @@ extension VoidTraderTutorial on VoidTraderGame {
     switch (step.target) {
       case null:
         return null;
-      case RingTarget(:final laneId, :final ringIndex):
+      case LaneExitTarget(:final laneId):
         final lane = space.lane(laneId);
         if (lane == null) return null;
-        final ring = lane.rings[ringIndex.clamp(0, lane.rings.length - 1)];
-        return Vector2(ring.x, ring.y - 10);
+        final exit = lane.nearestExit(space.flight.x, space.flight.y);
+        return Vector2(exit.x, exit.y - 10);
       case PointTarget(:final x, :final y):
         return Vector2(x, y);
       case BodyTarget(:final bodyId):

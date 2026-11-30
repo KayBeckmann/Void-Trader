@@ -1,111 +1,328 @@
 import 'dart:math' as math;
 
-import 'celestial_body.dart';
-
-/// Eine Reiseroute zwischen zwei Körpern, wie sie im Systemplan steht.
-class LaneRoute {
+/// Eine Ringbahn im Systemplan: eine kreisförmige Reiseroute um die Sonne
+/// entlang der Umlaufbahn eines Körpers (Kays Wunsch 30.11.2026).
+class OrbitLaneSpec {
   final String id;
   final String name;
-  final String fromId;
-  final String toId;
 
-  const LaneRoute({required this.id, required this.name, required this.fromId, required this.toId});
+  /// Kurzname für Speichen („Heimat“ in „Nord-Speiche Heimat–Ferrum“).
+  final String shortName;
+
+  /// Radius um die Sonne. Die Bahn liegt etwas neben der Umlaufbahn ihres
+  /// Körpers, damit der Planet nicht durch die Ringe zieht.
+  final double radius;
+
+  const OrbitLaneSpec({required this.id, required this.name, required this.shortName, required this.radius});
 }
 
-/// Ein Ring der Route. [index] zählt vom Start (`from`) aus.
-class LaneRing {
-  final int index;
+/// Ein Ausstieg einer Route: hier kann man ein- und aussteigen. Speichen
+/// teilen ihre Enden mit den Ausstiegen der Ringbahnen ([node]).
+class LaneExit {
+  /// Knoten im [LaneNetwork] (gleich bei Ausstiegen am selben Ort).
+  final int node;
+
+  /// Position entlang der Route.
+  final double s;
   final double x;
   final double y;
 
-  const LaneRing(this.index, this.x, this.y);
+  const LaneExit({required this.node, required this.s, required this.x, required this.y});
 }
 
-/// Eine Reiseroute wie bei Freelancer (Weltraum-Roadmap 29.11.2026): eine
-/// gerade Kette von Ringen zwischen zwei Körpern. Wer an einem Ring
-/// einsteigt, wird mit hoher Geschwindigkeit bis zum letzten Ring gezogen —
-/// oder steigt unterwegs aus.
-class TradeLane {
-  final LaneRoute route;
-  final double startX;
-  final double startY;
-  final double endX;
-  final double endY;
-  final List<LaneRing> rings;
+/// Eine Reiseroute wie bei Freelancer: eine Kette von Ringen. Wer an einem
+/// Ausstieg einsteigt, wird mit hoher Geschwindigkeit mitgezogen und hält
+/// am nächsten Ausstieg, sobald man aussteigen will.
+///
+/// Positionen entlang der Route heißen `s` (0 … [length]); Richtung +1
+/// läuft zu wachsendem `s`.
+sealed class TradeLane {
+  final String id;
+  final String name;
+
+  /// Ausstiege, nach `s` sortiert.
+  final List<LaneExit> exits = [];
+
+  TradeLane({required this.id, required this.name});
 
   /// Abstand der Ringe entlang der Route.
   static const double ringSpacing = 700;
 
-  /// Abstand des ersten/letzten Rings vom Rand des Körpers.
+  /// Abstand des letzten Rings einer Speiche vom Rand des Zielkörpers.
   static const double endClearance = 200;
 
   /// Reisegeschwindigkeit auf der Route (Einheiten/s) — rund siebenmal so
   /// schnell wie freier Flug.
   static const double cruiseSpeed = 1800;
 
-  /// So nah muss das Schiff an einem Ring sein, um einzusteigen.
+  /// So nah muss das Schiff an einem Ausstieg sein, um einzusteigen.
   static const double boardingRadius = 90;
 
-  TradeLane._(this.route, this.startX, this.startY, this.endX, this.endY, this.rings);
+  /// Ringbahnen sind geschlossen: hinter dem Ende geht es von vorn weiter.
+  bool get closed;
+  double get length;
 
-  /// Baut die Route zwischen den Körpern [from] und [to].
-  factory TradeLane.between(LaneRoute route, CelestialBody from, CelestialBody to) {
-    final dx = to.x - from.x;
-    final dy = to.y - from.y;
-    final distance = math.sqrt(dx * dx + dy * dy);
-    final ux = dx / distance;
-    final uy = dy / distance;
-    final startX = from.x + ux * (from.radius + endClearance);
-    final startY = from.y + uy * (from.radius + endClearance);
-    final endX = to.x - ux * (to.radius + endClearance);
-    final endY = to.y - uy * (to.radius + endClearance);
-    final length = math.sqrt((endX - startX) * (endX - startX) + (endY - startY) * (endY - startY));
-    final segments = math.max(1, (length / ringSpacing).round());
-    final rings = [
-      for (var i = 0; i <= segments; i++) LaneRing(i, startX + (endX - startX) * i / segments, startY + (endY - startY) * i / segments),
-    ];
-    return TradeLane._(route, startX, startY, endX, endY, rings);
+  /// Punkt bei [s].
+  ({double x, double y}) pointAt(double s);
+
+  /// Einheitsvektor in Richtung +1 bei [s].
+  ({double x, double y}) directionAt(double s);
+
+  /// Position des nächstgelegenen Punkts der Route.
+  double project(double x, double y);
+
+  /// Wohin die Fahrt in [direction] führt, für Hinweise
+  /// („im Uhrzeigersinn“, „Ferrum-Ring“).
+  String destinationLabel(int direction);
+
+  /// Flugwinkel bei [s] in Richtung +1 (0 = oben, im Uhrzeigersinn).
+  double angleAt(double s) {
+    final d = directionAt(s);
+    return math.atan2(d.x, -d.y);
   }
 
-  double get length => math.sqrt((endX - startX) * (endX - startX) + (endY - startY) * (endY - startY));
-  double get dirX => (endX - startX) / length;
-  double get dirY => (endY - startY) / length;
-
-  /// Flugwinkel in Richtung `to` (0 = oben, im Uhrzeigersinn).
-  double get angle => math.atan2(dirX, -dirY);
-
-  /// Punkt nach [s] Einheiten vom Start.
-  ({double x, double y}) pointAt(double s) => (x: startX + dirX * s, y: startY + dirY * s);
-
-  /// Position eines Punkts entlang der Route (kann außerhalb 0…length liegen).
-  double project(double x, double y) => (x - startX) * dirX + (y - startY) * dirY;
-
-  /// Abstand eines Punkts zur Strecke.
+  /// Abstand eines Punkts zur Route.
   double distanceTo(double x, double y) {
-    final s = project(x, y).clamp(0.0, length);
-    final p = pointAt(s);
+    final p = pointAt(project(x, y));
     return math.sqrt((x - p.x) * (x - p.x) + (y - p.y) * (y - p.y));
   }
 
-  /// Ring in Einstiegsweite von ([x], [y]), oder `null`.
-  LaneRing? ringNear(double x, double y) {
-    for (final ring in rings) {
-      final dx = ring.x - x;
-      final dy = ring.y - y;
-      if (dx * dx + dy * dy <= boardingRadius * boardingRadius) return ring;
+  /// Weg von [from] nach [to] in [direction]; auf Ringbahnen immer
+  /// vorwärts herum (0 … [length]), auf Speichen negativ, wenn [to] hinter
+  /// einem liegt.
+  double travelDistance(double from, double to, int direction) {
+    final d = (to - from) * direction;
+    return closed ? d % length : d;
+  }
+
+  /// Positionen der Ringe (gleichmäßig, rund [ringSpacing] auseinander).
+  List<double> get ringPositions {
+    final count = math.max(1, (length / ringSpacing).round());
+    return [for (var i = 0; i < count + (closed ? 0 : 1); i++) length * i / count];
+  }
+
+  /// Ausstieg in Einstiegsweite von ([x], [y]), oder `null`.
+  LaneExit? exitNear(double x, double y) {
+    for (final exit in exits) {
+      final dx = exit.x - x;
+      final dy = exit.y - y;
+      if (dx * dx + dy * dy <= boardingRadius * boardingRadius) return exit;
     }
     return null;
   }
 
-  /// Position eines Rings entlang der Route.
-  double ringPosition(LaneRing ring) => length * ring.index / (rings.length - 1);
+  /// Ausstieg, der am nächsten an ([x], [y]) liegt.
+  LaneExit nearestExit(double x, double y) {
+    LaneExit? best;
+    var bestDistance = double.infinity;
+    for (final exit in exits) {
+      final d = (exit.x - x) * (exit.x - x) + (exit.y - y) * (exit.y - y);
+      if (d < bestDistance) {
+        bestDistance = d;
+        best = exit;
+      }
+    }
+    return best!;
+  }
+}
+
+/// Ringbahn um die Sonne im Abstand [radius]. `s` = 0 liegt oben (Norden),
+/// Richtung +1 läuft im Uhrzeigersinn — wie die Planeten.
+class RingLane extends TradeLane {
+  final double radius;
+
+  RingLane({required super.id, required super.name, required this.radius});
+
+  @override
+  bool get closed => true;
+
+  @override
+  double get length => 2 * math.pi * radius;
+
+  double angleOf(double s) => s / radius;
+
+  @override
+  ({double x, double y}) pointAt(double s) {
+    final a = angleOf(s);
+    return (x: math.sin(a) * radius, y: -math.cos(a) * radius);
+  }
+
+  @override
+  ({double x, double y}) directionAt(double s) {
+    final a = angleOf(s);
+    return (x: math.cos(a), y: math.sin(a));
+  }
+
+  @override
+  double project(double x, double y) {
+    final a = math.atan2(x, -y);
+    return (a < 0 ? a + 2 * math.pi : a) * radius;
+  }
+
+  @override
+  String destinationLabel(int direction) => direction > 0 ? 'im Uhrzeigersinn' : 'gegen den Uhrzeigersinn';
+}
+
+/// Gerade Speiche zwischen zwei Ringbahnen (oder vom äußersten Ring zum
+/// Sternentor). Richtung +1 führt nach außen.
+class SpokeLane extends TradeLane {
+  final double startX;
+  final double startY;
+  final double endX;
+  final double endY;
+
+  /// Ziel nach innen (Richtung −1) bzw. außen (+1).
+  final String innerLabel;
+  final String outerLabel;
+
+  SpokeLane({
+    required super.id,
+    required super.name,
+    required this.startX,
+    required this.startY,
+    required this.endX,
+    required this.endY,
+    required this.innerLabel,
+    required this.outerLabel,
+  });
+
+  @override
+  bool get closed => false;
+
+  @override
+  double get length => math.sqrt((endX - startX) * (endX - startX) + (endY - startY) * (endY - startY));
+
+  double get dirX => (endX - startX) / length;
+  double get dirY => (endY - startY) / length;
+
+  @override
+  ({double x, double y}) pointAt(double s) => (x: startX + dirX * s, y: startY + dirY * s);
+
+  @override
+  ({double x, double y}) directionAt(double s) => (x: dirX, y: dirY);
+
+  @override
+  double project(double x, double y) => ((x - startX) * dirX + (y - startY) * dirY).clamp(0.0, length);
+
+  @override
+  String destinationLabel(int direction) => direction > 0 ? outerLabel : innerLabel;
+}
+
+/// Alle Reiserouten eines Systems: Ringbahnen und Speichen, verbunden über
+/// gemeinsame Ausstiege ([nodes]).
+class LaneNetwork {
+  final List<TradeLane> lanes;
+
+  /// Orte der Ausstiege; [LaneExit.node] zeigt hier hinein.
+  final List<({double x, double y})> nodes;
+
+  const LaneNetwork(this.lanes, this.nodes);
+
+  /// Mindestzahl Ausstiege je Ringbahn; größere Ringe bekommen mehr.
+  static const int minExitsPerRing = 8;
+
+  /// Speichen zwischen benachbarten Ringen (Winkel, 0 = Norden).
+  static const List<({double angle, String name})> spokes = [
+    (angle: 0, name: 'Nord'),
+    (angle: math.pi / 2, name: 'Ost'),
+    (angle: math.pi, name: 'Süd'),
+    (angle: 3 * math.pi / 2, name: 'West'),
+  ];
+
+  /// Baut das Netz aus den Ringbahnen [rings] (innen nach außen) und
+  /// optional einer Speiche vom äußersten Ring zu [gate].
+  factory LaneNetwork.build(List<OrbitLaneSpec> rings, {({double x, double y, double radius, String name})? gate}) {
+    final nodes = <({double x, double y})>[];
+    final lanes = <TradeLane>[];
+    final ringLanes = <RingLane>[];
+    final gateAngle = gate == null ? null : _normalize(math.atan2(gate.x, -gate.y));
+
+    for (final (index, spec) in rings.indexed) {
+      final ring = RingLane(id: spec.id, name: spec.name, radius: spec.radius);
+      final count = math.max(minExitsPerRing, 4 * (ring.length / 18000).round());
+      final angles = [for (var i = 0; i < count; i++) 2 * math.pi * i / count];
+      if (gateAngle != null && index == rings.length - 1) angles.add(gateAngle);
+      angles.sort();
+      for (final angle in angles) {
+        final s = angle * ring.radius;
+        final p = ring.pointAt(s);
+        nodes.add(p);
+        ring.exits.add(LaneExit(node: nodes.length - 1, s: s, x: p.x, y: p.y));
+      }
+      ringLanes.add(ring);
+      lanes.add(ring);
+    }
+
+    LaneExit exitAt(RingLane ring, double angle) => ring.exits.firstWhere((e) => (ring.angleOf(e.s) - angle).abs() < 1e-6);
+
+    for (var i = 0; i + 1 < ringLanes.length; i++) {
+      final inner = ringLanes[i], outer = ringLanes[i + 1];
+      for (final spoke in spokes) {
+        final a = exitAt(inner, spoke.angle), b = exitAt(outer, spoke.angle);
+        final lane = SpokeLane(
+          id: '${rings[i].id}-${rings[i + 1].id}-${spoke.name.toLowerCase()}',
+          name: '${spoke.name}-Speiche ${rings[i].shortName}–${rings[i + 1].shortName}',
+          startX: a.x,
+          startY: a.y,
+          endX: b.x,
+          endY: b.y,
+          innerLabel: inner.name,
+          outerLabel: outer.name,
+        );
+        lane.exits
+          ..add(LaneExit(node: a.node, s: 0, x: a.x, y: a.y))
+          ..add(LaneExit(node: b.node, s: lane.length, x: b.x, y: b.y));
+        lanes.add(lane);
+      }
+    }
+
+    if (gate != null && gateAngle != null && ringLanes.isNotEmpty) {
+      final outer = ringLanes.last;
+      final a = exitAt(outer, gateAngle);
+      final distance = math.sqrt(gate.x * gate.x + gate.y * gate.y) - gate.radius - TradeLane.endClearance;
+      final end = (x: math.sin(gateAngle) * distance, y: -math.cos(gateAngle) * distance);
+      nodes.add(end);
+      final lane = SpokeLane(
+        id: 'gate-route',
+        name: 'Tor-Route',
+        startX: a.x,
+        startY: a.y,
+        endX: end.x,
+        endY: end.y,
+        innerLabel: outer.name,
+        outerLabel: gate.name,
+      );
+      lane.exits
+        ..add(LaneExit(node: a.node, s: 0, x: a.x, y: a.y))
+        ..add(LaneExit(node: nodes.length - 1, s: lane.length, x: end.x, y: end.y));
+      lanes.add(lane);
+    }
+    return LaneNetwork(lanes, nodes);
+  }
+
+  TradeLane? lane(String id) {
+    for (final lane in lanes) {
+      if (lane.id == id) return lane;
+    }
+    return null;
+  }
+
+  Iterable<RingLane> get rings => lanes.whereType<RingLane>();
+
+  /// Alle Routen mit einem Ausstieg in Einstiegsweite von ([x], [y]).
+  List<({TradeLane lane, LaneExit exit})> exitsNear(double x, double y) => [
+    for (final lane in lanes)
+      if (lane.exitNear(x, y) case final exit?) (lane: lane, exit: exit),
+  ];
+
+  static double _normalize(double a) => a < 0 ? a + 2 * math.pi : a;
 }
 
 /// Laufende Fahrt auf einer Route.
 class LaneTravel {
   final TradeLane lane;
 
-  /// +1 Richtung `to`, -1 Richtung `from`.
+  /// +1 Richtung wachsendes `s`, −1 zurück.
   final int direction;
 
   /// Aktuelle Position entlang der Route.
@@ -114,25 +331,64 @@ class LaneTravel {
   /// Aktuelle Geschwindigkeit (beschleunigt auf [TradeLane.cruiseSpeed]).
   double speed;
 
-  LaneTravel({required this.lane, required this.direction, required this.position, this.speed = 200});
+  /// Hier hält die Fahrt (ein Ausstieg); `null`: bis zum Ende einer Speiche
+  /// bzw. auf Ringbahnen immer weiter im Kreis.
+  double? stopAt;
+
+  LaneTravel({required this.lane, required this.direction, required this.position, this.speed = 200, this.stopAt});
 
   static const double acceleration = 1400;
 
   /// Am Ende wird abgebremst, damit man nicht über das Ziel schießt.
   static const double arrivalSpeed = 220;
 
-  double get remaining => direction > 0 ? lane.length - position : position;
+  double get remaining {
+    final stop = stopAt;
+    if (stop != null) return lane.travelDistance(position, stop, direction);
+    if (lane.closed) return double.infinity;
+    return direction > 0 ? lane.length - position : position;
+  }
+
   bool get arrived => remaining <= 0.5;
 
   /// Flugwinkel in Fahrtrichtung.
-  double get heading => direction > 0 ? lane.angle : lane.angle + math.pi;
+  double get heading => direction > 0 ? lane.angleAt(position) : lane.angleAt(position) + math.pi;
+
+  /// Bremsweg bei der aktuellen Geschwindigkeit.
+  double get brakingDistance => speed * speed / (2 * acceleration);
+
+  /// Nächster Ausstieg in Fahrtrichtung, an dem man mit dem Bremsweg noch
+  /// halten kann.
+  LaneExit nextExit() {
+    LaneExit? best;
+    var bestDistance = double.infinity;
+    final minimum = math.max(1.0, brakingDistance);
+    for (final exit in lane.exits) {
+      final d = lane.travelDistance(position, exit.s, direction);
+      if (d >= minimum && d < bestDistance) {
+        bestDistance = d;
+        best = exit;
+      }
+    }
+    // Auf einer Speiche kurz vor dem Ende: dort halten.
+    return best ?? (direction > 0 ? lane.exits.last : lane.exits.first);
+  }
 
   /// Ein Schritt über [dt] Sekunden.
   void step(double dt) {
     speed = math.min(TradeLane.cruiseSpeed, speed + acceleration * dt);
+    final left = remaining;
     // Bremsweg: v² / (2a)
-    final brakeSpeed = math.sqrt(math.max(0, 2 * acceleration * remaining)) + arrivalSpeed * 0.5;
+    final brakeSpeed = math.sqrt(math.max(0, 2 * acceleration * left)) + arrivalSpeed * 0.5;
     speed = math.max(arrivalSpeed, math.min(speed, brakeSpeed));
-    position = (position + direction * speed * dt).clamp(0.0, lane.length);
+    final move = math.min(speed * dt, math.max(0.0, left));
+    position += direction * move;
+    if (lane.closed) {
+      position %= lane.length;
+    } else {
+      position = position.clamp(0.0, lane.length);
+    }
+    final stop = stopAt;
+    if (stop != null && move >= left) position = stop;
   }
 }

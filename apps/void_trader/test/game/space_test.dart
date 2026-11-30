@@ -105,7 +105,7 @@ void main() {
       expect(game.space.flight.speed, closeTo(game.shipFlightStats.maxSpeed * VoidTraderSpace.emergencyFactor, 2));
     });
 
-    test('Planeten und Sonne sind fest: das Schiff prallt ab', () async {
+    test('Planeten und Sonne sind massiv: das Schiff prallt ab', () async {
       final game = await gameInSpace();
       final home = game.space.system.homePlanet;
       game.space.flight
@@ -275,59 +275,124 @@ void main() {
   });
 
   group('Reiserouten', () {
-    void placeAtRing(VoidTraderGame game, String laneId, int index, {bool facingForward = true}) {
+    /// Stellt das Schiff an einen Ausstieg von [laneId], Nase in
+    /// Richtung [direction] der Route.
+    void placeAtExit(VoidTraderGame game, String laneId, int index, {int direction = 1}) {
       final lane = game.space.lane(laneId)!;
-      final ring = lane.rings[index];
+      final exit = lane.exits[index];
+      final angle = lane.angleAt(exit.s);
       game.space.flight
-        ..x = ring.x
-        ..y = ring.y
+        ..x = exit.x
+        ..y = exit.y
         ..vx = 0
         ..vy = 0
-        ..angle = facingForward ? lane.angle : lane.angle + 3.14159;
+        ..angle = direction > 0 ? angle : angle + 3.14159;
     }
 
-    test('am Ring einsteigen, mit hoher Geschwindigkeit bis zum Ende fahren', () async {
+    test('Speiche: am Ausstieg einsteigen, mit hoher Geschwindigkeit bis zum nächsten Ring', () async {
       final game = await gameInSpace();
-      placeAtRing(game, 'titanor-route', 0);
-      expect(game.spaceInteractionHint, contains('Titanor'));
+      placeAtExit(game, 'home-ring-ferrum-ring-ost', 0);
+      expect(game.spaceInteractionHint, contains('Ferrum-Ring'));
       expect(game.spaceInteract(), isTrue);
       expect(game.space.inLane, isTrue);
       final fuel = game.ship.cargo.count(Resource.fuel);
-      fly(game, 2);
+      fly(game, 1.2);
       expect(game.space.flight.speed, greaterThan(1000));
-      fly(game, 20);
+      fly(game, 10);
       expect(game.space.inLane, isFalse);
-      final titanor = game.space.system.body('titanor')!;
-      expect(titanor.distanceTo(game.space.flight.x, game.space.flight.y), lessThan(titanor.radius + 600));
+      final end = game.space.lane('home-ring-ferrum-ring-ost')!.exits.last;
+      expect(Vector2(end.x, end.y).distanceTo(Vector2(game.space.flight.x, game.space.flight.y)), lessThan(200));
       expect(game.ship.cargo.count(Resource.fuel), fuel, reason: 'Routen kosten keinen Treibstoff');
     });
 
-    test('unterwegs aussteigen; mit der Nase nach hinten geht es zurück', () async {
+    test('an der Kreuzung entscheidet die Nase: Ring oder Speiche', () async {
       final game = await gameInSpace();
-      final lane = game.space.lane('titanor-route')!;
-      placeAtRing(game, 'titanor-route', 3, facingForward: false);
+      // Ausstieg 0 des Heimat-Rings liegt oben (Norden); dort beginnt auch die Nord-Speiche.
+      placeAtExit(game, 'home-ring', 0);
+      expect(game.space.boardingOption!.lane.id, 'home-ring');
+      expect(game.space.boardingOption!.direction, 1);
+      game.space.flight.angle = 0; // Nase nach oben = nach außen
+      expect(game.space.boardingOption!.lane.id, 'home-ring-ferrum-ring-nord');
+      expect(game.space.boardingOption!.direction, 1);
+      game.space.flight.angle = 3.14159; // nach innen
+      expect(game.space.boardingOption!.lane.id, 'ignis-ring-home-ring-nord');
+      expect(game.space.boardingOption!.direction, -1);
+    });
+
+    test('Ringbahn: ohne Ziel kreist man, E hält am nächsten Ausstieg, zweites E steigt sofort aus', () async {
+      final game = await gameInSpace();
+      placeAtExit(game, 'ferrum-ring', 2, direction: -1);
       expect(game.spaceInteract(), isTrue);
       expect(game.space.laneTravel!.direction, -1);
-      fly(game, 0.5);
-      expect(game.space.laneTravel!.position, lessThan(lane.ringPosition(lane.rings[3])));
-      expect(game.spaceInteract(), isTrue, reason: 'E steigt aus');
+      expect(game.space.laneTravel!.stopAt, isNull);
+      fly(game, 15);
+      expect(game.space.inLane, isTrue, reason: 'ohne Halt geht es im Kreis weiter');
+      expect(game.spaceInteract(), isTrue);
+      final stop = game.space.laneTravel!.stopAt;
+      expect(stop, isNotNull);
+      expect(game.space.lane('ferrum-ring')!.exits.map((e) => e.s), contains(stop));
+      fly(game, 10);
       expect(game.space.inLane, isFalse);
       expect(game.space.lanesExited, 1);
+
+      placeAtExit(game, 'ferrum-ring', 0);
+      game.spaceInteract();
+      fly(game, 1);
+      game.spaceInteract();
+      expect(game.space.inLane, isTrue);
+      game.spaceInteract();
+      expect(game.space.inLane, isFalse, reason: 'zweites E');
       expect(game.space.flight.speed, greaterThan(100));
     });
 
-    test('am letzten Ring geht es immer zurück', () async {
+    test('mit Navigationsziel hält die Ringbahn am Ausstieg nahe dem Ziel', () async {
       final game = await gameInSpace();
-      final lane = game.space.lane('sandor-route')!;
-      placeAtRing(game, 'sandor-route', lane.rings.length - 1);
+      game.setNavTarget('glacis');
+      final ring = game.space.lane('glacis-ring')!;
+      final glacis = game.space.system.body('glacis')!;
+      final target = ring.nearestExit(glacis.x, glacis.y);
+      final startIndex = (ring.exits.indexOf(target) + ring.exits.length ~/ 2) % ring.exits.length;
+      placeAtExit(game, 'glacis-ring', startIndex);
       game.spaceInteract();
-      expect(game.space.laneTravel!.direction, -1);
+      expect(game.space.laneTravel!.stopAt, target.s);
+      fly(game, 40);
+      expect(game.space.inLane, isFalse);
+      expect(Vector2(target.x, target.y).distanceTo(Vector2(game.space.flight.x, game.space.flight.y)), lessThan(300));
     });
 
-    test('das Radar zeigt Ringe in der Nähe', () async {
+    test('das Radar zeigt Ausstiege in der Nähe', () async {
       final game = await gameInSpace();
-      placeAtRing(game, 'titanor-route', 1);
+      placeAtExit(game, 'home-ring', 1);
       expect(game.radarContacts().any((c) => c.kind == RadarKind.ring), isTrue);
+    });
+  });
+
+  group('Umlaufbahnen', () {
+    test('die Planeten ziehen weiter, auch während man auf dem Planeten ist', () async {
+      final game = await gameReadyToLaunch();
+      final ferrum = game.space.system.body('ferrum')!;
+      final start = Vector2(ferrum.x, ferrum.y);
+      for (var i = 0; i < 60; i++) {
+        game.update(1 / 6);
+      }
+      expect(game.space.system.time, closeTo(10, 0.01));
+      expect(Vector2(ferrum.x, ferrum.y).distanceTo(start), greaterThan(100));
+    });
+
+    test('nah am Planeten und angedockt fliegt das Schiff mit', () async {
+      final game = await gameInSpace();
+      placeShipNear(game, 'trading-station');
+      game.spaceInteract();
+      final station = game.space.system.body('trading-station')!;
+      final offset = Vector2(game.space.flight.x - station.x, game.space.flight.y - station.y);
+      fly(game, 20);
+      expect(Vector2(game.space.flight.x - station.x, game.space.flight.y - station.y).distanceTo(offset), lessThan(1));
+      expect(game.space.nearbyBody?.id, 'trading-station');
+
+      game.spaceInteract(); // abdocken
+      placeShipNear(game, 'ferrum');
+      fly(game, 30);
+      expect(game.space.nearbyBody?.id, 'ferrum', reason: 'Ferrum fliegt nicht davon');
     });
   });
 
@@ -363,14 +428,16 @@ void main() {
       expect(game.spaceTutorial.currentStep!.title, 'Reiseroute');
       expect(game.tutorialTargetPosition, isNotNull);
       game.spaceInteract(); // abdocken
-      final lane = game.space.lane('titanor-route')!;
+      final lane = game.space.lane('home-ring')!;
+      final exit = lane.exits.first;
       game.space.flight
-        ..x = lane.rings.first.x
-        ..y = lane.rings.first.y
-        ..angle = lane.angle;
+        ..x = exit.x
+        ..y = exit.y
+        ..angle = lane.angleAt(exit.s);
       game.spaceInteract();
       fly(game, 0.5);
       expect(game.spaceTutorial.currentStep!.title, 'Aussteigen');
+      game.spaceInteract();
       game.spaceInteract();
       fly(game, 0.1);
       expect(game.spaceTutorial.currentStep!.title, 'Bergbau');
@@ -408,6 +475,8 @@ void main() {
       expect(restored.space.dockedAt, 'trading-station');
       expect(restored.space.navTargetId, 'titanor');
       expect(restored.space.flight.x, closeTo(game.space.flight.x, 0.01));
+      expect(restored.space.system.time, closeTo(game.space.system.time, 1e-6));
+      expect(restored.space.system.homePlanet.x, closeTo(game.space.system.homePlanet.x, 1e-6));
       expect(restored.spaceTutorial.stepIndex, game.spaceTutorial.stepIndex);
     });
   });

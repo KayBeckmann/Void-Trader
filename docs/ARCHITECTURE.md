@@ -77,19 +77,39 @@ Planetenwelt (`world`) und der `SpaceWorld` (`lib/game/space/`) um; beide
 bleiben eingehängt, das Dorf (Drohnen, Strom, Produktion, Tageszeit) läuft
 also weiter, während man fliegt.
 
-- **Startsystem** (`vt_system`, `starterSystem`): Sonne, Heimatwelt mit
-  Handelsstation, Ignis, Ferrum, Sandor, Gasriese Titanor mit zwei Monden,
-  Glacis, Asteroidengürtel mit Außenposten, Sternentor am Rand. Körper stehen
-  still; der Gürtel wird aus einem Seed erzeugt.
+- **Startsystem** (`vt_system`, `buildStarterSystem()`): Sonne, Heimatwelt
+  mit Handelsstation, Ignis, Ferrum, Sandor, Gasriese Titanor mit zwei
+  Monden, Glacis, Asteroidengürtel mit Außenposten, Sternentor am Rand. Der
+  Gürtel wird aus einem Seed erzeugt.
+- **Umlaufbahnen** (Kays Wunsch 30.11.2026, `Orbiting`,
+  `StarSystem.advanceTo`): Planeten kreisen im Uhrzeigersinn um die Sonne
+  (Ignis 8 min, Heimatwelt 20 min, Glacis 60 min), Monde um Titanor, Wracks
+  um ihren Planeten oder die Sonne. Die Handelsstation hat die Umlaufzeit
+  der Heimatwelt und bleibt so neben ihr; Gürtel, Außenposten und
+  Gürtelfundorte drehen sich gemeinsam. Sonne, Sternentor und Schießstand
+  stehen fest. Die Bahn folgt aus der Startposition (Zeit 0) und der
+  Umlaufzeit; `positionAt` rechnet jede Zeit aus. Die Systemzeit läuft
+  immer, auch zu Fuß, und steht im Spielstand (`orbitTime`). Nahe an einem
+  Körper (`influenceRadius`), angedockt und im Gürtel fliegt das Schiff im
+  mitbewegten Bezugssystem mit — sonst flöge einem der Planet beim Landen
+  davon und der Asteroid beim Abbau unter der Nase weg.
 - **Flug** (`ShipFlight`, `FlightInput`): Arcade-Modell — Schub entlang der
   Nase, Drehen, selbsttätiges Abbremsen, gedämpftes Seitwärtsrutschen.
   Tastatur (W/S/A/D) oder Touch-Stick (Schiff dreht zur Stickrichtung).
   Kollisionen prallen ab, Schaden gibt es im Startsystem nicht. Schub
   verbraucht Treibstoff, leer bleibt ein Notantrieb.
-- **Reiserouten** (`TradeLane`, `LaneTravel`): Ringketten zwischen Körpern
-  wie bei Freelancer. E am Ring steigt ein (Richtung = Nase des Schiffs),
-  die Route zieht das Schiff mit 1800 m/s zum Ziel, E steigt unterwegs aus.
-  Kein Treibstoffverbrauch, keine Asteroiden auf den Routen.
+- **Reiserouten** (`LaneNetwork`, `RingLane`, `SpokeLane`, `LaneTravel`):
+  Ketten aus Ringen wie bei Freelancer. Neben jeder Umlaufbahn liegt eine
+  feste Ringbahn um die Sonne mit 8–16 Ausstiegen (große Ringe mehr); der
+  Planet zieht an den Ausstiegen vorbei. Vier Speichen (Nord, Ost, Süd,
+  West) verbinden benachbarte Ringe, eine Tor-Route führt vom Glacis-Ring
+  zum Sternentor. E am Ausstieg steigt ein; an Kreuzungen wählt die Nase
+  Ring oder Speiche und die Richtung. Mit 1800 m/s geht es weiter, auf
+  Ringen im Kreis, bis E den Halt am nächsten erreichbaren Ausstieg
+  anfordert (zweites E: sofort aussteigen). Mit Navigationsziel hält die
+  Fahrt am Ausstieg, der dem Ziel am nächsten liegt. Kein
+  Treibstoffverbrauch; die Ringbahnen sind Kreise, deshalb bleibt ihre
+  Lücke im Gürtel frei, obwohl er sich dreht.
 - **Stationsmärkte** (`vt_content/station_market.dart`): jede Station kauft
   und verkauft eigene Waren zu eigenen Preisen; zwischen Stationen lohnt sich
   Handel, innerhalb einer Station nie.
@@ -169,7 +189,9 @@ also weiter, während man fliegt.
   eines Außenpostens angefordert. Sie laden aus Lagern in Reichweite dieses
   Pads, fliegen sichtbar (Flugszene, Radar, Systemkarte) zur Heimatwelt und
   entladen in Lager in Reichweite des eigenen Heimat-Landepads. Die Route
-  nutzt Reiserouten, wo sie schneller sind, und meidet die Sonne.
+  nutzt Ringbahnen und Speichen, wo sie schneller sind, und meidet die
+  Sonne. Sie wird bei jedem Abflug neu geplant und endet dort, wo das Ziel
+  beim Eintreffen steht.
 - Spielstand v3: Heimat-Daten wie bisher auf oberster Ebene, Landezonen
   unter `outposts`, Transporter unter `freighters`.
 
@@ -199,7 +221,8 @@ F3 Entwicklermodus (alles freigeschaltet).
 
 Im Schiff: W/S Schub und Bremse · A/D drehen · Leertaste Werkzeug · F Feuer ·
 R Rakete · T Raketentyp · G Drohnen ·
-E andocken, abdocken, landen, Reiseroute ein-/aussteigen, Wrack durchsuchen ·
+E andocken, abdocken, landen, Reiseroute einsteigen bzw. am nächsten Ausstieg
+halten (zweimal: sofort aussteigen), Wrack durchsuchen ·
 M Systemkarte · Klick/Tipp auf einen Ort setzt das Ziel · H Tutorial ·
 Esc schließen.
 

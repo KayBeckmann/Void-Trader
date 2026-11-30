@@ -46,16 +46,43 @@ enum PlanetKind {
   gas,
 }
 
+/// Etwas, das auf einer Kreisbahn läuft (Kays Wunsch 30.11.2026: Planeten
+/// kreisen um die Sonne, Monde um ihren Planeten).
+///
+/// Die Bahn ergibt sich aus der Startposition ([startX], [startY]) zur
+/// Zeit 0: Abstand und Winkel zum Mittelpunkt ([orbitsAround], ohne Angabe
+/// die Sonne im Ursprung) drehen sich in [orbitPeriod] Sekunden einmal im
+/// Uhrzeigersinn herum. Ohne [orbitPeriod] steht das Objekt fest.
+abstract interface class Orbiting {
+  double get startX;
+  double get startY;
+  String? get orbitsAround;
+  double? get orbitPeriod;
+}
+
 /// Ein Himmelskörper im System. Positionen und Radien sind in
 /// Weltraum-Einheiten (eine Einheit = ein Welt-Pixel der Flugszene; das
 /// Schiff ist rund 48 Einheiten groß). Der Ursprung (0, 0) ist die Sonne.
-/// Die Körper stehen still — Reiserouten und Andockpunkte bleiben so fest.
-class CelestialBody {
+/// [x] und [y] sind die aktuelle Position; [StarSystem.advanceTo] bewegt
+/// den Körper auf seiner Bahn.
+class CelestialBody implements Orbiting {
   final String id;
   final String name;
   final CelestialBodyType type;
-  final double x;
-  final double y;
+
+  @override
+  final double startX;
+  @override
+  final double startY;
+
+  /// Aktuelle Position.
+  double x;
+  double y;
+
+  @override
+  final String? orbitsAround;
+  @override
+  final double? orbitPeriod;
 
   /// Radius der Kugel bzw. Station (Kollision und Darstellung).
   final double radius;
@@ -69,7 +96,7 @@ class CelestialBody {
   /// Kurzbeschreibung für Karte und Radar.
   final String description;
 
-  const CelestialBody({
+  CelestialBody({
     required this.id,
     required this.name,
     required this.type,
@@ -79,7 +106,10 @@ class CelestialBody {
     this.kind,
     this.variant = 0,
     this.description = '',
-  });
+    this.orbitsAround,
+    this.orbitPeriod,
+  }) : startX = x,
+       startY = y;
 
   /// Abstand zum Punkt ([px], [py]) von der Mitte aus.
   double distanceTo(double px, double py) {
@@ -96,6 +126,11 @@ class CelestialBody {
     CelestialBodyType.gasGiant => radius + 140,
     _ => radius + 100,
   };
+
+  /// Innerhalb dieses Abstands fliegt ein Schiff im Bezugssystem des
+  /// Körpers mit — so bleibt man beim Andocken und Landen dran, obwohl der
+  /// Körper auf seiner Bahn weiterzieht.
+  double get influenceRadius => type == CelestialBodyType.star ? 0 : interactionRadius + 220;
 
   /// Ob das Schiff an diesem Körper landen kann.
   bool get isLandable => type == CelestialBodyType.homePlanet || type == CelestialBodyType.planet || type == CelestialBodyType.moon;

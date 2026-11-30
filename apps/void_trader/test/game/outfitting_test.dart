@@ -45,9 +45,14 @@ void main() {
     }
   }
 
-  /// Stellt das Schiff vor einen Asteroiden und richtet die Nase darauf.
+  /// Stellt das Schiff vor einen frei liegenden Asteroiden und richtet die
+  /// Nase darauf.
   Asteroid aimAt(VoidTraderGame game, bool Function(Asteroid a) where) {
-    final asteroid = game.space.asteroids.firstWhere((a) => !a.depleted && where(a));
+    final all = game.space.asteroids;
+    double clearance(Asteroid a) =>
+        all.where((b) => b != a).map((b) => (b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y)).reduce(math.min);
+    final candidates = all.where((a) => !a.depleted && where(a)).toList()..sort((a, b) => clearance(b).compareTo(clearance(a)));
+    final asteroid = candidates.first;
     final flight = game.space.flight
       ..x = asteroid.x
       ..y = asteroid.y + asteroid.radius + 60
