@@ -106,8 +106,13 @@ also weiter, während man fliegt.
   zum Sternentor. E am Ausstieg steigt ein; an Kreuzungen wählt die Nase
   Ring oder Speiche und die Richtung. Mit 1800 m/s geht es weiter, auf
   Ringen im Kreis, bis E den Halt am nächsten erreichbaren Ausstieg
-  anfordert (zweites E: sofort aussteigen). Mit Navigationsziel hält die
-  Fahrt am Ausstieg, der dem Ziel am nächsten liegt. Kein
+  anfordert (zweites E: sofort aussteigen). Mit Navigationsziel übernimmt
+  der Autopilot (`LaneNetwork.plan`, Dijkstra über die Ausstiege, freier
+  Restflug zählt sechsfach, Umstieg kostet 400): er wählt Route und
+  Richtung selbst, steigt an Kreuzungen ohne Abbremsen um und plant an
+  jedem Umstieg neu, weil das Ziel weiterzieht. A/D bzw. der Stick quer
+  zur Fahrt merken einen Abzweig an der nächsten Kreuzung vor (links/rechts
+  aus Sicht der Fahrt) und schalten den Autopiloten ab. Kein
   Treibstoffverbrauch; die Ringbahnen sind Kreise, deshalb bleibt ihre
   Lücke im Gürtel frei, obwohl er sich dreht.
 - **Stationsmärkte** (`vt_content/station_market.dart`): jede Station kauft

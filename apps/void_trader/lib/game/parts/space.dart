@@ -16,6 +16,17 @@ class SpaceState {
   /// Laufende Fahrt auf einer Reiseroute, sonst `null`.
   LaneTravel? laneTravel;
 
+  /// Der Autopilot fährt durchs Netz zum Navigationsziel und steigt an
+  /// Kreuzungen selbst um (Kays Wunsch 30.11.2026).
+  bool laneAutopilot = false;
+
+  /// Abbiegewunsch an der nächsten Kreuzung: −1 links, +1 rechts, 0 keiner.
+  int laneTurn = 0;
+
+  /// Zuletzt gelesene Lenkrichtung — abgebogen wird nur beim Drücken,
+  /// nicht solange die Taste gehalten wird.
+  int laneTurnInput = 0;
+
   /// Wie oft auf eine Route eingestiegen bzw. ausgestiegen wurde (Tutorial).
   int lanesEntered = 0;
   int lanesExited = 0;
@@ -265,6 +276,7 @@ extension VoidTraderSpace on VoidTraderGame {
   /// Fahrt auf einer Reiseroute: Position und Geschwindigkeit kommen von der
   /// Route, Kollisionen und Treibstoff entfallen.
   void _tickLane(double dt) {
+    _readLaneTurn();
     final travel = space.laneTravel!;
     travel.step(dt);
     final point = travel.lane.pointAt(travel.position);
@@ -276,26 +288,146 @@ extension VoidTraderSpace on VoidTraderGame {
     flight
       ..vx = flight.headingX * travel.speed
       ..vy = flight.headingY * travel.speed;
-    if (travel.arrived) _leaveLane(arrived: true);
+    if (!travel.arrived) return;
+    final exit = _exitAt(travel.lane, travel.position);
+    if (exit != null && space.laneAutopilot) {
+      final legs = _planRide(exit.node, lane: travel.lane, direction: travel.direction);
+      if (legs.isNotEmpty) {
+        _rideLeg(legs.first, last: legs.length == 1, speed: travel.speed);
+        return;
+      }
+    } else if (exit != null && travel.transfer && space.laneTurn != 0) {
+      final branch = _turnBranch(exit.node, travel, space.laneTurn);
+      if (branch != null) {
+        space.laneTurn = 0;
+        space.laneTravel = LaneTravel(lane: branch.lane, direction: branch.direction, position: branch.exit.s, speed: travel.speed);
+        feedbackMessage.value = 'Abgebogen: ${branch.lane.name} · ${branch.lane.destinationLabel(branch.direction)}.';
+        return;
+      }
+    }
+    _leaveLane(arrived: true);
+  }
+
+  LaneExit? _exitAt(TradeLane lane, double s) {
+    for (final exit in lane.exits) {
+      if ((exit.s - s).abs() < 0.5) return exit;
+    }
+    return null;
+  }
+
+  /// Fahrt vom Knoten [node] zum Navigationsziel, leer ohne Ziel oder wenn
+  /// Aussteigen hier am besten ist.
+  List<LaneLeg> _planRide(int node, {TradeLane? lane, int? direction}) {
+    final target = space.navTarget;
+    if (target == null) return const [];
+    return space.network.plan(node: node, lane: lane, direction: direction, targetX: target.x, targetY: target.y, targetRadius: target.interactionRadius);
+  }
+
+  /// Fährt den Abschnitt [leg]; nur am letzten wird abgebremst.
+  void _rideLeg(LaneLeg leg, {required bool last, required double speed}) {
+    final previous = space.laneTravel?.lane;
+    space.laneTravel = LaneTravel(lane: leg.lane, direction: leg.direction, position: leg.from.s, speed: speed, stopAt: leg.to.s, transfer: !last);
+    if (previous != null && previous != leg.lane) {
+      feedbackMessage.value = 'Autopilot: weiter auf ${leg.lane.name} · ${leg.lane.destinationLabel(leg.direction)}.';
+    }
+  }
+
+  /// Lenken auf der Route (A/D oder Stick quer zur Fahrt) merkt einen
+  /// Abzweig an der nächsten Kreuzung vor und schaltet den Autopiloten ab.
+  void _readLaneTurn() {
+    final input = space.input;
+    final travel = space.laneTravel!;
+    var side = 0;
+    if (input.usesStick) {
+      final h = travel.lane.directionAt(travel.position);
+      final cross = (h.x * input.stickY - h.y * input.stickX) * travel.direction;
+      if (cross.abs() > 0.5) side = cross > 0 ? 1 : -1;
+    } else if (input.turn.abs() > 0.5) {
+      side = input.turn > 0 ? 1 : -1;
+    }
+    final pressed = side != 0 && side != space.laneTurnInput;
+    space.laneTurnInput = side;
+    if (!pressed) return;
+    final word = side > 0 ? 'rechts' : 'links';
+    // Nächste Kreuzung in Fahrtrichtung mit einem Abzweig zu dieser Seite.
+    final ahead = [...travel.lane.exits]..sort((a, b) => travel.lane.travelDistance(travel.position, a.s, travel.direction).compareTo(travel.lane.travelDistance(travel.position, b.s, travel.direction)));
+    for (final exit in ahead) {
+      if (travel.lane.travelDistance(travel.position, exit.s, travel.direction) < 1) continue;
+      if (_turnBranch(exit.node, travel, side, at: exit) == null) continue;
+      space
+        ..laneAutopilot = false
+        ..laneTurn = side;
+      travel
+        ..stopAt = exit.s
+        ..transfer = true;
+      feedbackMessage.value = 'An der nächsten Kreuzung $word ab.';
+      return;
+    }
+    feedbackMessage.value = 'Auf dieser Route geht es nicht mehr nach $word ab.';
+  }
+
+  /// Abzweig am Knoten [node] zur Seite [side] (−1 links, +1 rechts) aus
+  /// Sicht der Fahrt [travel], oder `null`.
+  ({TradeLane lane, LaneExit exit, int direction})? _turnBranch(int node, LaneTravel travel, int side, {LaneExit? at}) {
+    final d = travel.lane.directionAt((at ?? _exitAt(travel.lane, travel.position))?.s ?? travel.position);
+    final hx = d.x * travel.direction, hy = d.y * travel.direction;
+    ({TradeLane lane, LaneExit exit, int direction})? best;
+    var bestScore = 0.5;
+    for (final branch in space.network.branchesAt(node)) {
+      if (branch.lane == travel.lane) continue;
+      final b = branch.lane.directionAt(branch.exit.s);
+      final score = (hx * b.y - hy * b.x) * branch.direction * side;
+      if (score > bestScore) {
+        bestScore = score;
+        best = branch;
+      }
+    }
+    return best;
   }
 
   /// Steigt am Ausstieg [exit] auf [lane] ein, in [direction]. Ist ein
-  /// Navigationsziel gesetzt, hält die Fahrt am Ausstieg, der ihm am
-  /// nächsten liegt.
+  /// Navigationsziel gesetzt, übernimmt der Autopilot: er wählt Route und
+  /// Richtung selbst und steigt an Kreuzungen um, bis zum Ausstieg, von dem
+  /// aus das Ziel am schnellsten erreichbar ist.
   bool enterLane(TradeLane lane, LaneExit exit, int direction) {
-    final flight = space.flight;
-    final travel = LaneTravel(lane: lane, direction: direction, position: exit.s, speed: math.max(200, flight.speed));
+    final speed = math.max(200.0, space.flight.speed);
     final target = space.navTarget;
-    if (target != null) {
-      final stop = lane.nearestExit(target.x, target.y);
-      if (lane.travelDistance(exit.s, stop.s, direction) > 1) travel.stopAt = stop.s;
+    final legs = _planRide(exit.node);
+    space
+      ..laneAutopilot = legs.isNotEmpty
+      ..laneTurn = 0
+      ..laneTurnInput = 0
+      ..laneTravel = null
+      ..lanesEntered += 1
+      ..dockedAt = null;
+    if (legs.isNotEmpty) {
+      _rideLeg(legs.first, last: legs.length == 1, speed: speed);
+      feedbackMessage.value = 'Autopilot zu ${target!.name}: ${legs.first.lane.name} · ${legs.first.lane.destinationLabel(legs.first.direction)}. [E] hält am nächsten Ausstieg, [A/D] abbiegen.';
+      return true;
     }
-    space.laneTravel = travel;
-    space.lanesEntered++;
-    space.dockedAt = null;
-    final stopping = travel.stopAt != null ? ' Halt am Ausstieg nahe ${target!.name}.' : '';
-    feedbackMessage.value = '${lane.name}: ${lane.destinationLabel(direction)}.$stopping [E] hält am nächsten Ausstieg.';
+    space.laneTravel = LaneTravel(lane: lane, direction: direction, position: exit.s, speed: speed);
+    final near = target != null ? ' ${target.name} ist von hier aus frei schneller erreicht.' : '';
+    feedbackMessage.value = '${lane.name}: ${lane.destinationLabel(direction)}.$near [E] hält am nächsten Ausstieg, [A/D] abbiegen.';
     return true;
+  }
+
+  /// Ändert sich das Navigationsziel während der Fahrt, plant der
+  /// Autopilot ab dem nächsten Ausstieg neu.
+  void _replanRide() {
+    final travel = space.laneTravel;
+    if (travel == null) return;
+    space.laneTurn = 0;
+    if (space.navTarget == null) {
+      space.laneAutopilot = false;
+      travel
+        ..stopAt = null
+        ..transfer = false;
+      return;
+    }
+    space.laneAutopilot = true;
+    travel
+      ..stopAt = travel.nextExit().s
+      ..transfer = true;
   }
 
   /// Taste E auf der Route: Halt am nächsten Ausstieg; ein zweites E
@@ -303,11 +435,17 @@ extension VoidTraderSpace on VoidTraderGame {
   void _requestLaneStop() {
     final travel = space.laneTravel!;
     final exit = travel.nextExit();
-    if (travel.stopAt == exit.s || travel.remaining <= travel.brakingDistance + 1) {
+    final planned = space.laneAutopilot || travel.transfer;
+    space
+      ..laneAutopilot = false
+      ..laneTurn = 0;
+    if (!planned && (travel.stopAt == exit.s || travel.remaining <= travel.brakingDistance + 1)) {
       _leaveLane(arrived: false);
       return;
     }
-    travel.stopAt = exit.s;
+    travel
+      ..stopAt = exit.s
+      ..transfer = false;
     feedbackMessage.value = 'Halt am nächsten Ausstieg. Nochmal [E] steigt sofort aus.';
   }
 
@@ -315,8 +453,11 @@ extension VoidTraderSpace on VoidTraderGame {
   void _leaveLane({required bool arrived}) {
     final travel = space.laneTravel;
     if (travel == null) return;
-    space.laneTravel = null;
-    space.lanesExited++;
+    space
+      ..laneTravel = null
+      ..laneAutopilot = false
+      ..laneTurn = 0
+      ..lanesExited += 1;
     final flight = space.flight;
     final exitSpeed = shipFlightStats.maxSpeed * (arrived ? 0.4 : 0.8);
     flight
@@ -539,12 +680,16 @@ extension VoidTraderSpace on VoidTraderGame {
   void setNavTarget(String? bodyId) {
     if (bodyId != null && space.navTargetId == bodyId) {
       space.navTargetId = null;
+      _replanRide();
       feedbackMessage.value = 'Navigationsziel aufgehoben.';
       return;
     }
     space.navTargetId = bodyId;
+    _replanRide();
     final body = space.navTarget;
-    if (body != null) feedbackMessage.value = 'Kurs auf ${body.name} — folge dem blauen Pfeil.';
+    if (body != null) {
+      feedbackMessage.value = space.inLane ? 'Autopilot: Kurs auf ${body.name} ab dem nächsten Ausstieg.' : 'Kurs auf ${body.name} — folge dem blauen Pfeil.';
+    }
   }
 
   /// Tipp/Klick in der Flugszene: wählt den angetippten Körper als Ziel.
@@ -573,8 +718,15 @@ extension VoidTraderSpace on VoidTraderGame {
   String? get spaceInteractionHint {
     final travel = space.laneTravel;
     if (travel != null) {
-      final action = travel.stopAt == null ? '[E] Halt am nächsten Ausstieg' : 'hält am Ausstieg · [E] sofort aussteigen';
-      return '${travel.lane.name} · ${travel.lane.destinationLabel(travel.direction)} · $action';
+      final String action;
+      if (space.laneAutopilot) {
+        action = 'Autopilot zu ${space.navTarget?.name ?? 'Ziel'} · [E] Halt am nächsten Ausstieg';
+      } else if (space.laneTurn != 0) {
+        action = 'biegt an der nächsten Kreuzung ${space.laneTurn > 0 ? 'rechts' : 'links'} ab · [E] Halt';
+      } else {
+        action = travel.stopAt == null ? '[E] Halt am nächsten Ausstieg' : 'hält am Ausstieg · [E] sofort aussteigen';
+      }
+      return '${travel.lane.name} · ${travel.lane.destinationLabel(travel.direction)} · $action · [A/D] abbiegen';
     }
     if (space.docked) return '[E] Abdocken';
     final site = nearbySite;

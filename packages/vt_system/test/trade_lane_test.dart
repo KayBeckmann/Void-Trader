@@ -144,4 +144,37 @@ void main() {
       expect(network.exitsNear(exit.x, exit.y).map((e) => e.lane.id), contains('home-ring'));
     });
   });
+
+  group('Autopilot durchs Netz (30.11.2026)', () {
+    final gate = starterSystem.body('stargate')!;
+
+    test('vom Heimat-Ring bis zum Sternentor: Ring, Speichen, Tor-Route', () {
+      final home = network.lane('home-ring')!;
+      final legs = network.plan(node: home.exits[3].node, targetX: gate.x, targetY: gate.y, targetRadius: gate.interactionRadius);
+      expect(legs, isNotEmpty);
+      expect(legs.first.from.node, home.exits[3].node);
+      for (var i = 1; i < legs.length; i++) {
+        expect(legs[i].from.node, legs[i - 1].to.node, reason: 'lückenlos');
+        expect(legs[i].lane, isNot(legs[i - 1].lane), reason: 'gleiche Route ist verschmolzen');
+      }
+      expect(legs.last.lane.id, 'gate-route');
+      expect(legs.last.direction, 1);
+      final end = network.nodes[legs.last.to.node];
+      expect(math.sqrt((end.x - gate.x) * (end.x - gate.x) + (end.y - gate.y) * (end.y - gate.y)), lessThan(gate.radius + 300));
+    });
+
+    test('kein Zurück auf der Route, auf der man ankommt', () {
+      final ring = network.lane('ferrum-ring')!;
+      final behind = ring.exits[2];
+      // Ziel liegt hinter einem: trotzdem nicht umdrehen.
+      final legs = network.plan(node: ring.exits[3].node, lane: ring, direction: 1, targetX: behind.x, targetY: behind.y);
+      expect(legs, isNotEmpty);
+      expect(legs.first.lane == ring && legs.first.direction == -1, isFalse);
+    });
+
+    test('steht man schon am besten Ausstieg, ist der Plan leer', () {
+      final exit = network.lane('sandor-ring')!.exits[5];
+      expect(network.plan(node: exit.node, targetX: exit.x + 10, targetY: exit.y), isEmpty);
+    });
+  });
 }

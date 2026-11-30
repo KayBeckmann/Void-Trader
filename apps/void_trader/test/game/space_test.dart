@@ -345,7 +345,7 @@ void main() {
       expect(game.space.flight.speed, greaterThan(100));
     });
 
-    test('mit Navigationsziel hält die Ringbahn am Ausstieg nahe dem Ziel', () async {
+    test('mit Navigationsziel fährt der Autopilot durchs Netz bis zum Ausstieg nahe dem Ziel', () async {
       final game = await gameInSpace();
       game.setNavTarget('glacis');
       final ring = game.space.lane('glacis-ring')!;
@@ -354,10 +354,54 @@ void main() {
       final startIndex = (ring.exits.indexOf(target) + ring.exits.length ~/ 2) % ring.exits.length;
       placeAtExit(game, 'glacis-ring', startIndex);
       game.spaceInteract();
-      expect(game.space.laneTravel!.stopAt, target.s);
-      fly(game, 40);
+      expect(game.space.laneAutopilot, isTrue);
+      expect(game.spaceInteractionHint, contains('Autopilot zu Glacis'));
+      fly(game, 60);
       expect(game.space.inLane, isFalse);
-      expect(Vector2(target.x, target.y).distanceTo(Vector2(game.space.flight.x, game.space.flight.y)), lessThan(300));
+      expect(glacis.distanceTo(game.space.flight.x, game.space.flight.y), lessThan(1500));
+    });
+
+    test('Autopilot zum Sternentor: steigt an Kreuzungen um statt im Kreis zu fahren (Kays Test 30.11.2026)', () async {
+      final game = await gameInSpace();
+      game.setNavTarget('stargate');
+      final gate = game.space.system.body('stargate')!;
+      final home = game.space.lane('home-ring')!;
+      // Den Ausstieg wählen, der dem Tor am nächsten liegt — dort gab es vorher keinen Halt.
+      placeAtExit(game, 'home-ring', home.exits.indexOf(home.nearestExit(gate.x, gate.y)));
+      expect(game.spaceInteract(), isTrue);
+      final lanes = <String>{};
+      for (var i = 0; i < 1500 && game.space.inLane; i++) {
+        lanes.add(game.space.laneTravel!.lane.id);
+        fly(game, 0.1);
+      }
+      expect(game.space.inLane, isFalse);
+      expect(lanes, contains('gate-route'));
+      expect(gate.distanceTo(game.space.flight.x, game.space.flight.y), lessThan(gate.radius + 400));
+    });
+
+    test('A/D auf der Ringbahn: an der nächsten Kreuzung auf die Speiche abbiegen', () async {
+      final game = await gameInSpace();
+      // Im Uhrzeigersinn liegt rechts die Sonne, also innen.
+      placeAtExit(game, 'home-ring', 1);
+      game.spaceInteract();
+      expect(game.space.laneTravel!.lane.id, 'home-ring');
+      fly(game, 0.1, turn: 1);
+      expect(game.space.laneTurn, 1);
+      expect(game.spaceInteractionHint, contains('rechts'));
+      for (var i = 0; i < 300 && game.space.laneTravel?.lane.id == 'home-ring'; i++) {
+        fly(game, 0.1);
+      }
+      final travel = game.space.laneTravel!;
+      expect(travel.lane, isA<SpokeLane>());
+      expect(travel.lane.destinationLabel(travel.direction), 'Ignis-Ring');
+
+      // Links auf dem Weg nach innen = am Ignis-Ring im Uhrzeigersinn weiter.
+      fly(game, 0.1, turn: -1);
+      for (var i = 0; i < 300 && game.space.laneTravel?.lane is SpokeLane; i++) {
+        fly(game, 0.1);
+      }
+      expect(game.space.inLane, isTrue);
+      expect(game.space.laneTravel!.lane.id, 'ignis-ring');
     });
 
     test('das Radar zeigt Ausstiege in der Nähe', () async {
