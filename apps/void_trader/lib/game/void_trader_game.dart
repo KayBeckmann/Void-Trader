@@ -91,7 +91,7 @@ class VoidTraderGame extends FlameGame
   VoidTraderGame({this.seed = 1})
     : home = Settlement(id: Settlement.homeId, world: vt_world.World.planet(seed)),
       weather = WeatherSystem(seed: seed),
-      space = SpaceState(starterSystem),
+      space = SpaceState(buildStarterSystem()),
       _random = math.Random(seed) {
     _site = home;
     settlements[home.id] = home;
@@ -338,7 +338,9 @@ class VoidTraderGame extends FlameGame
   /// Transportschiffe zwischen Außenposten und Basis (siehe
   /// [VoidTraderFreight]).
   final List<Freighter> freighters = [];
-  final Map<String, FreightRoute> _freightRoutes = {};
+  /// Wie weit der Körper (oder Gürtel), bei dem das Schiff mitfliegt, im
+  /// letzten Schritt weitergezogen ist (siehe `_advanceOrbits`).
+  ({double x, double y, double angle})? _frameShift;
 
   /// Besuchte Landezonen bleiben erhalten (abgebaute Kacheln).
   final Map<String, ExpeditionState> _expeditions = {};
@@ -527,7 +529,7 @@ class VoidTraderGame extends FlameGame
     spaceWorld = SpaceWorld(
       system: space.system,
       asteroids: space.asteroids,
-      lanes: space.lanes,
+      lanes: space.network,
       laneTravel: () => space.laneTravel,
       flight: space.flight,
       input: space.input,
@@ -580,6 +582,7 @@ class VoidTraderGame extends FlameGame
     _inSite(home, () => _tickVillagers(dt, away: away));
     _tickDialog(dt);
     _tickTutorial();
+    _advanceOrbits(dt);
     if (inSpace) {
       _tickSpace(dt);
       _updateSpaceCamera(dt);

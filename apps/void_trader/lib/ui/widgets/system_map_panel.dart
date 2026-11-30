@@ -299,11 +299,22 @@ class _SystemMapPainter extends CustomPainter {
     }
     canvas.drawCircle(center, system.boundaryRadius * projection.scale, orbit..color = const Color(0x33E44537));
 
+    // Reiserouten: Ringbahnen, Speichen und Ausstiege.
     final lanePaint = Paint()
-      ..color = const Color(0xAA43E1B3)
-      ..strokeWidth = 2 / z;
-    for (final lane in system.buildLanes()) {
-      canvas.drawLine(projection.toScreen(lane.startX, lane.startY), projection.toScreen(lane.endX, lane.endY), lanePaint);
+      ..color = const Color(0x8843E1B3)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5 / z;
+    final exitPaint = Paint()..color = const Color(0xFF43E1B3);
+    for (final lane in lanes.lanes) {
+      switch (lane) {
+        case RingLane(:final radius):
+          canvas.drawCircle(center, radius * projection.scale, lanePaint);
+        case SpokeLane():
+          canvas.drawLine(projection.toScreen(lane.startX, lane.startY), projection.toScreen(lane.endX, lane.endY), lanePaint);
+      }
+    }
+    for (final node in lanes.nodes) {
+      canvas.drawCircle(projection.toScreen(node.x, node.y), 2 / z, exitPaint);
     }
 
     for (final body in system.bodies) {
@@ -415,6 +426,10 @@ class _SystemMapPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _SystemMapPainter old) => true;
+
+  /// Das Routennetz steht fest — einmal je System bauen.
+  static final Expando<LaneNetwork> _networks = Expando();
+  LaneNetwork get lanes => _networks[system] ??= system.buildLanes();
 }
 
 class _BodyList extends StatelessWidget {

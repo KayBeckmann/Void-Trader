@@ -18,7 +18,7 @@ import 'system_bodies_component.dart';
 class SpaceWorld extends World {
   final StarSystem system;
   final List<Asteroid> asteroids;
-  final List<TradeLane> lanes;
+  final LaneNetwork lanes;
   final LaneTravel? Function() laneTravel;
   final ShipFlight flight;
   final FlightInput input;

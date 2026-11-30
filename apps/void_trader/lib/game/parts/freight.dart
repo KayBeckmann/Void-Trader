@@ -243,15 +243,21 @@ extension VoidTraderFreight on VoidTraderGame {
       ..route = from == to ? const FreightRoute([]) : _planRoute(from, to);
   }
 
-  /// Route nach dem Laden eines Spielstands neu berechnen.
+  /// Route nach dem Laden eines Spielstands neu berechnen — abgeflogen
+  /// ist der Transporter vor [Freighter.elapsed] Sekunden.
   FreightRoute _routeFor(Freighter f) {
     final outpost = f.tripOutpostId ?? baseBodyId;
-    return f.state == FreighterState.toOutpost ? _planRoute(baseBodyId, outpost) : _planRoute(outpost, baseBodyId);
+    final departure = space.system.time - f.elapsed;
+    return f.state == FreighterState.toOutpost
+        ? _planRoute(baseBodyId, outpost, departure: departure)
+        : _planRoute(outpost, baseBodyId, departure: departure);
   }
 
-  FreightRoute _planRoute(String from, String to) {
+  /// Die Planeten kreisen: jede Route wird beim Abflug neu geplant und
+  /// endet dort, wo das Ziel beim Eintreffen steht.
+  FreightRoute _planRoute(String from, String to, {double? departure}) {
     if (from == to) return const FreightRoute([]);
-    return _freightRoutes.putIfAbsent('$from>$to', () => FreightRoute.plan(system: space.system, lanes: space.lanes, fromId: from, toId: to));
+    return FreightRoute.plan(system: space.system, lanes: space.network, fromId: from, toId: to, departure: departure);
   }
 
   /// Lädt aus den Lagern in Reichweite des Pads; liefert die Menge.
