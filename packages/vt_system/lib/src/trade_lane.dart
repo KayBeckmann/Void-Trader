@@ -316,6 +316,106 @@ class LaneNetwork {
   ];
 
   static double _normalize(double a) => a < 0 ? a + 2 * math.pi : a;
+
+  /// Abzweige am Knoten [node]: jede Route mit Ausstieg dort, in jeder
+  /// Richtung, in der es weitergeht.
+  List<({TradeLane lane, LaneExit exit, int direction})> branchesAt(int node) => [
+    for (final lane in lanes)
+      for (final exit in lane.exits)
+        if (exit.node == node)
+          for (final direction in const [1, -1])
+            if (nextExitAfter(lane, exit, direction) != null) (lane: lane, exit: exit, direction: direction),
+  ];
+
+  /// Nächster Ausstieg auf [lane] hinter [exit] in [direction]; `null` am
+  /// Ende einer Speiche.
+  LaneExit? nextExitAfter(TradeLane lane, LaneExit exit, int direction) {
+    final index = lane.exits.indexOf(exit) + direction;
+    if (lane.closed) return lane.exits[index % lane.exits.length];
+    return index < 0 || index >= lane.exits.length ? null : lane.exits[index];
+  }
+
+  /// Ein Kilometer freier Flug zählt so viel wie so viele auf der Route —
+  /// das Schiff ist frei rund siebenmal langsamer.
+  static const double freeFlightFactor = 6;
+
+  /// Aufschlag je Umstieg, damit der Autopilot nicht im Zickzack fährt.
+  static const double transferCost = 400;
+
+  /// Plant eine Fahrt vom Knoten [node] durchs Netz bis zu dem Ausstieg,
+  /// von dem aus das Ziel ([targetX], [targetY], Rand im Abstand
+  /// [targetRadius]) am schnellsten erreichbar ist (Kays Wunsch 30.11.2026:
+  /// der Autopilot fährt bis zum Sternentor).
+  ///
+  /// Kommt man auf [lane] in [direction] an, geht es auf ihr nicht zurück.
+  /// Eine leere Liste heißt: hier aussteigen ist am besten.
+  List<LaneLeg> plan({required int node, TradeLane? lane, int? direction, required double targetX, required double targetY, double targetRadius = 0}) {
+    double finish(int n) {
+      final p = nodes[n];
+      final d = math.sqrt((p.x - targetX) * (p.x - targetX) + (p.y - targetY) * (p.y - targetY));
+      return math.max(0, d - targetRadius) * freeFlightFactor;
+    }
+
+    // Zustand: Knoten, Route und Richtung, mit der man dort ankam.
+    String key(int n, TradeLane? l, int? d) => '$n|${l?.id}|$d';
+    final start = key(node, lane, direction);
+    final cost = <String, double>{start: 0};
+    final state = <String, ({int node, TradeLane? lane, int? direction})>{start: (node: node, lane: lane, direction: direction)};
+    final previous = <String, ({String from, TradeLane lane, int direction, LaneExit exit, LaneExit next})>{};
+    final done = <String>{};
+    var best = start;
+    var bestTotal = finish(node);
+
+    while (true) {
+      String? current;
+      for (final entry in cost.entries) {
+        if (done.contains(entry.key)) continue;
+        if (current == null || entry.value < cost[current]!) current = entry.key;
+      }
+      if (current == null || cost[current]! >= bestTotal) break;
+      done.add(current);
+      final here = state[current]!;
+      final g = cost[current]!;
+      final total = g + finish(here.node);
+      if (total < bestTotal) {
+        bestTotal = total;
+        best = current;
+      }
+      for (final branch in branchesAt(here.node)) {
+        if (branch.lane == here.lane && branch.direction != here.direction) continue;
+        final next = nextExitAfter(branch.lane, branch.exit, branch.direction)!;
+        final step = branch.lane.travelDistance(branch.exit.s, next.s, branch.direction) + (here.lane != null && branch.lane != here.lane ? transferCost : 0);
+        final target = key(next.node, branch.lane, branch.direction);
+        if (done.contains(target) || g + step >= (cost[target] ?? double.infinity)) continue;
+        cost[target] = g + step;
+        state[target] = (node: next.node, lane: branch.lane, direction: branch.direction);
+        previous[target] = (from: current, lane: branch.lane, direction: branch.direction, exit: branch.exit, next: next);
+      }
+    }
+
+    // Rückwärts zusammensetzen; Schritte auf derselben Route verschmelzen.
+    final legs = <LaneLeg>[];
+    for (var at = best; previous[at] != null; at = previous[at]!.from) {
+      final step = previous[at]!;
+      if (legs.isNotEmpty && legs.first.lane == step.lane && legs.first.direction == step.direction) {
+        legs[0] = LaneLeg(lane: step.lane, direction: step.direction, from: step.exit, to: legs.first.to);
+      } else {
+        legs.insert(0, LaneLeg(lane: step.lane, direction: step.direction, from: step.exit, to: step.next));
+      }
+    }
+    return legs;
+  }
+}
+
+/// Ein Abschnitt einer geplanten Fahrt: auf [lane] in [direction] von
+/// Ausstieg [from] bis [to].
+class LaneLeg {
+  final TradeLane lane;
+  final int direction;
+  final LaneExit from;
+  final LaneExit to;
+
+  const LaneLeg({required this.lane, required this.direction, required this.from, required this.to});
 }
 
 /// Laufende Fahrt auf einer Route.
@@ -335,7 +435,11 @@ class LaneTravel {
   /// bzw. auf Ringbahnen immer weiter im Kreis.
   double? stopAt;
 
-  LaneTravel({required this.lane, required this.direction, required this.position, this.speed = 200, this.stopAt});
+  /// Bei [stopAt] wird nur umgestiegen, nicht gehalten — also nicht
+  /// abbremsen.
+  bool transfer;
+
+  LaneTravel({required this.lane, required this.direction, required this.position, this.speed = 200, this.stopAt, this.transfer = false});
 
   static const double acceleration = 1400;
 
@@ -379,7 +483,7 @@ class LaneTravel {
     speed = math.min(TradeLane.cruiseSpeed, speed + acceleration * dt);
     final left = remaining;
     // Bremsweg: v² / (2a)
-    final brakeSpeed = math.sqrt(math.max(0, 2 * acceleration * left)) + arrivalSpeed * 0.5;
+    final brakeSpeed = transfer ? double.infinity : math.sqrt(math.max(0, 2 * acceleration * left)) + arrivalSpeed * 0.5;
     speed = math.max(arrivalSpeed, math.min(speed, brakeSpeed));
     final move = math.min(speed * dt, math.max(0.0, left));
     position += direction * move;
