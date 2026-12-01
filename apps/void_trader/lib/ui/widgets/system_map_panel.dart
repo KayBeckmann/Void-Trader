@@ -31,8 +31,12 @@ class SystemMapPanel extends StatelessWidget {
   /// Wechselt zur Galaxiekarte; ohne Rückruf kein Knopf.
   final VoidCallback? onShowGalaxy;
 
+  /// Baustellen im All (bernsteinfarben).
+  final List<({double x, double y})> buildSites;
+
   const SystemMapPanel({
     this.onShowGalaxy,
+    this.buildSites = const [],
     super.key,
     required this.system,
     required this.shipX,
@@ -86,6 +90,7 @@ class SystemMapPanel extends StatelessWidget {
                   builder: (context, constraints) {
                     final wide = constraints.maxWidth > 700;
                     final map = _MapCanvas(
+                      buildSites: buildSites,
                       sites: sites,
                       lootedSites: lootedSites,
                       freighters: freighters,
@@ -127,6 +132,7 @@ class SystemMapPanel extends StatelessWidget {
 }
 
 class _MapCanvas extends StatefulWidget {
+  final List<({double x, double y})> buildSites;
   final List<SpaceSite> sites;
   final Set<String> lootedSites;
   final List<({double x, double y})> freighters;
@@ -139,6 +145,7 @@ class _MapCanvas extends StatefulWidget {
   final ValueChanged<String> onSelectBody;
 
   const _MapCanvas({
+    this.buildSites = const [],
     required this.sites,
     required this.lootedSites,
     this.freighters = const [],
@@ -201,6 +208,7 @@ class _MapCanvasState extends State<_MapCanvas> {
                   child: CustomPaint(
                     size: size,
                     painter: _SystemMapPainter(
+                      buildSites: widget.buildSites,
                       sites: widget.sites,
                       lootedSites: widget.lootedSites,
                       freighters: widget.freighters,
@@ -238,6 +246,7 @@ class _Projection {
 }
 
 class _SystemMapPainter extends CustomPainter {
+  final List<({double x, double y})> buildSites;
   final List<SpaceSite> sites;
   final Set<String> lootedSites;
   final List<({double x, double y})> freighters;
@@ -254,6 +263,7 @@ class _SystemMapPainter extends CustomPainter {
   final double zoom;
 
   _SystemMapPainter({
+    this.buildSites = const [],
     this.sites = const [],
     this.lootedSites = const {},
     this.freighters = const [],
@@ -389,6 +399,15 @@ class _SystemMapPainter extends CustomPainter {
         )..layout();
         text.paint(canvas, p + Offset(-text.width / 2, r + 3 / z));
       }
+    }
+
+    // Baustellen als bernsteinfarbene Quadrate (Etappe 5).
+    final sitePaint = Paint()
+      ..color = const Color(0xFFE0A030)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2 / z;
+    for (final b in buildSites) {
+      canvas.drawRect(Rect.fromCenter(center: projection.toScreen(b.x, b.y), width: 9 / z, height: 9 / z), sitePaint);
     }
 
     // Transporter als kleine orange Rauten.

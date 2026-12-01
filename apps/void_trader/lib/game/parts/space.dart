@@ -636,6 +636,8 @@ extension VoidTraderSpace on VoidTraderGame {
     }
     final site = nearbySite;
     if (site != null && !space.lootedSites.contains(site.id)) return exploreSite(site);
+    final buildSite = nearbyBuildSite;
+    if (buildSite != null && space.nearbyBody == null) return deliverToConstruction(buildSite);
     final repair = laneRepairOption;
     if (repair != null && space.nearbyBody == null) return repairLane(repair);
     final boarding = space.boardingOption;
@@ -818,6 +820,8 @@ extension VoidTraderSpace on VoidTraderGame {
       return site.kind == SiteKind.wreck ? '[E] ${site.name} durchsuchen' : '[E] ${site.name} scannen';
     }
     final body = space.nearbyBody;
+    final buildSite = nearbyBuildSite;
+    if (body == null && buildSite != null) return '[E] Baustelle ${buildSite.label} beliefern (fehlt: ${missingLabel(buildSite)})';
     final repair = laneRepairOption;
     if (body == null && repair != null) return '[E] ${repair.label} reparieren (${costLabel(repair.cost)})';
     final boarding = space.boardingOption;
@@ -998,6 +1002,8 @@ extension VoidTraderSpace on VoidTraderGame {
     'system': space.system.id,
     'systems': {...systemStates, space.system.id: _systemStateToJson(space)},
     'visited': visitedSystems.toList(),
+    'constructions': constructionsToJson(),
+    'constructionCounter': constructionCounter,
     'tutorial': spaceTutorial.toJson(),
     'looted': space.lootedSites.toList(),
     'discovered': space.discoveredSites.toList(),
@@ -1017,9 +1023,12 @@ extension VoidTraderSpace on VoidTraderGame {
       }
     }
     visitedSystems.addAll((json['visited'] as List? ?? const []).cast<String>());
-    final systemId = json['system'] as String?;
-    if (systemId != null && systemId != space.system.id && galaxy.system(systemId) != null) {
-      space = SpaceState(galaxy.build(systemId));
+    restoreConstructionsFromJson(json['constructions'] as List? ?? const []);
+    constructionCounter = (json['constructionCounter'] as num?)?.toInt() ?? constructions.length;
+    final systemId = json['system'] as String? ?? space.system.id;
+    final touched = constructions.any((c) => c.complete && (c.systemId == systemId || c.target == systemId));
+    if ((systemId != space.system.id || touched) && galaxy.system(systemId) != null) {
+      space = SpaceState(buildSystem(systemId));
       _replaceSpaceWorld();
     }
     _applyRepairs(space, (systemStates[space.system.id]?['repairs'] as List? ?? const []).cast<String>());

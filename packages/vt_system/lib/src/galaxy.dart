@@ -186,6 +186,12 @@ class Galaxy {
 
   bool linked(String a, String b) => _links[a]?.contains(b) ?? false;
 
+  /// Verbindet [a] und [b] durch ein selbst gebautes Tor (Etappe 5).
+  void addLink(String a, String b) {
+    _links.putIfAbsent(a, () => {}).add(b);
+    _links.putIfAbsent(b, () => {}).add(a);
+  }
+
   /// Alle Torverbindungen, jede einmal.
   List<(GalaxySystem, GalaxySystem)> get links => [
     for (final entry in _links.entries)
