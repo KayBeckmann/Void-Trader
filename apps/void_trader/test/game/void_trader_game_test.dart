@@ -303,24 +303,25 @@ void main() {
       () async {
         final game = await loadedGameAtOrigin(seed: 1);
         game.inventory.add(Resource.wood, 4);
+        final spot = highlandSpot(game);
         game.currentZLevel.value = vt_world.ZLevel.hills;
         game.simulationWorld.setTileAt(
-          30,
-          30,
+          spot.x,
+          spot.y,
           vt_world.ZLevel.hills,
           const vt_world.Tile(vt_world.TileType.dirt),
         );
-        game.player.position = Vector2(30 * VoidTraderGame.tileSize, 30 * VoidTraderGame.tileSize);
+        game.player.position = Vector2((spot.x + 0.5) * VoidTraderGame.tileSize, (spot.y + 0.5) * VoidTraderGame.tileSize);
 
         final success = game.buildAt(game.player.position, BuildingType.ladder);
 
         expect(success, isTrue);
         expect(
-          game.simulationWorld.buildingAt(30, 30, vt_world.ZLevel.hills),
+          game.simulationWorld.buildingAt(spot.x, spot.y, vt_world.ZLevel.hills),
           BuildingType.ladder,
         );
         // Lichtung in den Bergen: Zielfeld + vier Nachbarn begehbar statt Stein.
-        for (final coord in [(30, 30), (31, 30), (29, 30), (30, 31), (30, 29)]) {
+        for (final coord in [(spot.x, spot.y), (spot.x + 1, spot.y), (spot.x - 1, spot.y), (spot.x, spot.y + 1), (spot.x, spot.y - 1)]) {
           expect(
             game.simulationWorld.tileAt(coord.$1, coord.$2, vt_world.ZLevel.mountains).isWalkable,
             isTrue,
@@ -332,9 +333,9 @@ void main() {
         // buildAt-Doc). Verlassen und erneutes Betreten löst den
         // automatischen Aufstieg aus (Übergänge feuern nur beim
         // Tile-Wechsel, siehe _checkTileTransitions).
-        game.player.position = Vector2(31 * VoidTraderGame.tileSize, 30 * VoidTraderGame.tileSize);
+        game.player.position = Vector2((spot.x + 1.5) * VoidTraderGame.tileSize, (spot.y + 0.5) * VoidTraderGame.tileSize);
         game.update(0.016);
-        game.player.position = Vector2(30 * VoidTraderGame.tileSize, 30 * VoidTraderGame.tileSize);
+        game.player.position = Vector2((spot.x + 0.5) * VoidTraderGame.tileSize, (spot.y + 0.5) * VoidTraderGame.tileSize);
         game.update(0.016);
 
         expect(game.currentZLevel.value, vt_world.ZLevel.mountains);
@@ -345,26 +346,27 @@ void main() {
     test('Leiter führt von den Bergen wieder zurück zu den Hügeln', () async {
       final game = await loadedGameAtOrigin(seed: 1);
       game.inventory.add(Resource.wood, 4);
+      final spot = highlandSpot(game);
       game.currentZLevel.value = vt_world.ZLevel.hills;
       game.simulationWorld.setTileAt(
-        30,
-        30,
+        spot.x,
+        spot.y,
         vt_world.ZLevel.hills,
         const vt_world.Tile(vt_world.TileType.dirt),
       );
-      game.player.position = Vector2(30 * VoidTraderGame.tileSize, 30 * VoidTraderGame.tileSize);
+      game.player.position = Vector2((spot.x + 0.5) * VoidTraderGame.tileSize, (spot.y + 0.5) * VoidTraderGame.tileSize);
       game.buildAt(game.player.position, BuildingType.ladder);
       // Einmal hoch (wie im Test zuvor).
-      game.player.position = Vector2(31 * VoidTraderGame.tileSize, 30 * VoidTraderGame.tileSize);
+      game.player.position = Vector2((spot.x + 1.5) * VoidTraderGame.tileSize, (spot.y + 0.5) * VoidTraderGame.tileSize);
       game.update(0.016);
-      game.player.position = Vector2(30 * VoidTraderGame.tileSize, 30 * VoidTraderGame.tileSize);
+      game.player.position = Vector2((spot.x + 0.5) * VoidTraderGame.tileSize, (spot.y + 0.5) * VoidTraderGame.tileSize);
       game.update(0.016);
       expect(game.currentZLevel.value, vt_world.ZLevel.mountains);
 
       // Wieder weg und zurück auf dasselbe Tile, jetzt von den Bergen aus.
-      game.player.position = Vector2(31 * VoidTraderGame.tileSize, 30 * VoidTraderGame.tileSize);
+      game.player.position = Vector2((spot.x + 1.5) * VoidTraderGame.tileSize, (spot.y + 0.5) * VoidTraderGame.tileSize);
       game.update(0.016);
-      game.player.position = Vector2(30 * VoidTraderGame.tileSize, 30 * VoidTraderGame.tileSize);
+      game.player.position = Vector2((spot.x + 0.5) * VoidTraderGame.tileSize, (spot.y + 0.5) * VoidTraderGame.tileSize);
       game.update(0.016);
 
       expect(game.currentZLevel.value, vt_world.ZLevel.hills);

@@ -117,6 +117,14 @@ class World {
   /// schon hochländischen Bereiche, statt zufällig verteilt zu sein.
   static const double _slopeHeightMin = 0.78;
 
+  /// Unter dieser Geländehöhe ist man sicher vom Hügel herunter (Kays
+  /// Feedback 01.12.2026: Rampen sind breite Bänder; ein Abstand zur
+  /// Rampenhöhe verhindert das Hin- und Herspringen am Rand).
+  static const double hillsLeaveHeight = _slopeHeightMin - 0.04;
+
+  /// Geländehöhe (0 … 1) an der Welt-Koordinate — Wasser unten, Fels oben.
+  double heightAt(int x, int y) => _heightNoise.valueAt(x, y);
+
   late final NoiseField _heightNoise;
   late final NoiseField _moistureNoise;
   late final NoiseField _temperatureNoise;

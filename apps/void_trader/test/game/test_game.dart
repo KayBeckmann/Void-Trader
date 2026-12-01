@@ -39,3 +39,21 @@ void placeFueledGenerator(VoidTraderGame game, int x, int y, {int z = vt_world.Z
   game.generators[(x: x, y: y, z: z)]!.fuelSeconds = 100000;
   game.update(0.6);
 }
+
+/// Ein Feld im Hochland (Umgebung ±2 über der Rampenhöhe), auf dem man auf
+/// der Hügel-Ebene bleibt.
+({int x, int y}) highlandSpot(VoidTraderGame game) {
+  final world = game.simulationWorld;
+  for (var y = 10; y < 290; y++) {
+    for (var x = -400; x < 400; x++) {
+      var high = true;
+      for (var dy = -2; dy <= 2 && high; dy++) {
+        for (var dx = -2; dx <= 2 && high; dx++) {
+          if (world.heightAt(x + dx, y + dy) < vt_world.World.hillsLeaveHeight) high = false;
+        }
+      }
+      if (high) return (x: x, y: y);
+    }
+  }
+  throw StateError('kein Hochland gefunden');
+}

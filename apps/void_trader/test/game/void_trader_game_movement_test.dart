@@ -105,42 +105,75 @@ void main() {
       expect(game.feedbackMessage.value, contains('Hügel'));
     });
 
-    test('erneutes Betreten derselben Rampe von den Hügeln aus wechselt zurück', () async {
+    test('hinunter geht es erst, wenn das Gelände wieder tief liegt', () async {
       final game = await loadedGameAtOrigin(seed: 1);
-      game.simulationWorld.setTileAt(
-        1,
-        0,
-        vt_world.ZLevel.surface,
-        const vt_world.Tile(vt_world.TileType.slope),
-      );
-      game.simulationWorld.setTileAt(
-        1,
-        0,
-        vt_world.ZLevel.hills,
-        const vt_world.Tile(vt_world.TileType.slope),
-      );
-      game.simulationWorld.setTileAt(
-        2,
-        0,
-        vt_world.ZLevel.hills,
-        const vt_world.Tile(vt_world.TileType.dirt),
-      );
+      final world = game.simulationWorld;
+      // Ein tief gelegenes, begehbares Feld in der Nähe suchen.
+      ({int x, int y})? low;
+      for (var x = 3; x < 60 && low == null; x++) {
+        if (world.heightAt(x, 0) < vt_world.World.hillsLeaveHeight && world.canEnter(x, 0, vt_world.ZLevel.surface)) low = (x: x, y: 0);
+      }
+      expect(low, isNotNull);
+      for (final z in [vt_world.ZLevel.surface, vt_world.ZLevel.hills]) {
+        world.setTileAt(1, 0, z, const vt_world.Tile(vt_world.TileType.slope));
+      }
 
-      game.player.position = Vector2(1.5 * VoidTraderGame.tileSize, 0.5 * VoidTraderGame.tileSize);
-      game.update(0.01);
+      void stepTo(int x) {
+        game.player.position = Vector2((x + 0.5) * VoidTraderGame.tileSize, 0.5 * VoidTraderGame.tileSize);
+        game.update(0.01);
+      }
+
+      stepTo(1);
       expect(game.currentZLevel.value, vt_world.ZLevel.hills);
-
-      // Rampen-Tile verlassen — kein erneuter Wechsel auf einem normalen
-      // Hügel-Tile.
-      game.player.position = Vector2(2.5 * VoidTraderGame.tileSize, 0.5 * VoidTraderGame.tileSize);
-      game.update(0.01);
-      expect(game.currentZLevel.value, vt_world.ZLevel.hills);
-
-      // Rampen-Tile erneut betreten -> zurück zur Oberfläche.
-      game.player.position = Vector2(1.5 * VoidTraderGame.tileSize, 0.5 * VoidTraderGame.tileSize);
-      game.update(0.01);
+      // Zurück aufs Rampenfeld: bleibt oben.
+      stepTo(low!.x);
       expect(game.currentZLevel.value, vt_world.ZLevel.surface);
       expect(game.feedbackMessage.value, contains('Oberfläche'));
+      stepTo(1);
+      expect(game.currentZLevel.value, vt_world.ZLevel.hills);
+      stepTo(2);
+      stepTo(1);
+      expect(game.currentZLevel.value, vt_world.ZLevel.hills, reason: 'Rampenfeld von oben betreten');
+    });
+
+    test('über ein breites Rampenband wechselt die Ebene nur einmal (Kays Feedback 01.12.2026)', () async {
+      final game = await loadedGameAtOrigin(seed: 1);
+      final world = game.simulationWorld;
+      const surface = vt_world.ZLevel.surface;
+      // Eine Zeile suchen: Wiese vor dem Hang, mindestens drei Rampenfelder, dahinter Hochland.
+      ({int y, int from, int to})? band;
+      for (var y = -290; y < 290 && band == null; y += 2) {
+        for (var x = -400; x < 400 && band == null; x++) {
+          if (world.tileAt(x, y, surface).type != vt_world.TileType.slope || world.heightAt(x - 1, y) >= 0.78) continue;
+          var end = x;
+          while (world.tileAt(end + 1, y, surface).type == vt_world.TileType.slope) {
+            end++;
+          }
+          if (end - x >= 2 && world.heightAt(end + 1, y) >= 0.78 && world.heightAt(end + 2, y) >= 0.78) band = (y: y, from: x, to: end);
+        }
+      }
+      expect(band, isNotNull);
+      final changes = <int>[];
+      game.currentZLevel.addListener(() => changes.add(game.currentZLevel.value));
+
+      void walk(int from, int to) {
+        final step = to > from ? 1 : -1;
+        for (var x = from; x != to + step; x += step) {
+          game.player.position = Vector2((x + 0.5) * VoidTraderGame.tileSize, (band!.y + 0.5) * VoidTraderGame.tileSize);
+          game.update(0.01);
+        }
+      }
+
+      // Hinauf: vom tiefen Feld über das Band bis auf den Fels.
+      walk(band!.from - 1, band.to + 2);
+      expect(changes, [vt_world.ZLevel.hills]);
+      // Hinunter: zurück übers Band bis ins Tiefland.
+      var low = band.from - 1;
+      while (world.heightAt(low, band.y) >= vt_world.World.hillsLeaveHeight || !world.canEnter(low, band.y, surface)) {
+        low--;
+      }
+      walk(band.to + 2, low);
+      expect(changes, [vt_world.ZLevel.hills, surface]);
     });
 
     test('Stehenbleiben auf einer Rampe löst keinen wiederholten Wechsel aus', () async {

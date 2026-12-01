@@ -1414,19 +1414,25 @@ class VoidTraderGame extends FlameGame
     _checkLadderTransition(tile);
   }
 
+  /// Rampen liegen als breite Bänder am Hang. Hinauf geht es beim Betreten
+  /// eines Rampenfelds, hinunter erst, wenn das Gelände wieder deutlich
+  /// unter der Rampenhöhe liegt — so bleibt man beim Überqueren des Bands
+  /// auf einer Ebene, statt bei jedem Feld umzuschalten (Kays Feedback
+  /// 01.12.2026).
   void _checkSlopeTransition(({int x, int y}) tile) {
-    final type = simulationWorld
-        .tileAt(tile.x, tile.y, currentZLevel.value)
-        .type;
-    if (type != vt_world.TileType.slope) return;
-
-    final wasOnSurface = currentZLevel.value == vt_world.ZLevel.surface;
-    currentZLevel.value = wasOnSurface
-        ? vt_world.ZLevel.hills
-        : vt_world.ZLevel.surface;
-    feedbackMessage.value = wasOnSurface
-        ? 'Rampe erklommen — jetzt auf den Hügeln.'
-        : 'Rampe hinabgestiegen — zurück auf der Oberfläche.';
+    final z = currentZLevel.value;
+    final world = simulationWorld;
+    if (z == vt_world.ZLevel.surface) {
+      if (world.tileAt(tile.x, tile.y, z).type != vt_world.TileType.slope) return;
+      currentZLevel.value = vt_world.ZLevel.hills;
+      feedbackMessage.value = 'Rampe erklommen — jetzt auf den Hügeln.';
+    } else if (z == vt_world.ZLevel.hills) {
+      if (world.tileAt(tile.x, tile.y, z).type == vt_world.TileType.slope) return;
+      if (world.heightAt(tile.x, tile.y) >= vt_world.World.hillsLeaveHeight) return;
+      if (!world.canEnter(tile.x, tile.y, vt_world.ZLevel.surface)) return;
+      currentZLevel.value = vt_world.ZLevel.surface;
+      feedbackMessage.value = 'Rampe hinabgestiegen — zurück auf der Oberfläche.';
+    }
   }
 
   /// Wechselt zwischen [vt_world.ZLevel.hills] und [vt_world.ZLevel.
