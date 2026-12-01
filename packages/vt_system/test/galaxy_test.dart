@@ -62,11 +62,15 @@ void main() {
         final lanes = system.buildLanes();
         switch (info.zone) {
           case SystemZone.alliance:
-            expect(stations.length, greaterThanOrEqualTo(2));
+            expect(stations.length, greaterThanOrEqualTo(info.stationRoles.length));
+            for (final role in info.stationRoles.toSet()) {
+              expect(stations.where((s) => s.role == role).length, greaterThanOrEqualTo(info.stationRoles.where((r) => r == role).length), reason: 'Entwurf: $role');
+            }
             expect(system.laneRings, isNotEmpty);
             expect(lanes.lanes.whereType<SpokeLane>().where((l) => l.id.startsWith('gate-route-')).length, gates.length);
           case SystemZone.free:
             expect(stations.length, inInclusiveRange(1, 2));
+            expect(stations.every((s) => s.role == 'derelict'), isTrue);
           case SystemZone.unexplored:
             expect(stations, isEmpty);
             expect(system.laneRings, isEmpty);

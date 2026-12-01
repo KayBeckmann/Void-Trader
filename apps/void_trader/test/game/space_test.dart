@@ -601,5 +601,44 @@ void main() {
       expect(restored.systemStates.keys, contains(Galaxy.tutorialId));
       expect(restored.inventory.count(Resource.credits), GalaxyStart.credits);
     });
+
+    test('Allianz-Stationen: die Rolle bestimmt Markt, Treibstoff und Sortiment (Etappe 2)', () async {
+      final game = await gameAfterFault();
+      game.jumpToSystem('castor');
+      game.inventory.add(Resource.credits, 5000);
+      final garrison = game.space.system.stations.firstWhere((s) => s.role == 'military');
+      placeShipNear(game, garrison.id);
+      expect(game.spaceInteract(), isTrue);
+      expect(game.space.dockedAt, garrison.id);
+      expect(game.stationMenu!.title, startsWith('Garnison'));
+      expect(game.outfitter.modules.map((m) => m.id), contains('railgun_s1'));
+      expect(game.outfitter.hullsForSale.map((h) => h.id), ['falke']);
+      expect(game.buyModule('railgun_s1'), isTrue);
+      game.undock();
+
+      final trade = game.space.system.stations.firstWhere((s) => s.role == 'trade');
+      placeShipNear(game, trade.id);
+      game.spaceInteract();
+      expect(game.space.dockedAt, trade.id);
+      expect(game.buyModule('railgun_s1'), isFalse);
+      expect(game.outfitter.modules.map((m) => m.id), contains('cargo_s1'));
+      // Preise weichen je Station ab — Handel zwischen Systemen lohnt sich.
+      final market = game.dockedMarket!;
+      expect(market.sells, isNot(equals(stationMarketFor('trading-station').sells)));
+      for (final resource in market.buys.keys) {
+        if (market.sells[resource] case final sell?) expect(market.buys[resource]!, lessThan(sell));
+      }
+    });
+
+    test('freie Systeme: verfallene Stationen mit teurem Treibstoff', () async {
+      final game = await gameAfterFault();
+      game.jumpToSystem('kessel');
+      final derelict = game.space.system.stations.first;
+      expect(derelict.role, 'derelict');
+      placeShipNear(game, derelict.id);
+      game.spaceInteract();
+      expect(game.fuelPriceHere, greaterThan(stationFuelPriceFor('trading-station')));
+      expect(game.outfitter.modules.every((m) => moduleById(m.id)!.tier == 1), isTrue);
+    });
   });
 }

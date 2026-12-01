@@ -47,7 +47,10 @@ class GalaxyMapPanel extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(color: VtColors.textPrimary, fontSize: 18, fontWeight: FontWeight.bold),
                         ),
-                        const Text('Linien: Sternentore · Mausrad/zwei Finger zoomen · M/Esc schließt', style: TextStyle(color: VtColors.textMuted, fontSize: 12)),
+                        Text(
+                          '${current == null || current.description.isEmpty ? '' : '${current.description} · '}Linien: Sternentore · Mausrad/zwei Finger zoomen · M/Esc schließt',
+                          style: const TextStyle(color: VtColors.textMuted, fontSize: 12),
+                        ),
                       ],
                     ),
                   ),

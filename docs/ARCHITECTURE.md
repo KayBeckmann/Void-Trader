@@ -186,6 +186,17 @@ also weiter, während man fliegt.
 - **Planetengrafik** generierter Systeme: Sprites des Startsystems je
   Planetenart, auf den Radius skaliert.
 - **Galaxiekarte**: Knopf „Galaxie“ in der Systemkarte.
+- **Stationsrollen** (Etappe 2, `vt_content/station_profile.dart`): Stationen
+  generierter Systeme tragen eine Rolle (`CelestialBody.role`): Handel,
+  Bergbau, Werft, Garnison, Forschung, Agrar, Verfallen. Die Rolle legt
+  Markt (Grundpreise je Rolle, je Station ±15 %), Treibstoffpreis und
+  Sortiment des Ausrüsters fest (`StationProfile.sellsModule/sellsHull`).
+  Die Stationen des Startsystems behalten ihre festen Tabellen.
+- **Allianz-Entwürfe**: Die fünf Allianz-Systeme haben feste Beschreibung und
+  Stationsrollen (Vesta: Handel, Werft, Agrar; Aurelia: Handel, Forschung,
+  Handel, Agrar; Helion: Werft, Handel, Werft; Castor: Garnison, Handel,
+  Garnison; Meridian: Forschung, Agrar, Handel). Freie Systeme haben
+  verfallene Stationen.
 
 ## Planetenform und Zoom (29.11.2026)
 
