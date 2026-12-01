@@ -158,6 +158,35 @@ also weiter, während man fliegt.
   Nebel in der Palette der Oberfläche; Sternenhimmel und Triebwerksfunken
   entstehen zur Laufzeit.
 
+## Galaxie (Roadmap Galaxie 01.12.2026)
+
+- **Modell** (`vt_system/galaxy.dart`): `Galaxy.standard()` aus festem
+  Seed, für alle Spieler gleich. Zonen (`SystemZone`): das Tutorial-System
+  Kepler-9 (weit ab, ohne Torverbindung), 5 Allianz-Systeme im Kern
+  (Fünfeck, untereinander verbunden), 8 freie Systeme im Ring darum (je mit
+  Nachbarn und dem nächsten Allianz-System verbunden), unerkundete Systeme
+  in zwei Ringen außen (ohne Tore).
+- **Systemgenerator** (`generateSystem`): Sonne, Planeten mit Bahnen nach
+  Kepler, Gasriesen mit Monden, Gürtel, Wracks und Anomalien. Allianz:
+  Ringbahn an jeder Bahn, Stationen an jedem zweiten Planeten. Frei:
+  Ringbahnen an einem Teil der Bahnen, ein bis zwei verfallene Stationen.
+  Unerkundet: nichts davon. Je Torverbindung ein Sternentor am Rand in
+  Richtung des Nachbarn (`CelestialBody.leadsTo`), mit eigener Tor-Route
+  `gate-route-<id>`. Alle IDs beginnen mit der System-ID.
+- **Sprünge** (`parts/galaxy.dart`): E am Tor wechselt das System; das
+  Schiff steht am Gegen-Tor. `SpaceState` und `SpaceWorld` werden je
+  System neu gebaut, der Zustand verlassener Systeme (Umlaufzeit,
+  Fundorte, Asteroiden) liegt in `systemStates` und im Spielstand.
+- **Systemfehler**: Das Tor in Kepler-9 warnt beim ersten E, das zweite E
+  startet eine 4-Sekunden-Sequenz (rote Einblendung, Schiff trudelt).
+  Danach: Ankunft am Rand von Vesta, fester Neustart (`GalaxyStart`):
+  Pionier-Grundausstattung, voller Tank, leerer Laderaum, 600 Credits,
+  kein Modullager. Dorf, Außenposten und Transporter bleiben in Kepler-9
+  stehen.
+- **Planetengrafik** generierter Systeme: Sprites des Startsystems je
+  Planetenart, auf den Radius skaliert.
+- **Galaxiekarte**: Knopf „Galaxie“ in der Systemkarte.
+
 ## Planetenform und Zoom (29.11.2026)
 
 - **Umlaufende Welten** (`World.planet`, Kays Entscheidung „Variante 2 für
