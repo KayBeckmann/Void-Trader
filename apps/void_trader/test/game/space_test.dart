@@ -375,7 +375,7 @@ void main() {
         fly(game, 0.1);
       }
       expect(game.space.inLane, isFalse);
-      expect(lanes, contains('gate-route'));
+      expect(lanes, contains('gate-route-stargate'));
       expect(gate.distanceTo(game.space.flight.x, game.space.flight.y), lessThan(gate.radius + 400));
     });
 

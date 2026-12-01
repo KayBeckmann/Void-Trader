@@ -96,6 +96,10 @@ class CelestialBody implements Orbiting {
   /// Kurzbeschreibung für Karte und Radar.
   final String description;
 
+  /// Bei Sternentoren: ID des Systems, in das das Tor führt; `null` beim
+  /// Tor des Tutorial-Systems (Systemfehler, Roadmap Galaxie 01.12.2026).
+  final String? leadsTo;
+
   CelestialBody({
     required this.id,
     required this.name,
@@ -108,6 +112,7 @@ class CelestialBody implements Orbiting {
     this.description = '',
     this.orbitsAround,
     this.orbitPeriod,
+    this.leadsTo,
   }) : startX = x,
        startY = y;
 

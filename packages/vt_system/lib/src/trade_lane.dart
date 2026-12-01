@@ -229,19 +229,24 @@ class LaneNetwork {
     (angle: 3 * math.pi / 2, name: 'West'),
   ];
 
-  /// Baut das Netz aus den Ringbahnen [rings] (innen nach außen) und
-  /// optional einer Speiche vom äußersten Ring zu [gate].
-  factory LaneNetwork.build(List<OrbitLaneSpec> rings, {({double x, double y, double radius, String name})? gate}) {
+  /// Baut das Netz aus den Ringbahnen [rings] (innen nach außen) und je
+  /// einer Tor-Route vom äußersten Ring zu jedem Tor in [gates] (Route
+  /// `gate-route-<id>`).
+  factory LaneNetwork.build(List<OrbitLaneSpec> rings, {List<({String id, double x, double y, double radius, String name})> gates = const []}) {
     final nodes = <({double x, double y})>[];
     final lanes = <TradeLane>[];
     final ringLanes = <RingLane>[];
-    final gateAngle = gate == null ? null : _normalize(math.atan2(gate.x, -gate.y));
+    final gateAngles = [for (final gate in gates) _normalize(math.atan2(gate.x, -gate.y))];
 
     for (final (index, spec) in rings.indexed) {
       final ring = RingLane(id: spec.id, name: spec.name, radius: spec.radius);
       final count = math.max(minExitsPerRing, 4 * (ring.length / 18000).round());
       final angles = [for (var i = 0; i < count; i++) 2 * math.pi * i / count];
-      if (gateAngle != null && index == rings.length - 1) angles.add(gateAngle);
+      if (index == rings.length - 1) {
+        for (final angle in gateAngles) {
+          if (!angles.any((a) => (a - angle).abs() < 1e-6)) angles.add(angle);
+        }
+      }
       angles.sort();
       for (final angle in angles) {
         final s = angle * ring.radius;
@@ -276,15 +281,17 @@ class LaneNetwork {
       }
     }
 
-    if (gate != null && gateAngle != null && ringLanes.isNotEmpty) {
+    for (final (index, gate) in gates.indexed) {
+      if (ringLanes.isEmpty) break;
+      final gateAngle = gateAngles[index];
       final outer = ringLanes.last;
       final a = exitAt(outer, gateAngle);
       final distance = math.sqrt(gate.x * gate.x + gate.y * gate.y) - gate.radius - TradeLane.endClearance;
       final end = (x: math.sin(gateAngle) * distance, y: -math.cos(gateAngle) * distance);
       nodes.add(end);
       final lane = SpokeLane(
-        id: 'gate-route',
-        name: 'Tor-Route',
+        id: 'gate-route-${gate.id}',
+        name: gates.length == 1 ? 'Tor-Route' : 'Route: ${gate.name}',
         startX: a.x,
         startY: a.y,
         endX: end.x,

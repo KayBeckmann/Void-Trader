@@ -46,7 +46,7 @@ void main() {
         expect(spoke.exits.length, 2);
         for (final exit in spoke.exits) {
           final shared = network.lanes.where((l) => l != spoke && l.exits.any((e) => e.node == exit.node));
-          if (spoke.id == 'gate-route' && exit == spoke.exits.last) continue;
+          if (spoke.id == 'gate-route-stargate' && exit == spoke.exits.last) continue;
           expect(shared, isNotEmpty, reason: '${spoke.id} ${exit.node}');
         }
       }
@@ -66,7 +66,7 @@ void main() {
         }
       }
       expect(reachable.length, network.nodes.length);
-      final gateRoute = network.lane('gate-route')!;
+      final gateRoute = network.lane('gate-route-stargate')!;
       final gate = starterSystem.body('stargate')!;
       final end = gateRoute.exits.last;
       expect(gate.distanceTo(end.x, end.y), closeTo(gate.radius + TradeLane.endClearance, 0.01));
@@ -157,7 +157,7 @@ void main() {
         expect(legs[i].from.node, legs[i - 1].to.node, reason: 'lückenlos');
         expect(legs[i].lane, isNot(legs[i - 1].lane), reason: 'gleiche Route ist verschmolzen');
       }
-      expect(legs.last.lane.id, 'gate-route');
+      expect(legs.last.lane.id, 'gate-route-stargate');
       expect(legs.last.direction, 1);
       final end = network.nodes[legs.last.to.node];
       expect(math.sqrt((end.x - gate.x) * (end.x - gate.x) + (end.y - gate.y) * (end.y - gate.y)), lessThan(gate.radius + 300));
