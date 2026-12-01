@@ -30,4 +30,30 @@ void main() {
     expect(here.brokenExits, isNot(contains(key)));
     expect(here.buildLanes().lanes.any((l) => l.id == 'gate-route-${free.id}-gate-${ux.id}'), isTrue);
   });
+
+  group('Abgleich zwischen Spielern (Etappe 6)', () {
+    SpaceConstruction station(String owner, int n, {int at = 1, int? upd, Map<String, int>? missing}) =>
+        SpaceConstruction(id: '$owner-$n', kind: ConstructionKind.station, systemId: 'vesta', ownerId: owner, createdAt: at, updatedAt: upd, x: n * 1000.0, y: 9000, missing: missing);
+
+    test('gleiches Ergebnis, egal in welcher Reihenfolge Datensätze ankommen; zweimal ist wie einmal', () {
+      final early = station('a', 1, at: 1, missing: {'ingot': 10});
+      final late = station('a', 1, at: 1, upd: 5);
+      final other = station('b', 1, at: 2);
+      final one = ConstructionLog()..merge([early, other, late]);
+      final two = ConstructionLog()..merge([late, other, early]);
+      expect(one.toJson(), two.toJson());
+      expect(one.byId('a-1')!.complete, isTrue);
+      expect(one.merge([early, other, late]), isEmpty);
+    });
+
+    test('nur eigene Änderungen werden hochgeladen', () {
+      final log = ConstructionLog()..merge([station('a', 1, at: 1), station('b', 1, at: 2), station('a', 2, at: 9)]);
+      expect(log.changesSince(5, ownerId: 'a').map((c) => c.id), ['a-2']);
+    });
+
+    test('fremde Bauten tragen den Namen ihres Besitzers', () {
+      final built = applyConstructions(galaxy.build('vesta'), [station('abcdef123456', 1)], galaxy, localOwner: 'me');
+      expect(built.stations.map((s) => s.name), contains('Handelsposten von abcdef'));
+    });
+  });
 }

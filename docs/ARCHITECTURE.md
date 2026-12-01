@@ -232,6 +232,12 @@ also weiter, während man fliegt.
   jedes Systems ein; das aktuelle System wird danach neu gebaut, Zustand
   und Schiffsposition bleiben. Im Kepler-9-System wird im All nicht
   gebaut.
+- **Mehrspieler-Grundlage** (Etappe 6, siehe `docs/MULTIPLAYER.md`):
+  zufällige Spieler-ID im Spielstand, alle Bauten und Reparaturen als
+  Datensätze mit Besitzer und Zeitstempeln im `ConstructionLog`;
+  `exportConstructions`/`importConstructions` gleichen sie
+  reihenfolgeunabhängig ab. Fremde Bauten tragen die Kennung ihres
+  Besitzers im Namen.
 
 ## Planetenform und Zoom (29.11.2026)
 

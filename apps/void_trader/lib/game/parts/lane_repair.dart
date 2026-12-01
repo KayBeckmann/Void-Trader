@@ -61,6 +61,19 @@ extension VoidTraderLaneRepair on VoidTraderGame {
     final network = space.network;
     (repair.segment ? network.brokenSegments : network.brokenExits).remove(repair.key);
     space.repairs.add('${repair.segment ? 's' : 'x'}:${repair.key}');
+    // Auch als Bau-Datensatz — so sehen andere Spieler die Reparatur (Etappe 6).
+    final now = DateTime.now().millisecondsSinceEpoch;
+    constructions.add(
+      SpaceConstruction(
+        id: '$playerId-${++constructionCounter}',
+        kind: ConstructionKind.repair,
+        systemId: space.system.id,
+        ownerId: playerId,
+        createdAt: now,
+        key: repair.key,
+        segment: repair.segment,
+      ),
+    );
     feedbackMessage.value = '${repair.label} repariert — die Route ist hier wieder frei.';
     return true;
   }
