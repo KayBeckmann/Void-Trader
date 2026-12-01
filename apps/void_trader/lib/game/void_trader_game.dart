@@ -377,6 +377,9 @@ class VoidTraderGame extends FlameGame
   /// Ob die Systemkarte (Taste M im Weltraum) offen ist.
   final ValueNotifier<bool> showSystemMap = ValueNotifier(false);
 
+  /// In der Kartenansicht die Galaxie statt des Systems zeigen.
+  final ValueNotifier<bool> showGalaxyMap = ValueNotifier(false);
+
   /// Zähler für erfolgreich abgebaute Tiles (nützlich für UI/Debug,
   /// unabhängig vom Inventarstand).
   int minedResourceCount = 0;

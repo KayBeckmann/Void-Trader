@@ -6,6 +6,7 @@ import '../game/void_trader_game.dart';
 import 'design_tokens.dart';
 import 'space_ui_state.dart';
 import 'widgets/feedback_toast.dart';
+import 'widgets/galaxy_map_panel.dart';
 import 'widgets/hud_panel.dart';
 import 'widgets/missile_shop_view.dart';
 import 'widgets/outfitter_view.dart';
@@ -32,8 +33,18 @@ class SpaceHud extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = SpaceUiState.from(game);
+    if (state.showMap && game.showGalaxyMap.value) {
+      return GalaxyMapPanel(
+        galaxy: game.galaxy,
+        currentSystemId: state.system.id,
+        visited: game.visitedSystems,
+        onShowSystem: () => game.showGalaxyMap.value = false,
+        onClose: game.toggleSpaceMap,
+      );
+    }
     if (state.showMap) {
       return SystemMapPanel(
+        onShowGalaxy: () => game.showGalaxyMap.value = true,
         system: state.system,
         shipX: state.shipX,
         shipY: state.shipY,
@@ -188,11 +199,60 @@ class SpaceHud extends StatelessWidget {
                   ),
                   if (!touch)
                     const Positioned(left: 0, right: 0, bottom: 0, child: IgnorePointer(child: Center(child: _FlightLegend()))),
+                  if (game.systemFaultProgress case final progress?) Positioned.fill(child: IgnorePointer(child: _SystemFaultOverlay(progress: progress))),
                 ],
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Systemfehler beim Sprung aus dem Tutorial-System: rotes Flackern,
+/// Störstreifen, Warntext (Roadmap Galaxie 01.12.2026).
+class _SystemFaultOverlay extends StatelessWidget {
+  final double progress;
+
+  const _SystemFaultOverlay({required this.progress});
+
+  @override
+  Widget build(BuildContext context) {
+    final flicker = (progress * 23).floor().isEven ? 0.28 : 0.12;
+    final lines = [
+      'SYSTEMFEHLER',
+      'Sprungkoordinaten beschädigt',
+      if (progress > 0.3) 'Navigationskern: Neustart …',
+      if (progress > 0.6) 'Rücksprung nicht möglich',
+      if (progress > 0.85) 'Position unbekannt',
+    ];
+    return Container(
+      color: Color.fromRGBO(255, 40, 40, flicker * (0.5 + progress)),
+      child: Stack(
+        children: [
+          for (var i = 0; i < 6; i++)
+            Positioned(
+              left: 0,
+              right: 0,
+              top: ((i * 0.17 + progress * 3.1 * (i + 1)) % 1) * MediaQuery.sizeOf(context).height,
+              child: Container(height: 3 + (i % 3) * 4.0, color: const Color(0x55FFFFFF)),
+            ),
+          Center(
+            child: HudPanel(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final (i, line) in lines.indexed)
+                    Text(
+                      line,
+                      style: TextStyle(color: i == 0 ? VtColors.accentRed : VtColors.textPrimary, fontSize: i == 0 ? 28 : 14, fontWeight: FontWeight.bold, letterSpacing: i == 0 ? 4 : 0),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
