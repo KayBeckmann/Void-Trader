@@ -1002,6 +1002,7 @@ extension VoidTraderSpace on VoidTraderGame {
     'system': space.system.id,
     'systems': {...systemStates, space.system.id: _systemStateToJson(space)},
     'visited': visitedSystems.toList(),
+    'playerId': playerId,
     'constructions': constructionsToJson(),
     'constructionCounter': constructionCounter,
     'tutorial': spaceTutorial.toJson(),
@@ -1023,6 +1024,7 @@ extension VoidTraderSpace on VoidTraderGame {
       }
     }
     visitedSystems.addAll((json['visited'] as List? ?? const []).cast<String>());
+    if (json['playerId'] case final String id) playerId = id;
     restoreConstructionsFromJson(json['constructions'] as List? ?? const []);
     constructionCounter = (json['constructionCounter'] as num?)?.toInt() ?? constructions.length;
     final systemId = json['system'] as String? ?? space.system.id;

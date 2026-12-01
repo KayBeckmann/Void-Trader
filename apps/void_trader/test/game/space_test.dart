@@ -880,4 +880,53 @@ void main() {
       expect(game.space.system.bodies.where((b) => b.leadsTo == 'kessel'), hasLength(1));
     });
   });
+
+  group('Mehrspieler-Grundlage (Etappe 6)', () {
+    test('jeder Spieler hat eine eigene Kennung, die im Spielstand bleibt', () async {
+      final a = await gameInSpace();
+      final b = await gameInSpace();
+      expect(a.playerId, isNot(b.playerId));
+      expect(a.playerId, hasLength(12));
+      final restored = await loadedGameAtOrigin();
+      SaveGame.restore(restored, Map<String, dynamic>.from(SaveGame.capture(a)));
+      expect(restored.playerId, a.playerId);
+    });
+
+    test('Bauten eines anderen Spielers übernehmen: Station und Tor erscheinen, doppelt zählt nicht', () async {
+      final a = await gameInSpace();
+      a.jumpToSystem('kessel');
+      a.space.flight
+        ..x = 0
+        ..y = -(a.gravityWellRadius + 300);
+      final stationOption = a.spaceBuildOptions.firstWhere((o) => o.kind == ConstructionKind.station);
+      for (final e in stationOption.cost.entries) {
+        a.ship.cargo.add(e.key, e.value);
+      }
+      a.placeConstruction(stationOption);
+      final ux = a.galaxy.systems.firstWhere((s) => s.zone == SystemZone.unexplored && s.distanceTo(a.galaxy.system('kessel')!) <= VoidTraderSpaceBuild.gateSpan);
+      a.visitedSystems.add(ux.id);
+      final gateOption = a.spaceBuildOptions.firstWhere((o) => o.target == ux.id);
+      a.placeConstruction(gateOption);
+      final site = a.constructionSites.single;
+      a.space.flight
+        ..x = site.x
+        ..y = site.y;
+      for (final e in gateOption.cost.entries) {
+        a.ship.cargo.add(e.key, e.value);
+      }
+      a.spaceInteract();
+      final export = a.exportConstructions();
+      expect(export, hasLength(2));
+
+      final b = await gameInSpace();
+      b.jumpToSystem('kessel');
+      expect(b.galaxy.linked('kessel', ux.id), isFalse);
+      expect(b.importConstructions(export), 2);
+      expect(b.galaxy.linked('kessel', ux.id), isTrue);
+      expect(b.space.system.stations.map((s) => s.name), contains('Handelsposten von ${a.playerId.substring(0, 6)}'));
+      expect(b.space.system.bodies.where((g) => g.leadsTo == ux.id), hasLength(1));
+      expect(b.importConstructions(export), 0);
+      expect(b.exportConstructions(), isEmpty, reason: 'fremde Bauten lädt B nicht wieder hoch');
+    });
+  });
 }

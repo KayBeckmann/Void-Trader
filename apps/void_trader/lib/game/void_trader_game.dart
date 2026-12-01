@@ -333,12 +333,20 @@ class VoidTraderGame extends FlameGame
   /// Systeme, in denen man schon war (Galaxiekarte).
   final Set<String> visitedSystems = {Galaxy.tutorialId};
 
-  /// Bauten und Reparaturen im All (Etappen 5 und 6), mit Besitzer.
-  final List<SpaceConstruction> constructions = [];
+  /// Bauten und Reparaturen im All (Etappen 5 und 6), mit Besitzer —
+  /// eigene und von anderen Spielern abgeglichene.
+  final ConstructionLog constructionLog = ConstructionLog();
+  List<SpaceConstruction> get constructions => constructionLog.entries;
   int constructionCounter = 0;
 
-  /// Kennung dieses Spielers für Bauten (Mehrspieler-Grundlage).
-  String playerId = 'local';
+  /// Kennung dieses Spielers (Mehrspieler-Grundlage, Etappe 6): zufällig
+  /// beim ersten Start, danach im Spielstand.
+  String playerId = newPlayerId();
+
+  static String newPlayerId() {
+    final random = math.Random.secure();
+    return List.generate(12, (_) => random.nextInt(16).toRadixString(16)).join();
+  }
 
   /// Baumenü im All offen.
   final ValueNotifier<bool> showSpaceBuild = ValueNotifier(false);

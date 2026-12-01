@@ -38,6 +38,10 @@ class SpaceConstruction {
   /// Millisekunden seit 1970 (Reihenfolge beim Abgleich).
   final int createdAt;
 
+  /// Letzte Änderung (Lieferung), Millisekunden seit 1970 — beim Abgleich
+  /// gewinnt der neuere Stand.
+  int updatedAt;
+
   /// Ort der Baustelle (Station: der Bauplatz; Ring: wo geplant wurde;
   /// Tor: der Torplatz).
   final double x;
@@ -69,7 +73,9 @@ class SpaceConstruction {
     this.key,
     this.segment = false,
     Map<String, int>? missing,
-  }) : missing = missing ?? {};
+    int? updatedAt,
+  }) : missing = missing ?? {},
+       updatedAt = updatedAt ?? createdAt;
 
   bool get complete => missing.values.every((v) => v <= 0);
 
@@ -87,6 +93,7 @@ class SpaceConstruction {
     'system': systemId,
     'owner': ownerId,
     'at': createdAt,
+    if (updatedAt != createdAt) 'upd': updatedAt,
     if (x != 0) 'x': x,
     if (y != 0) 'y': y,
     if (radius != 0) 'r': radius,
@@ -106,6 +113,7 @@ class SpaceConstruction {
       systemId: system,
       ownerId: owner,
       createdAt: (json['at'] as num?)?.toInt() ?? 0,
+      updatedAt: (json['upd'] as num?)?.toInt(),
       x: (json['x'] as num?)?.toDouble() ?? 0,
       y: (json['y'] as num?)?.toDouble() ?? 0,
       radius: (json['r'] as num?)?.toDouble() ?? 0,
@@ -130,7 +138,10 @@ double gateDistanceOf(StarSystem system) => system.boundaryRadius - 2000;
 /// Wendet die fertigen Bauten und Reparaturen aus [constructions] auf
 /// [base] an (neu gebautes System zur Zeit 0) und gibt das ergänzte System
 /// zurück.
-StarSystem applyConstructions(StarSystem base, Iterable<SpaceConstruction> constructions, Galaxy galaxy) {
+///
+/// Bauten anderer Spieler (Besitzer ≠ [localOwner]) tragen deren Kennung im
+/// Namen.
+StarSystem applyConstructions(StarSystem base, Iterable<SpaceConstruction> constructions, Galaxy galaxy, {String? localOwner}) {
   final here = galaxy.system(base.id);
   final bodies = [...base.bodies];
   final rings = [...base.laneRings];
@@ -145,7 +156,9 @@ StarSystem applyConstructions(StarSystem base, Iterable<SpaceConstruction> const
         bodies.add(
           CelestialBody(
             id: '${base.id}-built-${c.id}',
-            name: 'Handelsposten ${here?.name ?? base.name} $stationNumber',
+            name: localOwner == null || c.ownerId == localOwner
+                ? 'Handelsposten ${here?.name ?? base.name} $stationNumber'
+                : 'Handelsposten von ${shortOwner(c.ownerId)}',
             type: CelestialBodyType.station,
             x: c.x,
             y: c.y,
@@ -173,7 +186,7 @@ StarSystem applyConstructions(StarSystem base, Iterable<SpaceConstruction> const
             y: spot.y,
             radius: 70,
             leadsTo: other.id,
-            description: 'Selbst gebautes Tor',
+            description: localOwner == null || c.ownerId == localOwner ? 'Selbst gebautes Tor' : 'Tor von ${shortOwner(c.ownerId)}',
           ),
         );
         gates.add(id);
@@ -198,4 +211,58 @@ StarSystem applyConstructions(StarSystem base, Iterable<SpaceConstruction> const
     brokenExits: base.brokenExits,
     brokenSegments: base.brokenSegments,
   )..time = base.time;
+}
+
+/// Kurze, lesbare Spielerkennung für Namen auf der Karte.
+String shortOwner(String ownerId) => ownerId.length <= 6 ? ownerId : ownerId.substring(0, 6);
+
+/// Alle Bauten der Galaxie aus Sicht eines Spielers — eigene und
+/// abgeglichene fremde (Roadmap Galaxie, Etappe 6: Mehrspieler-Grundlage).
+///
+/// Der Abgleich mit einem Server tauscht nur Datensätze aus: [changesSince]
+/// liefert, was hochgeladen werden muss, [merge] übernimmt, was von
+/// anderen kommt. Gleiche ID: der neuere Stand ([SpaceConstruction.updatedAt])
+/// gewinnt, bei Gleichstand der weiter fortgeschrittene. So ist das
+/// Ergebnis unabhängig von der Reihenfolge, in der Datensätze ankommen.
+class ConstructionLog {
+  final List<SpaceConstruction> entries;
+
+  ConstructionLog([List<SpaceConstruction>? entries]) : entries = entries ?? [];
+
+  SpaceConstruction? byId(String id) => entries.where((c) => c.id == id).firstOrNull;
+
+  static int _missingTotal(SpaceConstruction c) => c.missing.values.fold(0, (a, b) => a + b);
+
+  static bool _newer(SpaceConstruction a, SpaceConstruction b) =>
+      a.updatedAt != b.updatedAt ? a.updatedAt > b.updatedAt : _missingTotal(a) < _missingTotal(b);
+
+  /// Übernimmt [remote]; gibt die neuen oder geänderten Einträge zurück.
+  List<SpaceConstruction> merge(Iterable<SpaceConstruction> remote) {
+    final changed = <SpaceConstruction>[];
+    for (final incoming in remote) {
+      final index = entries.indexWhere((c) => c.id == incoming.id);
+      if (index < 0) {
+        entries.add(incoming);
+        changed.add(incoming);
+      } else if (_newer(incoming, entries[index])) {
+        entries[index] = incoming;
+        changed.add(incoming);
+      }
+    }
+    entries.sort((a, b) => a.createdAt != b.createdAt ? a.createdAt.compareTo(b.createdAt) : a.id.compareTo(b.id));
+    return changed;
+  }
+
+  /// Eigene Einträge, die seit [timestamp] neu sind oder sich geändert haben.
+  List<SpaceConstruction> changesSince(int timestamp, {required String ownerId}) => [
+    for (final c in entries)
+      if (c.ownerId == ownerId && c.updatedAt > timestamp) c,
+  ];
+
+  List<Map<String, Object?>> toJson() => [for (final c in entries) c.toJson()];
+
+  static List<SpaceConstruction> decode(List<dynamic> raw) => [
+    for (final entry in raw)
+      if (entry is Map) ?SpaceConstruction.fromJson(entry.cast<String, dynamic>()),
+  ];
 }

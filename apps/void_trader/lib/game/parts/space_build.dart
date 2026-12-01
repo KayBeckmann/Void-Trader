@@ -36,7 +36,7 @@ extension VoidTraderSpaceBuild on VoidTraderGame {
   };
 
   /// Das System [id] mit allen fertigen Bauten und Reparaturen.
-  StarSystem buildSystem(String id) => applyConstructions(galaxy.build(id), constructions, galaxy);
+  StarSystem buildSystem(String id) => applyConstructions(galaxy.build(id), constructions, galaxy, localOwner: playerId);
 
   bool get _buildAllowedHere => !inTutorialSystem;
 
@@ -231,6 +231,7 @@ extension VoidTraderSpaceBuild on VoidTraderGame {
       delivered += amount;
     }
     site.missing.removeWhere((_, v) => v <= 0);
+    if (delivered > 0) site.updatedAt = DateTime.now().millisecondsSinceEpoch;
     if (site.complete) {
       _completeConstruction(site);
       return true;
@@ -280,17 +281,36 @@ extension VoidTraderSpaceBuild on VoidTraderGame {
     showSpaceBuild.value = !showSpaceBuild.value;
   }
 
-  List<Map<String, Object?>> constructionsToJson() => [for (final c in constructions) c.toJson()];
+  List<Map<String, Object?>> constructionsToJson() => constructionLog.toJson();
 
   void restoreConstructionsFromJson(List<dynamic> raw) {
     constructions
       ..clear()
-      ..addAll([
-        for (final entry in raw)
-          if (entry is Map) ?SpaceConstruction.fromJson(entry.cast<String, dynamic>()),
-      ]);
-    for (final c in constructions) {
+      ..addAll(ConstructionLog.decode(raw));
+    _linkBuiltGates(constructions);
+  }
+
+  void _linkBuiltGates(Iterable<SpaceConstruction> list) {
+    for (final c in list) {
       if (c.kind == ConstructionKind.gate && c.complete && c.target != null) galaxy.addLink(c.systemId, c.target!);
     }
+  }
+
+  /// Eigene Bauten, die seit [since] (ms) neu sind — zum Hochladen auf einen
+  /// späteren Galaxie-Server (Etappe 6).
+  List<Map<String, Object?>> exportConstructions({int since = 0}) => [
+    for (final c in constructionLog.changesSince(since, ownerId: playerId)) c.toJson(),
+  ];
+
+  /// Übernimmt Bauten anderer Spieler; das aktuelle System wird neu gebaut,
+  /// wenn sie es betreffen. Gibt die Zahl der neuen/geänderten Einträge
+  /// zurück.
+  int importConstructions(List<dynamic> raw) {
+    final changed = constructionLog.merge(ConstructionLog.decode(raw));
+    _linkBuiltGates(changed);
+    _systemCache.clear();
+    final here = space.system.id;
+    if (changed.any((c) => c.systemId == here || c.target == here)) _rebuildCurrentSystem();
+    return changed.length;
   }
 }
