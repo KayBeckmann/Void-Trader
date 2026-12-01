@@ -782,8 +782,15 @@ extension VoidTraderSpace on VoidTraderGame {
     return 'bei ${nearest.name}';
   }
 
+  /// Markt, Treibstoff und Sortiment der angedockten Station (Rolle aus
+  /// dem Systemgenerator, im Startsystem feste Tabellen).
+  StationProfile? get dockedProfile {
+    final station = space.dockedStation;
+    return station == null ? null : stationProfileFor(station.id, role: station.role);
+  }
+
   /// Treibstoffpreis an der angedockten Station.
-  int get fuelPriceHere => stationFuelPriceFor(space.dockedAt ?? '');
+  int get fuelPriceHere => dockedProfile?.fuelPrice ?? stationFuelPriceFor('');
 
   /// Tankt an der angedockten Station voll (so weit die Credits reichen).
   /// Gibt die getankte Menge zurück.
@@ -812,7 +819,7 @@ extension VoidTraderSpace on VoidTraderGame {
   }
 
   /// Markt der angedockten Station, oder `null`.
-  StationMarket? get dockedMarket => space.dockedAt == null ? null : stationMarketFor(space.dockedAt!);
+  StationMarket? get dockedMarket => dockedProfile?.market;
 
   /// Kauft [amount] Einheiten [resource] an der angedockten Station in den
   /// Frachtraum. Gibt die gekaufte Menge zurück (weniger, wenn Credits oder

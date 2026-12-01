@@ -13,4 +13,5 @@ export 'src/ship_loadout.dart';
 export 'src/ship_modules.dart';
 export 'src/space_loot.dart';
 export 'src/station_market.dart';
+export 'src/station_profile.dart';
 export 'src/tech_tree.dart';

@@ -100,6 +100,11 @@ class CelestialBody implements Orbiting {
   /// Tor des Tutorial-Systems (Systemfehler, Roadmap Galaxie 01.12.2026).
   final String? leadsTo;
 
+  /// Bei Stationen in der Galaxie: Rolle (`trade`, `mining`, `shipyard`,
+  /// `military`, `research`, `agri`, `derelict`) — Markt und Sortiment
+  /// legt vt_content fest. `null` bei den Stationen des Startsystems.
+  final String? role;
+
   CelestialBody({
     required this.id,
     required this.name,
@@ -113,6 +118,7 @@ class CelestialBody implements Orbiting {
     this.orbitsAround,
     this.orbitPeriod,
     this.leadsTo,
+    this.role,
   }) : startX = x,
        startY = y;
 

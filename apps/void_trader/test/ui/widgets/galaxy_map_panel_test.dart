@@ -12,7 +12,8 @@ void main() {
       ),
     );
     expect(find.textContaining('du bist in Vesta'), findsOneWidget);
-    expect(find.textContaining('Allianz'), findsOneWidget);
+    expect(find.textContaining('Allianz — volle'), findsOneWidget);
+    expect(find.textContaining('Grenzsystem'), findsOneWidget);
     await tester.tap(find.text('System'));
     expect(system, isTrue);
   });

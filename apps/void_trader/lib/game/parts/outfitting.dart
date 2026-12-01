@@ -152,7 +152,7 @@ extension VoidTraderOutfitting on VoidTraderGame {
   bool buyModule(String moduleId) {
     final station = space.dockedStation;
     final module = moduleById(moduleId);
-    if (!inSpace || station == null || module == null || !module.soldAt.contains(station.id)) {
+    if (!inSpace || station == null || module == null || !(dockedProfile?.sellsModule(module) ?? false)) {
       feedbackMessage.value = 'Das gibt es hier nicht.';
       return false;
     }
@@ -185,7 +185,7 @@ extension VoidTraderOutfitting on VoidTraderGame {
   bool buyHull(String hullId) {
     final station = space.dockedStation;
     final hull = hullById(hullId);
-    if (!inSpace || station == null || hull == null || !hull.soldAt.contains(station.id)) {
+    if (!inSpace || station == null || hull == null || !(dockedProfile?.sellsHull(hull) ?? false)) {
       feedbackMessage.value = 'Diesen Rumpf gibt es hier nicht.';
       return false;
     }
@@ -288,13 +288,13 @@ extension VoidTraderOutfitting on VoidTraderGame {
                 ),
             ]
           : [
-              for (final module in shipModules.where((m) => m.soldAt.contains(station.id)))
+              for (final module in shipModules.where((m) => dockedProfile?.sellsModule(m) ?? false))
                 OutfitOffer(id: module.id, label: module.label, summary: module.summary, cost: '${module.price} Credits', affordable: credits >= module.price),
             ],
       hullsForSale: workshop
           ? const []
           : [
-              for (final hull in hulls.where((h) => h.soldAt.contains(station.id)))
+              for (final hull in hulls.where((h) => dockedProfile?.sellsHull(h) ?? false))
                 OutfitOffer(
                   id: hull.id,
                   label: 'Rumpf ${hull.name}',

@@ -29,7 +29,23 @@ class GalaxySystem {
   final double y;
   final int seed;
 
-  const GalaxySystem({required this.id, required this.name, required this.zone, required this.x, required this.y, required this.seed});
+  /// Kurzbeschreibung für die Galaxiekarte.
+  final String description;
+
+  /// Rollen der Stationen in dieser Reihenfolge (Allianz-Systeme sind so
+  /// von Hand gestaltet); weitere Stationen handeln (`trade`).
+  final List<String> stationRoles;
+
+  const GalaxySystem({
+    required this.id,
+    required this.name,
+    required this.zone,
+    required this.x,
+    required this.y,
+    required this.seed,
+    this.description = '',
+    this.stationRoles = const [],
+  });
 
   double distanceTo(GalaxySystem other) => math.sqrt((x - other.x) * (x - other.x) + (y - other.y) * (y - other.y));
 }
@@ -55,7 +71,15 @@ class Galaxy {
   /// Hier landet man nach dem Systemfehler: am Rand des Allianz-Raums.
   static const String arrivalId = 'vesta';
 
-  static const List<String> _allianceNames = ['Vesta', 'Aurelia', 'Helion', 'Castor', 'Meridian'];
+  /// Die fünf Allianz-Systeme, von Hand gestaltet: Charakter und
+  /// Stationen (Roadmap Galaxie, Etappe 2).
+  static const List<({String name, String description, List<String> roles})> _alliance = [
+    (name: 'Vesta', description: 'Grenzsystem der Allianz — Anlaufstelle für Gestrandete', roles: ['trade', 'shipyard', 'agri']),
+    (name: 'Aurelia', description: 'Sitz des Allianzrats, größter Handelsplatz', roles: ['trade', 'research', 'trade', 'agri']),
+    (name: 'Helion', description: 'Industriesystem mit Werften und Hütten', roles: ['shipyard', 'trade', 'shipyard']),
+    (name: 'Castor', description: 'Flottenstützpunkt der Allianz', roles: ['military', 'trade', 'military']),
+    (name: 'Meridian', description: 'Forschungssystem am Kern', roles: ['research', 'agri', 'trade']),
+  ];
   static const List<String> _freeNames = ['Kessel', 'Dunmore', 'Rost', 'Halde', 'Ashby', 'Tarn', 'Brack', 'Morrow'];
 
   /// Ringe der unerkundeten Systeme: Abstand zur Mitte und Anzahl.
@@ -74,9 +98,20 @@ class Galaxy {
     ({double x, double y}) at(double radius, double angle) => (x: math.sin(angle) * radius, y: -math.cos(angle) * radius);
 
     final alliance = <GalaxySystem>[];
-    for (final (i, name) in _allianceNames.indexed) {
-      final p = at(9, 2 * math.pi * i / _allianceNames.length);
-      alliance.add(GalaxySystem(id: name.toLowerCase(), name: name, zone: SystemZone.alliance, x: p.x, y: p.y, seed: seed * 31 + i));
+    for (final (i, design) in _alliance.indexed) {
+      final p = at(9, 2 * math.pi * i / _alliance.length);
+      alliance.add(
+        GalaxySystem(
+          id: design.name.toLowerCase(),
+          name: design.name,
+          zone: SystemZone.alliance,
+          x: p.x,
+          y: p.y,
+          seed: seed * 31 + i,
+          description: design.description,
+          stationRoles: design.roles,
+        ),
+      );
     }
     for (var i = 0; i < alliance.length; i++) {
       link(alliance[i].id, alliance[(i + 1) % alliance.length].id);
@@ -85,7 +120,18 @@ class Galaxy {
     final free = <GalaxySystem>[];
     for (final (i, name) in _freeNames.indexed) {
       final p = at(22, 2 * math.pi * (i + 0.5) / _freeNames.length);
-      free.add(GalaxySystem(id: name.toLowerCase(), name: name, zone: SystemZone.free, x: p.x, y: p.y, seed: seed * 37 + i));
+      free.add(
+        GalaxySystem(
+          id: name.toLowerCase(),
+          name: name,
+          zone: SystemZone.free,
+          x: p.x,
+          y: p.y,
+          seed: seed * 37 + i,
+          description: 'Freies System — die Infrastruktur verfällt',
+          stationRoles: const ['derelict', 'derelict'],
+        ),
+      );
     }
     for (var i = 0; i < free.length; i++) {
       link(free[i].id, free[(i + 1) % free.length].id);
@@ -100,11 +146,13 @@ class Galaxy {
         final angle = 2 * math.pi * (i + 0.5 + (random.nextDouble() - 0.5) * 0.6) / ring.count;
         final p = at(ring.radius + (random.nextDouble() - 0.5) * 5, angle);
         number += 1 + random.nextInt(90);
-        unexplored.add(GalaxySystem(id: 'ux-$number', name: 'UX-$number', zone: SystemZone.unexplored, x: p.x, y: p.y, seed: seed * 41 + number));
+        unexplored.add(
+          GalaxySystem(id: 'ux-$number', name: 'UX-$number', zone: SystemZone.unexplored, x: p.x, y: p.y, seed: seed * 41 + number, description: 'Unerkundet'),
+        );
       }
     }
 
-    const tutorial = GalaxySystem(id: tutorialId, name: 'Kepler-9', zone: SystemZone.tutorial, x: 74, y: -58, seed: 9);
+    const tutorial = GalaxySystem(id: tutorialId, name: 'Kepler-9', zone: SystemZone.tutorial, x: 74, y: -58, seed: 9, description: 'Tutorial-System, weit ab');
     systems
       ..add(tutorial)
       ..addAll(alliance)
@@ -142,6 +190,26 @@ class Galaxy {
     return generateSystem(info, neighbours(id));
   }
 }
+
+String _stationName(String role, String near) => switch (role) {
+  'trade' => 'Handelsstation $near',
+  'shipyard' => 'Werft $near',
+  'military' => 'Garnison $near',
+  'research' => 'Forschungsstation $near',
+  'agri' => 'Agrarring $near',
+  'mining' => 'Außenposten $near',
+  _ => 'Station $near',
+};
+
+String _stationDescription(String role) => switch (role) {
+  'trade' => 'Handel, Treibstoff, Grundausstattung',
+  'shipyard' => 'Rümpfe und Module bis Mk II',
+  'military' => 'Allianz-Garnison: Waffen und Schilde',
+  'research' => 'Radar, Sammler, kauft Kristall',
+  'agri' => 'Billige Nahrung',
+  'mining' => 'Kauft Erz und Kristall, Bergbau-Module',
+  _ => 'Heruntergekommen: teurer Treibstoff, wenig Ware',
+};
 
 const List<String> _roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 
@@ -192,6 +260,26 @@ StarSystem generateSystem(GalaxySystem info, List<GalaxySystem> neighbours) {
   };
   var orbit = 1700 + random.nextDouble() * 300;
   var stationNumber = 0;
+  var roleIndex = 0;
+  final roles = info.stationRoles;
+  String nextRole() => roleIndex < roles.length ? roles[roleIndex++] : (zone == SystemZone.free ? 'derelict' : 'trade');
+
+  CelestialBody station({required String role, required String near, required double x, required double y, String? orbitsAround, double? period}) {
+    stationNumber++;
+    return CelestialBody(
+      id: '$id-station-$stationNumber',
+      name: _stationName(role, near),
+      type: CelestialBodyType.station,
+      x: x,
+      y: y,
+      radius: role == 'mining' ? 40 : 44,
+      variant: role == 'mining' || role == 'derelict' ? 1 : 0,
+      orbitsAround: orbitsAround,
+      orbitPeriod: period,
+      role: role,
+      description: _stationDescription(role),
+    );
+  }
 
   ({double x, double y}) place(double radius, double angle) => (x: math.sin(angle) * radius, y: -math.cos(angle) * radius);
 
@@ -202,21 +290,8 @@ StarSystem generateSystem(GalaxySystem info, List<GalaxySystem> neighbours) {
       if (withRings) rings.add(OrbitLaneSpec(id: '$id-belt-ring', name: 'Gürtel-Ring', shortName: 'Gürtel', radius: orbit));
       if (stationsLeft > 0 && random.nextBool()) {
         stationsLeft--;
-        stationNumber++;
         final p = place(orbit + 250, random.nextDouble() * 2 * math.pi);
-        bodies.add(
-          CelestialBody(
-            id: '$id-station-$stationNumber',
-            name: 'Außenposten ${info.name}',
-            type: CelestialBodyType.station,
-            x: p.x,
-            y: p.y,
-            radius: 40,
-            variant: 1,
-            orbitPeriod: period,
-            description: zone == SystemZone.free ? 'Verfallener Bergbau-Außenposten' : 'Bergbau-Außenposten im Gürtel',
-          ),
-        );
+        bodies.add(station(role: zone == SystemZone.free ? 'derelict' : 'mining', near: 'Gürtel ${info.name}', x: p.x, y: p.y, period: period));
       }
       orbit += 1700 + random.nextDouble() * 500;
     }
@@ -287,26 +362,14 @@ StarSystem generateSystem(GalaxySystem info, List<GalaxySystem> neighbours) {
       rings.add(OrbitLaneSpec(id: '$planetId-ring', name: '$name-Ring', shortName: name, radius: orbit - clearance));
     }
 
-    // Stationen: Allianz an jedem zweiten Planeten, frei nur wenige. Gleiche
-    // Umlaufzeit wie der Planet — die Station bleibt neben ihm.
-    final wantsStation = zone == SystemZone.alliance ? i.isOdd || i == 0 : random.nextDouble() < 0.5;
-    if (stationsLeft > 0 && wantsStation && !gas) {
+    // Stationen: Allianz nach dem Entwurf des Systems an den inneren
+    // Planeten, frei nur wenige. Gleiche Umlaufzeit wie der Planet — die
+    // Station bleibt neben ihm, bei Gasriesen außerhalb der Monde.
+    final wantsStation = zone == SystemZone.alliance ? roleIndex < roles.length : random.nextDouble() < 0.5;
+    if (stationsLeft > 0 && wantsStation) {
       stationsLeft--;
-      stationNumber++;
-      final q = place(orbit + radius + 260, angle);
-      bodies.add(
-        CelestialBody(
-          id: '$id-station-$stationNumber',
-          name: zone == SystemZone.alliance ? 'Allianzstation $name' : 'Station $name',
-          type: CelestialBodyType.station,
-          x: q.x,
-          y: q.y,
-          radius: 44,
-          orbitsAround: planetId,
-          orbitPeriod: period,
-          description: zone == SystemZone.alliance ? 'Allianz: Markt, Treibstoff' : 'Heruntergekommene Station',
-        ),
-      );
+      final q = place(orbit + math.max(radius + 260, clearance + 120), angle);
+      bodies.add(station(role: nextRole(), near: name, x: q.x, y: q.y, orbitsAround: planetId, period: period));
     }
     orbit += (gas ? 2400 : 1500) + random.nextDouble() * 1000;
   }
@@ -316,19 +379,7 @@ StarSystem generateSystem(GalaxySystem info, List<GalaxySystem> neighbours) {
     final planet = bodies.firstWhere((b) => b.type == CelestialBodyType.planet);
     final r = math.sqrt(planet.x * planet.x + planet.y * planet.y);
     final q = place(r + planet.radius + 260, math.atan2(planet.x, -planet.y));
-    bodies.add(
-      CelestialBody(
-        id: '$id-station-1',
-        name: 'Station ${planet.name}',
-        type: CelestialBodyType.station,
-        x: q.x,
-        y: q.y,
-        radius: 44,
-        orbitsAround: planet.id,
-        orbitPeriod: planet.orbitPeriod,
-        description: 'Heruntergekommene Station',
-      ),
-    );
+    bodies.add(station(role: nextRole(), near: planet.name, x: q.x, y: q.y, orbitsAround: planet.id, period: planet.orbitPeriod));
   }
 
   // Fundorte: draußen mehr Wracks als im Allianz-Raum.
