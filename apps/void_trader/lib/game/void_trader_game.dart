@@ -35,6 +35,7 @@ part 'parts/daily_life.dart';
 part 'parts/drones.dart';
 part 'parts/expedition.dart';
 part 'parts/freight.dart';
+part 'parts/galaxy.dart';
 part 'parts/interaction.dart';
 part 'parts/logistics.dart';
 part 'parts/outfitting.dart';
@@ -318,10 +319,22 @@ class VoidTraderGame extends FlameGame
 
   /// Flugszene: Startsystem, Schiffsposition, Andockstatus (siehe
   /// [VoidTraderSpace]).
-  final SpaceState space;
+  SpaceState space;
+
+  /// Die Galaxie (Roadmap Galaxie 01.12.2026) — für alle Spieler gleich.
+  final Galaxy galaxy = Galaxy.standard();
+
+  /// Gespeicherter Zustand verlassener Systeme (siehe [VoidTraderGalaxy]).
+  final Map<String, Map<String, dynamic>> systemStates = {};
+
+  /// Systeme, in denen man schon war (Galaxiekarte).
+  final Set<String> visitedSystems = {Galaxy.tutorialId};
+
+  /// Zum Nachschlagen gebaute Systeme (Körper fremder Systeme).
+  final Map<String, StarSystem> _systemCache = {};
 
   /// Flame-Welt der Flugszene; die Kamera schaltet zwischen [world] und ihr.
-  late final SpaceWorld spaceWorld;
+  late SpaceWorld spaceWorld;
 
   /// Flugtutorial — startet beim ersten Abheben.
   final TutorialState spaceTutorial = TutorialState(steps: spaceTutorialSteps)..dismissed = true;
@@ -526,35 +539,7 @@ class VoidTraderGame extends FlameGame
       ),
     ]);
 
-    spaceWorld = SpaceWorld(
-      system: space.system,
-      asteroids: space.asteroids,
-      lanes: space.network,
-      laneTravel: () => space.laneTravel,
-      flight: space.flight,
-      input: space.input,
-      visibleRect: () => camera.visibleWorldRect,
-      cameraCenter: () => camera.viewfinder.position,
-      isActive: () => inSpace && _modeSwitchFrame != _frame,
-      onAction: _handleSpaceAction,
-      sputtering: () => outOfFuel,
-      navTargetId: () => space.navTargetId,
-      onToolHeld: (held) => space.toolHeld = held,
-      onFireHeld: (held) => space.firing = held,
-      combat: space.combat,
-      laserFlashes: () => space.laserFlashes,
-      explosions: () => space.explosions,
-      drones: () => space.drones,
-      shieldFlash: () => space.shieldFlash,
-      beam: () {
-        final target = space.beamTarget;
-        return target == null ? null : (x: target.x, y: target.y, gas: space.beam == ToolBeam.gas);
-      },
-      siteVisible: siteVisible,
-      siteLooted: (site) => space.lootedSites.contains(site.id),
-      tutorialTarget: () => inSpace ? tutorialTargetPosition : null,
-      freighters: () => flyingFreighters,
-    );
+    spaceWorld = _createSpaceWorld();
     await add(spaceWorld);
 
     _updateCamera();

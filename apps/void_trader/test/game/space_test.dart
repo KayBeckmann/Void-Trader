@@ -261,11 +261,12 @@ void main() {
       expect(game.buyAtStation(Resource.crystal, 1), 0, reason: 'Kristall verkauft die Handelsstation nicht');
     });
 
-    test('Gasriese und Sternentor geben Hinweise, fremde Planeten bieten Landen an', () async {
+    test('Gasriese und Sternentor (erst Warnung) geben Hinweise, fremde Planeten bieten Landen an', () async {
       final game = await gameInSpace();
       placeShipNear(game, 'stargate');
-      expect(game.spaceInteract(), isFalse);
-      expect(game.feedbackMessage.value, contains('Gate-Lizenz'));
+      expect(game.spaceInteract(), isTrue);
+      expect(game.feedbackMessage.value, contains('keinen Rückweg'));
+      expect(game.space.system.id, Galaxy.tutorialId);
       placeShipNear(game, 'titanor');
       expect(game.spaceInteract(), isFalse);
       expect(game.feedbackMessage.value, contains('Gas-Sammler'));
@@ -522,6 +523,83 @@ void main() {
       expect(restored.space.system.time, closeTo(game.space.system.time, 1e-6));
       expect(restored.space.system.homePlanet.x, closeTo(game.space.system.homePlanet.x, 1e-6));
       expect(restored.spaceTutorial.stepIndex, game.spaceTutorial.stepIndex);
+    });
+  });
+
+  group('Galaxie (Roadmap 01.12.2026)', () {
+    /// Schiff direkt vor das Tor [gate] stellen.
+    void placeAtGate(VoidTraderGame game, CelestialBody gate) {
+      game.space.flight
+        ..x = gate.x - 140
+        ..y = gate.y
+        ..vx = 0
+        ..vy = 0;
+    }
+
+    Future<VoidTraderGame> gameAfterFault() async {
+      final game = await gameInSpace();
+      game.inventory.add(Resource.credits, 5000);
+      game.ship.cargo.add(Resource.ore, 20);
+      game.moduleStorage.add('laser_s1');
+      placeAtGate(game, game.space.system.body('stargate')!);
+      expect(game.spaceInteractionHint, contains('unkalibriert'));
+      expect(game.spaceInteract(), isTrue);
+      expect(game.feedbackMessage.value, contains('keinen Rückweg'));
+      expect(game.space.system.id, Galaxy.tutorialId, reason: 'erst die Warnung');
+      expect(game.spaceInteract(), isTrue);
+      expect(game.inSystemFault, isTrue);
+      fly(game, GalaxyStart.faultSeconds + 0.5);
+      return game;
+    }
+
+    test('Tutorial-Tor: Warnung, Systemfehler, Ankunft im Allianz-Raum mit festem Neustart', () async {
+      final game = await gameAfterFault();
+      expect(game.inSystemFault, isFalse);
+      expect(game.space.system.id, Galaxy.arrivalId);
+      expect(game.currentGalaxySystem.zone, SystemZone.alliance);
+      expect(game.loadout.slots, ShipLoadout.starter().slots);
+      expect(game.moduleStorage, isEmpty);
+      expect(game.inventory.count(Resource.credits), GalaxyStart.credits);
+      expect(game.ship.cargo.count(Resource.ore), 0);
+      expect(game.ship.cargo.count(Resource.fuel), Ship.fuelCapacity);
+      expect(game.spaceTutorial.dismissed, isTrue);
+      // Weit weg von jedem Tor — es gibt keinen Rückweg nach Kepler-9.
+      for (final gate in game.space.system.bodies.where((b) => b.type == CelestialBodyType.stargate)) {
+        expect(gate.distanceTo(game.space.flight.x, game.space.flight.y), greaterThan(1500));
+        expect(gate.leadsTo, isNot(Galaxy.tutorialId));
+      }
+      expect(game.galaxy.neighbours(Galaxy.arrivalId).map((s) => s.id), isNot(contains(Galaxy.tutorialId)));
+    });
+
+    test('Tore im Allianz-Raum: Sprung hin und zurück, Fundorte bleiben durchsucht', () async {
+      final game = await gameAfterFault();
+      game.space.lootedSites.add('vesta-wreck-x');
+      final gate = game.space.system.bodies.firstWhere((b) => b.type == CelestialBodyType.stargate);
+      final target = gate.leadsTo!;
+      placeAtGate(game, gate);
+      expect(game.spaceInteractionHint, contains('Sprung'));
+      expect(game.spaceInteract(), isTrue);
+      expect(game.space.system.id, target);
+      final back = game.space.system.bodies.firstWhere((b) => b.leadsTo == Galaxy.arrivalId);
+      expect(back.distanceTo(game.space.flight.x, game.space.flight.y), lessThan(back.interactionRadius));
+      expect(game.visitedSystems, containsAll([Galaxy.arrivalId, target]));
+      fly(game, 1);
+      expect(game.spaceInteract(), isTrue);
+      expect(game.space.system.id, Galaxy.arrivalId);
+      expect(game.space.lootedSites, contains('vesta-wreck-x'));
+    });
+
+    test('nach dem Sprung: Spielstand merkt sich System und Zustand', () async {
+      final game = await gameAfterFault();
+      fly(game, 2, thrust: 1);
+      final save = SaveGame.capture(game);
+      final restored = await loadedGameAtOrigin();
+      SaveGame.restore(restored, Map<String, dynamic>.from(save));
+      expect(restored.space.system.id, Galaxy.arrivalId);
+      expect(restored.space.flight.x, closeTo(game.space.flight.x, 0.01));
+      expect(restored.visitedSystems, contains(Galaxy.arrivalId));
+      expect(restored.systemStates.keys, contains(Galaxy.tutorialId));
+      expect(restored.inventory.count(Resource.credits), GalaxyStart.credits);
     });
   });
 }

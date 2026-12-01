@@ -302,7 +302,7 @@ extension VoidTraderExpedition on VoidTraderGame {
   /// Siedlung zu einer gespeicherten ID (Heimatwelt oder Landezone).
   Settlement? settlementForId(String id) {
     if (id == Settlement.homeId) return home;
-    final body = space.system.body(id);
+    final body = galaxyBody(id);
     if (body == null || (body.type != CelestialBodyType.planet && body.type != CelestialBodyType.moon)) return null;
     return _ensureExpedition(body).settlement;
   }
