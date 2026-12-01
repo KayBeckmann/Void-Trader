@@ -96,6 +96,11 @@ class StarSystem {
   /// Systemzeit in Sekunden (Stand der Umläufe).
   double time = 0;
 
+  /// Brüchige Infrastruktur: ausgefallene Ausstiege und unterbrochene
+  /// Abschnitte der Reiserouten (siehe [LaneNetwork.brokenExits]).
+  final Set<String> brokenExits;
+  final Set<String> brokenSegments;
+
   StarSystem({
     this.id = 'system',
     required this.name,
@@ -106,7 +111,10 @@ class StarSystem {
     this.sites = const [],
     this.trainingRange,
     this.boundaryRadius = 15000,
-  });
+    Set<String>? brokenExits,
+    Set<String>? brokenSegments,
+  }) : brokenExits = brokenExits ?? {},
+       brokenSegments = brokenSegments ?? {};
 
   /// Der Heimatplanet — genau einer pro Startsystem. Wirft, statt still
   /// `null` zu liefern, wenn ein System diese Regel verletzt.
@@ -188,6 +196,8 @@ class StarSystem {
         for (final id in gateLanesTo)
           if (body(id) case final gate?) (id: gate.id, x: gate.startX, y: gate.startY, radius: gate.radius, name: gate.name),
       ],
+      brokenExits: brokenExits,
+      brokenSegments: brokenSegments,
     );
   }
 

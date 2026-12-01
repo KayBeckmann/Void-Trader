@@ -58,11 +58,23 @@ class LaneLayerComponent extends Component {
       final riding = active?.lane == lane;
       const spacing = 48.0;
       final shift = riding ? (_time * 160 * active!.direction) % spacing : 0.0;
-      _dot.color = riding ? const Color(0xCC76E4FF) : const Color(0xAA43E1B3);
+      final normal = riding ? const Color(0xCC76E4FF) : const Color(0xAA43E1B3);
+      // Unterbrochene Abschnitte (Etappe 3): rote, lückenhafte Punkte.
+      final broken = [
+        for (final exit in lane.exits)
+          if (lanes.segmentBroken(lane, exit, 1))
+            if (lanes.nextExitAfter(lane, exit, 1) case final next?) (from: exit.s, length: lane.travelDistance(exit.s, next.s, 1)),
+      ];
+      var index = 0;
       for (var s = (from / spacing).floor() * spacing + shift; s <= to; s += spacing) {
+        index++;
         if (!lane.closed && (s < 0 || s > lane.length)) continue;
-        final p = lane.pointAt(wrap(s));
+        final at = wrap(s);
+        final p = lane.pointAt(at);
         if (!view.contains(Offset(p.x, p.y))) continue;
+        final damaged = broken.any((b) => lane.travelDistance(b.from, at, 1) <= b.length);
+        if (damaged && index % 3 != 0) continue;
+        _dot.color = damaged ? const Color(0xCCE44537) : normal;
         canvas.drawRect(Rect.fromLTWH((p.x / spacePixel).roundToDouble() * spacePixel, (p.y / spacePixel).roundToDouble() * spacePixel, spacePixel, spacePixel), _dot);
       }
 
@@ -78,9 +90,12 @@ class LaneLayerComponent extends Component {
         drawRing(s);
       }
       // Ausstiege: leuchtender Hof unter dem Ring.
-      _glow.color = Color.fromRGBO(67, 225, 179, 0.16 + 0.06 * math.sin(_time * 2.4));
       for (final exit in lane.exits) {
         if (!view.contains(Offset(exit.x, exit.y))) continue;
+        // Ausgefallene Ausstiege flackern rot.
+        _glow.color = lanes.exitBroken(lane, exit)
+            ? Color.fromRGBO(228, 69, 55, 0.18 + 0.14 * (math.sin(_time * 11) > 0.3 ? 1 : 0))
+            : Color.fromRGBO(67, 225, 179, 0.16 + 0.06 * math.sin(_time * 2.4));
         canvas.drawCircle(Offset(exit.x, exit.y), 34, _glow);
         drawRing(exit.s);
       }

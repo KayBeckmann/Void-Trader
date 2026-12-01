@@ -121,4 +121,55 @@ void main() {
       });
     }
   });
+
+  group('Brüchige Infrastruktur (Etappe 3)', () {
+    final free = galaxy.systems.where((s) => s.zone == SystemZone.free).toList();
+
+    test('freie Systeme haben ausgefallene Ausstiege, Allianz-Systeme nicht', () {
+      final brokenTotal = free.map((s) => galaxy.build(s.id).brokenExits.length).fold(0, (a, b) => a + b);
+      expect(brokenTotal, greaterThan(free.length));
+      for (final s in galaxy.systems.where((s) => s.zone == SystemZone.alliance)) {
+        final system = galaxy.build(s.id);
+        expect(system.brokenExits, isEmpty);
+        expect(system.brokenSegments, isEmpty);
+      }
+    });
+
+    test('der Autopilot meidet Unterbrechungen und steigt nie an ausgefallenen Ausstiegen aus', () {
+      for (final info in free) {
+        final system = galaxy.build(info.id);
+        final network = system.buildLanes();
+        for (final lane in network.rings) {
+          for (final exit in lane.exits) {
+            if (network.nodeBroken(exit.node)) continue;
+            for (final target in system.bodies.where((b) => b.type != CelestialBodyType.star)) {
+              final legs = network.plan(node: exit.node, targetX: target.x, targetY: target.y, targetRadius: target.interactionRadius);
+              for (final leg in legs) {
+                var at = leg.from;
+                while (at != leg.to) {
+                  expect(network.segmentBroken(leg.lane, at, leg.direction), isFalse, reason: '${info.id} ${leg.lane.id}');
+                  at = network.nextExitAfter(leg.lane, at, leg.direction)!;
+                }
+              }
+              if (legs.isNotEmpty) expect(network.nodeBroken(legs.last.to.node), isFalse);
+            }
+          }
+        }
+      }
+    });
+
+    test('breakAhead hält vor der Unterbrechung; Reparatur gibt den Weg frei', () {
+      final info = free.firstWhere((s) => galaxy.build(s.id).brokenSegments.any((k) => k.contains('-ring@')));
+      final system = galaxy.build(info.id);
+      final network = system.buildLanes();
+      final key = system.brokenSegments.firstWhere((k) => k.contains('-ring@'));
+      final lane = network.lane(key.split('@').first)!;
+      final index = int.parse(key.split('@').last);
+      final before = lane.exits[index];
+      final start = lane.exits[(index - 2) % lane.exits.length];
+      expect(network.breakAhead(lane, start.s, 1), before);
+      system.brokenSegments.remove(key);
+      expect(network.breakAhead(lane, start.s, 1), isNull, reason: 'Netz und System teilen die Menge');
+    });
+  });
 }

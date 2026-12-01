@@ -37,6 +37,7 @@ part 'parts/expedition.dart';
 part 'parts/freight.dart';
 part 'parts/galaxy.dart';
 part 'parts/interaction.dart';
+part 'parts/lane_repair.dart';
 part 'parts/logistics.dart';
 part 'parts/outfitting.dart';
 part 'parts/power.dart';

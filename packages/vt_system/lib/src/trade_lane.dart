@@ -216,7 +216,16 @@ class LaneNetwork {
   /// Orte der Ausstiege; [LaneExit.node] zeigt hier hinein.
   final List<({double x, double y})> nodes;
 
-  const LaneNetwork(this.lanes, this.nodes);
+  /// Ausgefallene Ausstiege (`<Route>@<Index>`) und unterbrochene Abschnitte
+  /// (`<Route>@<Index>`: vom Ausstieg Index zum nächsten) — brüchige
+  /// Infrastruktur freier Systeme (Roadmap Galaxie, Etappe 3). Die Mengen
+  /// teilt sich das Netz mit seinem [StarSystem]; Reparaturen wirken sofort.
+  final Set<String> brokenExits;
+  final Set<String> brokenSegments;
+
+  LaneNetwork(this.lanes, this.nodes, {Set<String>? brokenExits, Set<String>? brokenSegments})
+    : brokenExits = brokenExits ?? {},
+      brokenSegments = brokenSegments ?? {};
 
   /// Mindestzahl Ausstiege je Ringbahn; größere Ringe bekommen mehr.
   static const int minExitsPerRing = 8;
@@ -232,7 +241,12 @@ class LaneNetwork {
   /// Baut das Netz aus den Ringbahnen [rings] (innen nach außen) und je
   /// einer Tor-Route vom äußersten Ring zu jedem Tor in [gates] (Route
   /// `gate-route-<id>`).
-  factory LaneNetwork.build(List<OrbitLaneSpec> rings, {List<({String id, double x, double y, double radius, String name})> gates = const []}) {
+  factory LaneNetwork.build(
+    List<OrbitLaneSpec> rings, {
+    List<({String id, double x, double y, double radius, String name})> gates = const [],
+    Set<String>? brokenExits,
+    Set<String>? brokenSegments,
+  }) {
     final nodes = <({double x, double y})>[];
     final lanes = <TradeLane>[];
     final ringLanes = <RingLane>[];
@@ -304,7 +318,7 @@ class LaneNetwork {
         ..add(LaneExit(node: nodes.length - 1, s: lane.length, x: end.x, y: end.y));
       lanes.add(lane);
     }
-    return LaneNetwork(lanes, nodes);
+    return LaneNetwork(lanes, nodes, brokenExits: brokenExits, brokenSegments: brokenSegments);
   }
 
   TradeLane? lane(String id) {
@@ -323,6 +337,58 @@ class LaneNetwork {
   ];
 
   static double _normalize(double a) => a < 0 ? a + 2 * math.pi : a;
+
+  /// Schlüssel des Ausstiegs [exit] auf [lane].
+  static String exitKey(TradeLane lane, LaneExit exit) => '${lane.id}@${lane.exits.indexOf(exit)}';
+
+  /// Schlüssel des Abschnitts, den man von [from] in [direction] befährt.
+  static String segmentKey(TradeLane lane, LaneExit from, int direction) {
+    final index = lane.exits.indexOf(from);
+    final start = direction > 0 ? index : index - 1;
+    return '${lane.id}@${lane.closed ? start % lane.exits.length : start}';
+  }
+
+  /// Ob der Ausstieg [exit] auf [lane] ausgefallen ist.
+  bool exitBroken(TradeLane lane, LaneExit exit) => brokenExits.contains(exitKey(lane, exit));
+
+  /// Ob am Knoten [node] irgendein Ausstieg ausgefallen ist — dort kann
+  /// man weder ein-, aus- noch umsteigen.
+  bool nodeBroken(int node) {
+    if (brokenExits.isEmpty) return false;
+    for (final lane in lanes) {
+      for (final exit in lane.exits) {
+        if (exit.node == node && exitBroken(lane, exit)) return true;
+      }
+    }
+    return false;
+  }
+
+  /// Ob der Abschnitt hinter [from] in [direction] unterbrochen ist.
+  bool segmentBroken(TradeLane lane, LaneExit from, int direction) => brokenSegments.isNotEmpty && brokenSegments.contains(segmentKey(lane, from, direction));
+
+  /// Ausstiege von [lane] in Fahrtrichtung ab [position], nach Entfernung
+  /// (eine Runde; auf Speichen nur die vor einem).
+  List<({LaneExit exit, double distance})> exitsAhead(TradeLane lane, double position, int direction) {
+    final ahead = <({LaneExit exit, double distance})>[];
+    for (final exit in lane.exits) {
+      var d = lane.travelDistance(position, exit.s, direction);
+      if (lane.closed && d > lane.length - 0.5) d = 0;
+      if (d < -0.5) continue;
+      ahead.add((exit: exit, distance: math.max(0, d)));
+    }
+    return ahead..sort((a, b) => a.distance.compareTo(b.distance));
+  }
+
+  /// Ausstieg, an dem eine Fahrt auf [lane] ab [position] in [direction]
+  /// enden muss, weil der Abschnitt dahinter unterbrochen ist; `null`, wenn
+  /// der Weg frei ist.
+  LaneExit? breakAhead(TradeLane lane, double position, int direction) {
+    if (brokenSegments.isEmpty) return null;
+    for (final entry in exitsAhead(lane, position, direction)) {
+      if (segmentBroken(lane, entry.exit, direction)) return entry.exit;
+    }
+    return null;
+  }
 
   /// Abzweige am Knoten [node]: jede Route mit Ausstieg dort, in jeder
   /// Richtung, in der es weitergeht.
@@ -371,7 +437,7 @@ class LaneNetwork {
     final previous = <String, ({String from, TradeLane lane, int direction, LaneExit exit, LaneExit next})>{};
     final done = <String>{};
     var best = start;
-    var bestTotal = finish(node);
+    var bestTotal = nodeBroken(node) && lane != null ? double.infinity : finish(node);
 
     while (true) {
       String? current;
@@ -383,13 +449,16 @@ class LaneNetwork {
       done.add(current);
       final here = state[current]!;
       final g = cost[current]!;
-      final total = g + finish(here.node);
+      // An ausgefallenen Ausstiegen kann man nicht aussteigen.
+      final total = current != start && nodeBroken(here.node) ? double.infinity : g + finish(here.node);
       if (total < bestTotal) {
         bestTotal = total;
         best = current;
       }
       for (final branch in branchesAt(here.node)) {
         if (branch.lane == here.lane && branch.direction != here.direction) continue;
+        if (segmentBroken(branch.lane, branch.exit, branch.direction)) continue;
+        if (here.lane != null && branch.lane != here.lane && nodeBroken(here.node)) continue;
         final next = nextExitAfter(branch.lane, branch.exit, branch.direction)!;
         final step = branch.lane.travelDistance(branch.exit.s, next.s, branch.direction) + (here.lane != null && branch.lane != here.lane ? transferCost : 0);
         final target = key(next.node, branch.lane, branch.direction);

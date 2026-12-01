@@ -310,6 +310,10 @@ class _SystemMapPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5 / z;
     final exitPaint = Paint()..color = const Color(0xFF43E1B3);
+    final brokenPaint = Paint()
+      ..color = const Color(0xCCE44537)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3 / z;
     for (final lane in lanes.lanes) {
       switch (lane) {
         case RingLane(:final radius):
@@ -317,9 +321,24 @@ class _SystemMapPainter extends CustomPainter {
         case SpokeLane():
           canvas.drawLine(projection.toScreen(lane.startX, lane.startY), projection.toScreen(lane.endX, lane.endY), lanePaint);
       }
+      // Unterbrochene Abschnitte rot (Etappe 3).
+      for (final exit in lane.exits) {
+        if (!lanes.segmentBroken(lane, exit, 1)) continue;
+        final next = lanes.nextExitAfter(lane, exit, 1);
+        if (next == null) continue;
+        final length = lane.travelDistance(exit.s, next.s, 1);
+        final path = Path();
+        for (var i = 0; i <= 16; i++) {
+          final p = lane.pointAt((exit.s + length * i / 16) % lane.length);
+          final q = projection.toScreen(p.x, p.y);
+          i == 0 ? path.moveTo(q.dx, q.dy) : path.lineTo(q.dx, q.dy);
+        }
+        canvas.drawPath(path, brokenPaint);
+      }
     }
-    for (final node in lanes.nodes) {
-      canvas.drawCircle(projection.toScreen(node.x, node.y), 2 / z, exitPaint);
+    final brokenExitPaint = Paint()..color = const Color(0xFFE44537);
+    for (final (index, node) in lanes.nodes.indexed) {
+      canvas.drawCircle(projection.toScreen(node.x, node.y), (lanes.nodeBroken(index) ? 3 : 2) / z, lanes.nodeBroken(index) ? brokenExitPaint : exitPaint);
     }
 
     for (final body in system.bodies) {
