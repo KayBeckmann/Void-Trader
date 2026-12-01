@@ -78,9 +78,9 @@ class StarSystem {
   /// Ringbahnen (innen nach außen); Speichen verbinden benachbarte Ringe.
   final List<OrbitLaneSpec> laneRings;
 
-  /// Zu diesem Körper (dem Sternentor) führt eine Speiche vom äußersten
-  /// Ring, oder `null`.
-  final String? gateLaneTo;
+  /// Zu diesen Körpern (Sternentoren) führt je eine Tor-Route vom
+  /// äußersten Ring.
+  final List<String> gateLanesTo;
 
   /// Wracks und Anomalien.
   final List<SpaceSite> sites;
@@ -102,7 +102,7 @@ class StarSystem {
     required this.bodies,
     this.belts = const [],
     this.laneRings = const [],
-    this.gateLaneTo,
+    this.gateLanesTo = const [],
     this.sites = const [],
     this.trainingRange,
     this.boundaryRadius = 15000,
@@ -111,6 +111,14 @@ class StarSystem {
   /// Der Heimatplanet — genau einer pro Startsystem. Wirft, statt still
   /// `null` zu liefern, wenn ein System diese Regel verletzt.
   CelestialBody get homePlanet => bodies.firstWhere((body) => body.type == CelestialBodyType.homePlanet);
+
+  /// Der Heimatplanet, falls das System einen hat (nur das Startsystem).
+  CelestialBody? get homePlanetOrNull {
+    for (final body in bodies) {
+      if (body.type == CelestialBodyType.homePlanet) return body;
+    }
+    return null;
+  }
 
   /// Körper mit der [id], oder `null`.
   CelestialBody? body(String id) {
@@ -174,10 +182,12 @@ class StarSystem {
 
   /// Baut das Netz aus Ringbahnen und Speichen.
   LaneNetwork buildLanes() {
-    final gate = gateLaneTo == null ? null : body(gateLaneTo!);
     return LaneNetwork.build(
       laneRings,
-      gate: gate == null ? null : (x: gate.startX, y: gate.startY, radius: gate.radius, name: gate.name),
+      gates: [
+        for (final id in gateLanesTo)
+          if (body(id) case final gate?) (id: gate.id, x: gate.startX, y: gate.startY, radius: gate.radius, name: gate.name),
+      ],
     );
   }
 
@@ -221,7 +231,7 @@ StarSystem buildStarterSystem() => StarSystem(
   boundaryRadius: 15000,
   belts: const [AsteroidBelt(innerRadius: 5700, outerRadius: 6700, count: 460, seed: 9, period: _beltPeriod)],
   trainingRange: (x: 3940, y: -2275),
-  gateLaneTo: 'stargate',
+  gateLanesTo: const ['stargate'],
   laneRings: const [
     OrbitLaneSpec(id: 'ignis-ring', name: 'Ignis-Ring', shortName: 'Ignis', radius: 1750),
     // Innen an der Heimatwelt vorbei — außen liegt die Handelsstation.

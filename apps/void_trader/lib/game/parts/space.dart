@@ -27,6 +27,12 @@ class SpaceState {
   /// nicht solange die Taste gehalten wird.
   int laneTurnInput = 0;
 
+  /// Restzeit des Systemfehlers nach dem Tutorial-Tor (Sekunden, 0: keiner).
+  double faultTimer = 0;
+
+  /// Die Warnung am Tutorial-Tor wurde gezeigt; das nächste E springt.
+  bool gateWarned = false;
+
   /// Wie oft auf eine Route eingestiegen bzw. ausgestiegen wurde (Tutorial).
   int lanesEntered = 0;
   int lanesExited = 0;
@@ -158,6 +164,7 @@ extension VoidTraderSpace on VoidTraderGame {
 
   /// Ein Schritt der Flugszene.
   void _tickSpace(double dt) {
+    if (_tickSystemFault(dt)) return;
     final flight = space.flight;
     space.toolHintCooldown = math.max(0, space.toolHintCooldown - dt);
     _tickTools(dt);
@@ -584,8 +591,7 @@ extension VoidTraderSpace on VoidTraderGame {
         feedbackMessage.value = '${body.name}: Gas schöpfen kann man mit einem Gas-Sammler (Modul).';
         return false;
       case CelestialBodyType.stargate:
-        feedbackMessage.value = 'Sternentor: Gate-Lizenz erforderlich.';
-        return false;
+        return useStargate(body);
       case CelestialBodyType.star:
         return false;
     }
@@ -744,7 +750,10 @@ extension VoidTraderSpace on VoidTraderGame {
       CelestialBodyType.homePlanet => '[E] Landen: ${body.name}',
       CelestialBodyType.planet || CelestialBodyType.moon => '[E] Landen: ${body.name} (Landezone)',
       CelestialBodyType.gasGiant => '${body.name} — Gas-Sammler nötig',
-      CelestialBodyType.stargate => 'Sternentor — Gate-Lizenz erforderlich',
+      CelestialBodyType.stargate =>
+        body.leadsTo == null
+            ? (space.gateWarned ? '[E] SPRINGEN — kein Rückweg!' : '[E] Sternentor (unkalibriert)')
+            : '[E] Sprung: ${body.name}',
       CelestialBodyType.star => null,
     };
   }
@@ -899,6 +908,9 @@ extension VoidTraderSpace on VoidTraderGame {
     'docked': space.dockedAt,
     'nav': space.navTargetId,
     'orbitTime': space.system.time,
+    'system': space.system.id,
+    'systems': {...systemStates, space.system.id: _systemStateToJson(space)},
+    'visited': visitedSystems.toList(),
     'tutorial': spaceTutorial.toJson(),
     'looted': space.lootedSites.toList(),
     'discovered': space.discoveredSites.toList(),
@@ -910,6 +922,19 @@ extension VoidTraderSpace on VoidTraderGame {
 
   /// Stellt [spaceToJson] wieder her; war man im All, geht es dort weiter.
   void restoreSpaceFromJson(Map<String, dynamic> json) {
+    final systems = json['systems'];
+    systemStates.clear();
+    if (systems is Map) {
+      for (final entry in systems.entries) {
+        if (entry.value is Map) systemStates[entry.key as String] = (entry.value as Map).cast<String, dynamic>();
+      }
+    }
+    visitedSystems.addAll((json['visited'] as List? ?? const []).cast<String>());
+    final systemId = json['system'] as String?;
+    if (systemId != null && systemId != space.system.id && galaxy.system(systemId) != null) {
+      space = SpaceState(galaxy.build(systemId));
+      _replaceSpaceWorld();
+    }
     final orbitTime = (json['orbitTime'] as num?)?.toDouble();
     if (orbitTime != null) {
       space.system.advanceTo(orbitTime);

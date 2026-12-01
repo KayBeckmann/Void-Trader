@@ -170,6 +170,9 @@ extension VoidTraderFreight on VoidTraderGame {
 
   /// Ein Schritt für alle Transporter.
   void _tickFreighters(double dt) {
+    // Transporter fliegen im Kepler-9-System; dorthin führt nach dem
+    // Systemfehler kein Weg zurück — sie bleiben stehen.
+    if (!inTutorialSystem) return;
     for (final freighter in freighters) {
       _tickFreighter(freighter, dt);
     }
@@ -309,6 +312,7 @@ extension VoidTraderFreight on VoidTraderGame {
 
   /// Position und Winkel aller fliegenden Transporter (für die Flugszene).
   List<({double x, double y, double angle, int id})> get flyingFreighters => [
+    if (inTutorialSystem)
     for (final f in freighters)
       if (f.flying)
         if ((f.route ??= _routeFor(f)).segments.isNotEmpty)

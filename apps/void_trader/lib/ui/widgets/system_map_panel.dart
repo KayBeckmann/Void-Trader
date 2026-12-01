@@ -28,7 +28,11 @@ class SystemMapPanel extends StatelessWidget {
   final ValueChanged<String> onSelectBody;
   final VoidCallback onClose;
 
+  /// Wechselt zur Galaxiekarte; ohne Rückruf kein Knopf.
+  final VoidCallback? onShowGalaxy;
+
   const SystemMapPanel({
+    this.onShowGalaxy,
     super.key,
     required this.system,
     required this.shipX,
@@ -72,6 +76,7 @@ class SystemMapPanel extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (onShowGalaxy != null) TextButton.icon(onPressed: onShowGalaxy, icon: const Icon(Icons.blur_on, size: 16), label: const Text('Galaxie')),
                   IconButton(onPressed: onClose, icon: const Icon(Icons.close, color: VtColors.textPrimary), tooltip: 'Schließen'),
                 ],
               ),

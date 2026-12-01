@@ -10,6 +10,7 @@ export 'src/asteroid_field.dart';
 export 'src/celestial_body.dart';
 export 'src/combat.dart';
 export 'src/freight_route.dart';
+export 'src/galaxy.dart';
 export 'src/ship_flight.dart';
 export 'src/star_system.dart';
 export 'src/trade_lane.dart';

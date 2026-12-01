@@ -72,7 +72,7 @@ class SystemBodiesComponent extends Component {
           drawPixelSprite(canvas, images.gateCore, body.x, body.y, paint: _corePaint);
         default:
           final image = images.planets[body.id];
-          if (image != null) drawPixelSprite(canvas, image, body.x, body.y);
+          if (image != null) drawPixelSprite(canvas, image, body.x, body.y, scale: images.planetScales[body.id] ?? spacePixel);
       }
       if (body.id == target) {
         final r = body.radius + 14;
