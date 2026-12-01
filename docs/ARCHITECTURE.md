@@ -197,6 +197,17 @@ also weiter, während man fliegt.
   Handel, Agrar; Helion: Werft, Handel, Werft; Castor: Garnison, Handel,
   Garnison; Meridian: Forschung, Agrar, Handel). Freie Systeme haben
   verfallene Stationen.
+- **Brüchige Infrastruktur** (Etappe 3): In freien Systemen sind 20–40 %
+  der Ring-Ausstiege ausgefallen, manche Abschnitte unterbrochen
+  (`StarSystem.brokenExits/brokenSegments`, Schlüssel `<Route>@<Index>`,
+  vom Generator gesetzt; Tor-Routen und ihre Knoten bleiben heil). An
+  ausgefallenen Ausstiegen kann man weder ein-, aus- noch umsteigen; eine
+  Fahrt endet am Ausstieg vor einer Unterbrechung (`breakAhead`), der
+  Autopilot plant um Schäden herum. Reparatur mit E in der Nähe
+  (`parts/lane_repair.dart`): Ausstieg 3 Barren + 2 Bauteile, Abschnitt
+  6 Barren + 4 Bauteile + 1 Schaltkreis aus dem Frachtraum. Reparaturen
+  werden je System gespeichert. Schäden sind in Flugszene und Systemkarte
+  rot.
 
 ## Planetenform und Zoom (29.11.2026)
 

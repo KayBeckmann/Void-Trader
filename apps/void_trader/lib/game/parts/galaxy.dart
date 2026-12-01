@@ -196,6 +196,7 @@ extension VoidTraderGalaxy on VoidTraderGame {
     'orbitTime': state.system.time,
     'looted': state.lootedSites.toList(),
     'discovered': state.discoveredSites.toList(),
+    'repairs': state.repairs.toList(),
     'asteroids': [
       for (final asteroid in state.asteroids)
         if (asteroid.remaining != VoidTraderSpaceTools.initialAsteroidAmount(asteroid)) [asteroid.id, asteroid.remaining, state.asteroidRespawn[asteroid.id] ?? 0],
@@ -203,6 +204,7 @@ extension VoidTraderGalaxy on VoidTraderGame {
   };
 
   void _restoreSystemState(SpaceState state, Map<String, dynamic> json) {
+    _applyRepairs(state, (json['repairs'] as List? ?? const []).cast<String>());
     final orbitTime = (json['orbitTime'] as num?)?.toDouble();
     if (orbitTime != null) {
       state.system.advanceTo(orbitTime);

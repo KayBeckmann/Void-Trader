@@ -425,7 +425,7 @@ StarSystem generateSystem(GalaxySystem info, List<GalaxySystem> neighbours) {
     );
   }
 
-  return StarSystem(
+  final system = StarSystem(
     id: id,
     name: '${info.name}-System',
     bodies: bodies,
@@ -435,4 +435,33 @@ StarSystem generateSystem(GalaxySystem info, List<GalaxySystem> neighbours) {
     sites: sites,
     boundaryRadius: gateDistance + 2000,
   );
+  if (zone == SystemZone.free) _breakInfrastructure(system, random);
+  return system;
+}
+
+/// Freie Systeme: Ein Teil der Ausstiege ist ausgefallen, manche Abschnitte
+/// sind unterbrochen (Roadmap Galaxie, Etappe 3). Jeder Ring behält
+/// mindestens zwei intakte Ausstiege; Tor-Routen bleiben heil.
+void _breakInfrastructure(StarSystem system, math.Random random) {
+  final network = system.buildLanes();
+  final gateNodes = {
+    for (final lane in network.lanes)
+      if (lane.id.startsWith('gate-route-')) lane.exits.first.node,
+  };
+  for (final lane in network.lanes) {
+    if (lane.id.startsWith('gate-route-')) continue;
+    if (lane is RingLane) {
+      final candidates = [
+        for (final exit in lane.exits)
+          if (!gateNodes.contains(exit.node)) exit,
+      ]..shuffle(random);
+      final broken = (lane.exits.length * (0.2 + random.nextDouble() * 0.2)).round().clamp(0, lane.exits.length - 2);
+      for (final exit in candidates.take(broken)) {
+        system.brokenExits.add(LaneNetwork.exitKey(lane, exit));
+      }
+      if (random.nextDouble() < 0.6) system.brokenSegments.add('${lane.id}@${random.nextInt(lane.exits.length)}');
+    } else if (random.nextDouble() < 0.25) {
+      system.brokenSegments.add('${lane.id}@0');
+    }
+  }
 }

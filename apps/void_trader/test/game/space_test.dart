@@ -641,4 +641,86 @@ void main() {
       expect(game.outfitter.modules.every((m) => moduleById(m.id)!.tier == 1), isTrue);
     });
   });
+
+  group('Brüchige Infrastruktur (Etappe 3)', () {
+    Future<VoidTraderGame> gameInFreeSystem(bool Function(VoidTraderGame game) wanted) async {
+      final game = await gameInSpace();
+      for (final info in game.galaxy.systems.where((s) => s.zone == SystemZone.free)) {
+        game.jumpToSystem(info.id);
+        if (wanted(game)) return game;
+      }
+      fail('kein passendes freies System');
+    }
+
+    void placeAt(VoidTraderGame game, LaneExit exit, TradeLane lane, int direction) {
+      final angle = lane.angleAt(exit.s);
+      game.space.flight
+        ..x = exit.x
+        ..y = exit.y
+        ..vx = 0
+        ..vy = 0
+        ..angle = direction > 0 ? angle : angle + 3.14159;
+    }
+
+    test('ausgefallener Ausstieg: kein Einstieg, Reparatur mit Material aus dem Frachtraum', () async {
+      final game = await gameInFreeSystem((g) => g.space.network.brokenExits.isNotEmpty);
+      final network = game.space.network;
+      final key = network.brokenExits.first;
+      final lane = network.lane(key.split('@').first)!;
+      final exit = lane.exits[int.parse(key.split('@').last)];
+      placeAt(game, exit, lane, 1);
+      expect(game.space.boardingOption, isNull);
+      expect(game.spaceInteractionHint, contains('reparieren'));
+      game.ship.cargo.remove(Resource.ingot, game.ship.cargo.count(Resource.ingot));
+      expect(game.spaceInteract(), isFalse);
+      expect(game.feedbackMessage.value, contains('fehlt'));
+      game.ship.cargo
+        ..add(Resource.ingot, 3)
+        ..add(Resource.component, 2);
+      expect(game.spaceInteract(), isTrue);
+      expect(network.brokenExits, isNot(contains(key)));
+      expect(game.ship.cargo.count(Resource.ingot), 0);
+      if (!network.nodeBroken(exit.node)) expect(game.space.boardingOption, isNotNull);
+
+      // Die Reparatur übersteht Speichern und Laden.
+      final save = SaveGame.capture(game);
+      final restored = await loadedGameAtOrigin();
+      SaveGame.restore(restored, Map<String, dynamic>.from(save));
+      expect(restored.space.system.id, game.space.system.id);
+      expect(restored.space.network.brokenExits, isNot(contains(key)));
+    });
+
+    test('Fahrt endet vor einer Unterbrechung', () async {
+      late TradeLane lane;
+      late LaneExit start;
+      late LaneExit stop;
+      await gameInFreeSystem((g) {
+        final network = g.space.network;
+        for (final key in network.brokenSegments) {
+          final candidate = network.lane(key.split('@').first);
+          if (candidate is! RingLane) continue;
+          final i = int.parse(key.split('@').last);
+          final n = candidate.exits.length;
+          final a = candidate.exits[(i - 2) % n], b = candidate.exits[(i - 1) % n], c = candidate.exits[i];
+          if ([a, b, c].any((e) => network.nodeBroken(e.node))) continue;
+          if (network.segmentBroken(candidate, a, 1) || network.segmentBroken(candidate, b, 1)) continue;
+          lane = candidate;
+          start = a;
+          stop = c;
+          return true;
+        }
+        return false;
+      }).then((game) {
+        placeAt(game, start, lane, 1);
+        expect(game.spaceInteract(), isTrue);
+        expect(game.space.laneTravel!.stopAt, stop.s);
+        for (var i = 0; i < 600 && game.space.inLane; i++) {
+          fly(game, 0.1);
+        }
+        expect(game.space.inLane, isFalse);
+        expect(Vector2(stop.x, stop.y).distanceTo(Vector2(game.space.flight.x, game.space.flight.y)), lessThan(150));
+        expect(game.feedbackMessage.value, contains('unterbrochen'));
+      });
+    });
+  });
 }

@@ -27,6 +27,13 @@ class SpaceState {
   /// nicht solange die Taste gehalten wird.
   int laneTurnInput = 0;
 
+  /// Die laufende Fahrt endet vor einer Unterbrechung (Etappe 3).
+  bool laneBreakStop = false;
+
+  /// Reparierte Ausstiege (`x:<Schlüssel>`) und Abschnitte (`s:<Schlüssel>`)
+  /// in diesem System — für den Spielstand.
+  final Set<String> repairs = {};
+
   /// Restzeit des Systemfehlers nach dem Tutorial-Tor (Sekunden, 0: keiner).
   double faultTimer = 0;
 
@@ -116,11 +123,14 @@ class SpaceState {
     var bestAlong = -double.infinity;
     for (final option in options) {
       final lane = option.lane;
+      // Ausgefallene Ausstiege nehmen niemanden auf.
+      if (network.nodeBroken(option.exit.node)) continue;
       final d = lane.directionAt(option.exit.s);
       final along = flight.headingX * d.x + flight.headingY * d.y;
       for (final direction in const [1, -1]) {
         // Am Ende einer Speiche geht es nur zurück.
         if (!lane.closed && lane.travelDistance(option.exit.s, direction > 0 ? lane.length : 0, direction) < 1) continue;
+        if (network.segmentBroken(lane, option.exit, direction)) continue;
         final score = along * direction;
         if (score > bestAlong) {
           bestAlong = score;
@@ -307,12 +317,37 @@ extension VoidTraderSpace on VoidTraderGame {
       final branch = _turnBranch(exit.node, travel, space.laneTurn);
       if (branch != null) {
         space.laneTurn = 0;
-        space.laneTravel = LaneTravel(lane: branch.lane, direction: branch.direction, position: branch.exit.s, speed: travel.speed);
+        _startTravel(LaneTravel(lane: branch.lane, direction: branch.direction, position: branch.exit.s, speed: travel.speed));
         feedbackMessage.value = 'Abgebogen: ${branch.lane.name} · ${branch.lane.destinationLabel(branch.direction)}.';
         return;
       }
     }
     _leaveLane(arrived: true);
+  }
+
+  /// Setzt die Fahrt [travel] und lässt sie vor einer Unterbrechung enden.
+  void _startTravel(LaneTravel travel) {
+    space
+      ..laneTravel = travel
+      ..laneBreakStop = false;
+    _clampToBreak(travel);
+  }
+
+  /// Liegt vor dem Halt der Fahrt eine Unterbrechung, endet sie am
+  /// Ausstieg davor (Etappe 3: brüchige Infrastruktur).
+  void _clampToBreak(LaneTravel travel) {
+    final stop = space.network.breakAhead(travel.lane, travel.position, travel.direction);
+    if (stop == null) return;
+    final limit = travel.lane.travelDistance(travel.position, stop.s, travel.direction);
+    final current = travel.stopAt == null ? double.infinity : travel.remaining;
+    if (limit >= current - 0.5) return;
+    travel
+      ..stopAt = stop.s
+      ..transfer = false;
+    space
+      ..laneAutopilot = false
+      ..laneTurn = 0
+      ..laneBreakStop = true;
   }
 
   LaneExit? _exitAt(TradeLane lane, double s) {
@@ -333,7 +368,7 @@ extension VoidTraderSpace on VoidTraderGame {
   /// Fährt den Abschnitt [leg]; nur am letzten wird abgebremst.
   void _rideLeg(LaneLeg leg, {required bool last, required double speed}) {
     final previous = space.laneTravel?.lane;
-    space.laneTravel = LaneTravel(lane: leg.lane, direction: leg.direction, position: leg.from.s, speed: speed, stopAt: leg.to.s, transfer: !last);
+    _startTravel(LaneTravel(lane: leg.lane, direction: leg.direction, position: leg.from.s, speed: speed, stopAt: leg.to.s, transfer: !last));
     if (previous != null && previous != leg.lane) {
       feedbackMessage.value = 'Autopilot: weiter auf ${leg.lane.name} · ${leg.lane.destinationLabel(leg.direction)}.';
     }
@@ -358,8 +393,11 @@ extension VoidTraderSpace on VoidTraderGame {
     final word = side > 0 ? 'rechts' : 'links';
     // Nächste Kreuzung in Fahrtrichtung mit einem Abzweig zu dieser Seite.
     final ahead = [...travel.lane.exits]..sort((a, b) => travel.lane.travelDistance(travel.position, a.s, travel.direction).compareTo(travel.lane.travelDistance(travel.position, b.s, travel.direction)));
+    final breakAt = space.network.breakAhead(travel.lane, travel.position, travel.direction);
     for (final exit in ahead) {
       if (travel.lane.travelDistance(travel.position, exit.s, travel.direction) < 1) continue;
+      final pastBreak = breakAt != null && travel.lane.travelDistance(travel.position, exit.s, travel.direction) > travel.lane.travelDistance(travel.position, breakAt.s, travel.direction) + 0.5;
+      if (pastBreak) break;
       if (_turnBranch(exit.node, travel, side, at: exit) == null) continue;
       space
         ..laneAutopilot = false
@@ -380,8 +418,10 @@ extension VoidTraderSpace on VoidTraderGame {
     final hx = d.x * travel.direction, hy = d.y * travel.direction;
     ({TradeLane lane, LaneExit exit, int direction})? best;
     var bestScore = 0.5;
+    if (space.network.nodeBroken(node)) return null;
     for (final branch in space.network.branchesAt(node)) {
       if (branch.lane == travel.lane) continue;
+      if (space.network.segmentBroken(branch.lane, branch.exit, branch.direction)) continue;
       final b = branch.lane.directionAt(branch.exit.s);
       final score = (hx * b.y - hy * b.x) * branch.direction * side;
       if (score > bestScore) {
@@ -412,7 +452,7 @@ extension VoidTraderSpace on VoidTraderGame {
       feedbackMessage.value = 'Autopilot zu ${target!.name}: ${legs.first.lane.name} · ${legs.first.lane.destinationLabel(legs.first.direction)}. [E] hält am nächsten Ausstieg, [A/D] abbiegen.';
       return true;
     }
-    space.laneTravel = LaneTravel(lane: lane, direction: direction, position: exit.s, speed: speed);
+    _startTravel(LaneTravel(lane: lane, direction: direction, position: exit.s, speed: speed));
     final near = target != null ? ' ${target.name} ist von hier aus frei schneller erreicht.' : '';
     feedbackMessage.value = '${lane.name}: ${lane.destinationLabel(direction)}.$near [E] hält am nächsten Ausstieg, [A/D] abbiegen.';
     return true;
@@ -433,15 +473,30 @@ extension VoidTraderSpace on VoidTraderGame {
     }
     space.laneAutopilot = true;
     travel
-      ..stopAt = travel.nextExit().s
+      ..stopAt = _nextUsableExit(travel).s
       ..transfer = true;
+    _clampToBreak(travel);
+  }
+
+  /// Nächster Ausstieg in Fahrtrichtung, an dem man halten kann — nicht
+  /// ausgefallen und nicht hinter einer Unterbrechung.
+  LaneExit _nextUsableExit(LaneTravel travel) {
+    final network = space.network;
+    final minimum = math.max(1.0, travel.brakingDistance);
+    final breakAt = network.breakAhead(travel.lane, travel.position, travel.direction);
+    for (final entry in network.exitsAhead(travel.lane, travel.position, travel.direction)) {
+      if (entry.distance < minimum && entry.exit != breakAt) continue;
+      if (entry.exit == breakAt) return entry.exit;
+      if (!network.nodeBroken(entry.exit.node)) return entry.exit;
+    }
+    return travel.nextExit();
   }
 
   /// Taste E auf der Route: Halt am nächsten Ausstieg; ein zweites E
   /// während des Bremsens steigt sofort aus.
   void _requestLaneStop() {
     final travel = space.laneTravel!;
-    final exit = travel.nextExit();
+    final exit = _nextUsableExit(travel);
     final planned = space.laneAutopilot || travel.transfer;
     space
       ..laneAutopilot = false
@@ -471,6 +526,11 @@ extension VoidTraderSpace on VoidTraderGame {
       ..vx = flight.headingX * exitSpeed
       ..vy = flight.headingY * exitSpeed;
     final near = _nearestBodyName(flight.x, flight.y);
+    if (arrived && space.laneBreakStop) {
+      space.laneBreakStop = false;
+      feedbackMessage.value = 'Route unterbrochen — Ausstieg vor dem Schaden. Weiter im freien Flug, oder den Abschnitt mit [E] reparieren.';
+      return;
+    }
     feedbackMessage.value = arrived
         ? 'Ausstieg der ${travel.lane.name} erreicht${near == null ? '' : ' — $near ist nicht weit'}.'
         : 'Aus der ${travel.lane.name} ausgestiegen.';
@@ -567,6 +627,8 @@ extension VoidTraderSpace on VoidTraderGame {
     }
     final site = nearbySite;
     if (site != null && !space.lootedSites.contains(site.id)) return exploreSite(site);
+    final repair = laneRepairOption;
+    if (repair != null && space.nearbyBody == null) return repairLane(repair);
     final boarding = space.boardingOption;
     final body = space.nearbyBody;
     if (boarding != null && body == null) return enterLane(boarding.lane, boarding.exit, boarding.direction);
@@ -740,6 +802,8 @@ extension VoidTraderSpace on VoidTraderGame {
       return site.kind == SiteKind.wreck ? '[E] ${site.name} durchsuchen' : '[E] ${site.name} scannen';
     }
     final body = space.nearbyBody;
+    final repair = laneRepairOption;
+    if (body == null && repair != null) return '[E] ${repair.label} reparieren (${costLabel(repair.cost)})';
     final boarding = space.boardingOption;
     if (body == null && boarding != null) {
       return '[E] ${boarding.lane.name} · ${boarding.lane.destinationLabel(boarding.direction)} (Nase bestimmt die Richtung)';
@@ -942,6 +1006,7 @@ extension VoidTraderSpace on VoidTraderGame {
       space = SpaceState(galaxy.build(systemId));
       _replaceSpaceWorld();
     }
+    _applyRepairs(space, (systemStates[space.system.id]?['repairs'] as List? ?? const []).cast<String>());
     final orbitTime = (json['orbitTime'] as num?)?.toDouble();
     if (orbitTime != null) {
       space.system.advanceTo(orbitTime);
