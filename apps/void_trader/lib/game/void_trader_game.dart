@@ -37,6 +37,7 @@ part 'parts/expedition.dart';
 part 'parts/freight.dart';
 part 'parts/galaxy.dart';
 part 'parts/interaction.dart';
+part 'parts/jump_drive.dart';
 part 'parts/lane_repair.dart';
 part 'parts/logistics.dart';
 part 'parts/outfitting.dart';
@@ -1624,6 +1625,8 @@ class VoidTraderGame extends FlameGame
       toggleTechTree();
     } else if (key == LogicalKeyboardKey.keyH) {
       toggleTutorial();
+    } else if (key == LogicalKeyboardKey.keyJ) {
+      startJump();
     } else if (key == LogicalKeyboardKey.keyZ) {
       sleep();
     } else if (key == LogicalKeyboardKey.escape) {
@@ -1753,6 +1756,8 @@ class VoidTraderGame extends FlameGame
       cycleDroneMode();
     } else if (key == LogicalKeyboardKey.keyH) {
       toggleTutorial();
+    } else if (key == LogicalKeyboardKey.keyJ) {
+      startJump();
     } else if (key == LogicalKeyboardKey.escape) {
       if (showSystemMap.value) {
         showSystemMap.value = false;

@@ -130,7 +130,7 @@ extension VoidTraderGalaxy on VoidTraderGame {
   /// Wechselt ins System [id]. Der Zustand des alten Systems (Umlaufzeit,
   /// Fundorte, Asteroiden) bleibt für die Rückkehr erhalten. Mit
   /// [arriveFrom] steht das Schiff am Tor, das dorthin zurückführt.
-  void jumpToSystem(String id, {String? arriveFrom}) {
+  void jumpToSystem(String id, {String? arriveFrom, String? driveFrom}) {
     systemStates[space.system.id] = _systemStateToJson(space);
     final next = SpaceState(galaxy.build(id));
     final saved = systemStates[id];
@@ -146,6 +146,18 @@ extension VoidTraderGalaxy on VoidTraderGame {
         ..x = gate.x - gate.x / r * away
         ..y = gate.y - gate.y / r * away
         ..angle = math.atan2(-gate.x, gate.y);
+    }
+    final origin = driveFrom == null ? null : galaxy.system(driveFrom);
+    final here = galaxy.system(id);
+    if (origin != null && here != null) {
+      // Nach einem Sprung ohne Tor: am Rand des Schwerefelds, auf der Seite
+      // des Herkunftssystems.
+      final angle = math.atan2(origin.x - here.x, -(origin.y - here.y));
+      final r = gravityWellRadius + 400;
+      next.flight
+        ..x = math.sin(angle) * r
+        ..y = -math.cos(angle) * r
+        ..angle = normalizeAngle(angle + math.pi);
     }
     space.shield = shipStats.shieldCapacity;
     _replaceSpaceWorld();
@@ -197,6 +209,7 @@ extension VoidTraderGalaxy on VoidTraderGame {
     'looted': state.lootedSites.toList(),
     'discovered': state.discoveredSites.toList(),
     'repairs': state.repairs.toList(),
+    'seen': state.seenBodies.toList(),
     'asteroids': [
       for (final asteroid in state.asteroids)
         if (asteroid.remaining != VoidTraderSpaceTools.initialAsteroidAmount(asteroid)) [asteroid.id, asteroid.remaining, state.asteroidRespawn[asteroid.id] ?? 0],
@@ -205,6 +218,7 @@ extension VoidTraderGalaxy on VoidTraderGame {
 
   void _restoreSystemState(SpaceState state, Map<String, dynamic> json) {
     _applyRepairs(state, (json['repairs'] as List? ?? const []).cast<String>());
+    state.seenBodies.addAll((json['seen'] as List? ?? const []).cast<String>());
     final orbitTime = (json['orbitTime'] as num?)?.toDouble();
     if (orbitTime != null) {
       state.system.advanceTo(orbitTime);

@@ -65,7 +65,7 @@ class StationProfile {
           const {ModuleKind.shield, ModuleKind.armor, ModuleKind.droneBay}.contains(module.kind) ||
           (module.kind == ModuleKind.energyCore && module.tier <= 2),
     StationRole.research =>
-      const {ModuleKind.radar, ModuleKind.gasCollector, ModuleKind.miningLaser}.contains(module.kind) || module.kind == ModuleKind.energyCore,
+      const {ModuleKind.radar, ModuleKind.gasCollector, ModuleKind.miningLaser, ModuleKind.jumpDrive}.contains(module.kind) || module.kind == ModuleKind.energyCore,
     StationRole.mining => module.tier <= 2 && const {ModuleKind.miningLaser, ModuleKind.cargoHold, ModuleKind.gasCollector}.contains(module.kind),
     StationRole.agri => module.kind == ModuleKind.cargoHold && module.tier == 1,
     StationRole.derelict =>
@@ -79,6 +79,7 @@ class StationProfile {
     StationRole.shipyard => true,
     StationRole.military => hull.id == 'falke',
     StationRole.mining => hull.id == 'prospektor',
+    StationRole.research => hull.id == 'kundschafter',
     _ => false,
   };
 

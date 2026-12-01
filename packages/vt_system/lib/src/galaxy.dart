@@ -82,8 +82,12 @@ class Galaxy {
   ];
   static const List<String> _freeNames = ['Kessel', 'Dunmore', 'Rost', 'Halde', 'Ashby', 'Tarn', 'Brack', 'Morrow'];
 
+  /// Größter Abstand eines unerkundeten Systems zum nächsten erreichbaren —
+  /// so kommt man mit dem kleinsten Sprungantrieb (16 Lj) überall hin.
+  static const double maxExplorationStep = 15;
+
   /// Ringe der unerkundeten Systeme: Abstand zur Mitte und Anzahl.
-  static const List<({double radius, int count})> _unexploredRings = [(radius: 36, count: 12), (radius: 50, count: 16)];
+  static const List<({double radius, int count})> _unexploredRings = [(radius: 33, count: 12), (radius: 45, count: 16)];
 
   factory Galaxy.standard({int seed = defaultSeed}) {
     final random = math.Random(seed);
@@ -144,8 +148,15 @@ class Galaxy {
     for (final ring in _unexploredRings) {
       for (var i = 0; i < ring.count; i++) {
         final angle = 2 * math.pi * (i + 0.5 + (random.nextDouble() - 0.5) * 0.6) / ring.count;
-        final p = at(ring.radius + (random.nextDouble() - 0.5) * 5, angle);
+        var p = at(ring.radius + (random.nextDouble() - 0.5) * 5, angle);
         number += 1 + random.nextInt(90);
+        // Mit dem kleinen Sprungantrieb erreichbar: höchstens
+        // [maxExplorationStep] vom nächsten schon erreichbaren System.
+        final reachable = [...alliance, ...free, ...unexplored];
+        final nearest = reachable.reduce((a, b) => (a.x - p.x) * (a.x - p.x) + (a.y - p.y) * (a.y - p.y) <= (b.x - p.x) * (b.x - p.x) + (b.y - p.y) * (b.y - p.y) ? a : b);
+        final dx = p.x - nearest.x, dy = p.y - nearest.y;
+        final d = math.sqrt(dx * dx + dy * dy);
+        if (d > maxExplorationStep) p = (x: nearest.x + dx / d * maxExplorationStep, y: nearest.y + dy / d * maxExplorationStep);
         unexplored.add(
           GalaxySystem(id: 'ux-$number', name: 'UX-$number', zone: SystemZone.unexplored, x: p.x, y: p.y, seed: seed * 41 + number, description: 'Unerkundet'),
         );

@@ -46,6 +46,10 @@ enum ModuleKind {
   railgun,
   missileLauncher,
   droneBay,
+
+  /// Sprungantrieb: springt ohne Tor in ein nahes System (Roadmap Galaxie,
+  /// Etappe 4).
+  jumpDrive,
 }
 
 /// Ein Schiffsmodul. Nur die Werte, die zu [kind] passen, sind gesetzt;
@@ -103,6 +107,12 @@ class ShipModule {
   // Drohnen
   final int drones;
 
+  // Sprungantrieb: Reichweite auf der Galaxiekarte, Ladezeit (s),
+  // Treibstoff je Sprung.
+  final double jumpRange;
+  final double jumpCharge;
+  final int jumpFuel;
+
   const ShipModule({
     required this.id,
     required this.name,
@@ -129,6 +139,9 @@ class ShipModule {
     this.cooldown = 0,
     this.projectileSpeed = 0,
     this.drones = 0,
+    this.jumpRange = 0,
+    this.jumpCharge = 0,
+    this.jumpFuel = 0,
   });
 
   SlotType get slot => switch (kind) {
@@ -136,7 +149,7 @@ class ShipModule {
     ModuleKind.engine => SlotType.engine,
     ModuleKind.cargoHold => SlotType.cargo,
     ModuleKind.radar => SlotType.sensor,
-    ModuleKind.miningLaser || ModuleKind.gasCollector => SlotType.tool,
+    ModuleKind.miningLaser || ModuleKind.gasCollector || ModuleKind.jumpDrive => SlotType.tool,
     ModuleKind.shield || ModuleKind.armor => SlotType.defense,
     ModuleKind.laser || ModuleKind.railgun || ModuleKind.missileLauncher => SlotType.weapon,
     ModuleKind.droneBay => SlotType.drone,
@@ -165,6 +178,7 @@ class ShipModule {
         ModuleKind.laser || ModuleKind.railgun => '${damage.round()} Schaden, ${weaponRange.round()} m, alle ${_de(cooldown, 2)} s',
         ModuleKind.missileLauncher => 'Raketen, alle ${_de(cooldown, 2)} s',
         ModuleKind.droneBay => '$drones Drohne${drones == 1 ? '' : 'n'}',
+        ModuleKind.jumpDrive => 'Sprung ${_de(jumpRange)} Lj, ${_de(jumpCharge)} s Ladezeit, $jumpFuel Treibstoff',
       },
       if (kind != ModuleKind.energyCore && power != 0) '${-power} Energie',
     ];
@@ -384,6 +398,31 @@ const List<ShipModule> shipModules = [
     buildCost: {Resource.ingot: 3, Resource.component: 2, Resource.circuit: 1},
   ),
   ShipModule(id: 'gas_m1', name: 'Gas-Sammler', kind: ModuleKind.gasCollector, size: ModuleSize.m, power: -3, price: 1100, toolInterval: 0.8),
+  // Sprungantriebe (Kays Entscheidung 01.12.2026): langsam und teuer, dafür
+  // ohne Tor — der Weg in die unerkundeten Systeme.
+  ShipModule(
+    id: 'jumpdrive_s1',
+    name: 'Sprungantrieb',
+    kind: ModuleKind.jumpDrive,
+    size: ModuleSize.s,
+    power: -5,
+    price: 2400,
+    jumpRange: 16,
+    jumpCharge: 8,
+    jumpFuel: 15,
+  ),
+  ShipModule(
+    id: 'jumpdrive_m1',
+    name: 'Sprungantrieb',
+    kind: ModuleKind.jumpDrive,
+    size: ModuleSize.m,
+    tier: 2,
+    power: -9,
+    price: 6200,
+    jumpRange: 26,
+    jumpCharge: 6,
+    jumpFuel: 12,
+  ),
   // Waffen: Laser treffen sofort, Railguns verschießen schnelle Projektile,
   // Raketenwerfer feuern Raketen aus dem Magazin.
   ShipModule(
@@ -627,6 +666,25 @@ class HullDefinition {
 }
 
 const List<HullDefinition> hulls = [
+  HullDefinition(
+    id: 'kundschafter',
+    name: 'Kundschafter',
+    description: 'Leichtes Erkundungsschiff: zwei Werkzeugslots für Sprungantrieb und Bergbau, gutes Radar.',
+    hull: 120,
+    agility: 1.05,
+    price: 2600,
+    slots: [
+      HullSlot(SlotType.core, ModuleSize.s),
+      HullSlot(SlotType.engine, ModuleSize.m),
+      HullSlot(SlotType.weapon, ModuleSize.s),
+      HullSlot(SlotType.tool, ModuleSize.s),
+      HullSlot(SlotType.tool, ModuleSize.m),
+      HullSlot(SlotType.defense, ModuleSize.s),
+      HullSlot(SlotType.cargo, ModuleSize.s),
+      HullSlot(SlotType.cargo, ModuleSize.s),
+      HullSlot(SlotType.sensor, ModuleSize.m),
+    ],
+  ),
   HullDefinition(
     id: 'pionier',
     name: 'Pionier',

@@ -14,7 +14,24 @@ class GalaxyMapPanel extends StatelessWidget {
   final VoidCallback onShowSystem;
   final VoidCallback onClose;
 
-  const GalaxyMapPanel({super.key, required this.galaxy, required this.currentSystemId, required this.visited, required this.onShowSystem, required this.onClose});
+  /// Reichweite des Sprungantriebs (Lj), oder `null` ohne Antrieb.
+  final double? jumpRange;
+  final String? jumpTargetId;
+
+  /// Tipp auf ein System: Sprungziel wählen.
+  final ValueChanged<String>? onSelectSystem;
+
+  const GalaxyMapPanel({
+    super.key,
+    required this.galaxy,
+    required this.currentSystemId,
+    required this.visited,
+    required this.onShowSystem,
+    required this.onClose,
+    this.jumpRange,
+    this.jumpTargetId,
+    this.onSelectSystem,
+  });
 
   static Color zoneColor(SystemZone zone) => switch (zone) {
     SystemZone.alliance => const Color(0xFF5FD1FF),
@@ -48,7 +65,8 @@ class GalaxyMapPanel extends StatelessWidget {
                           style: const TextStyle(color: VtColors.textPrimary, fontSize: 18, fontWeight: FontWeight.bold),
                         ),
                         Text(
-                          '${current == null || current.description.isEmpty ? '' : '${current.description} · '}Linien: Sternentore · Mausrad/zwei Finger zoomen · M/Esc schließt',
+                          '${current == null || current.description.isEmpty ? '' : '${current.description} · '}Linien: Sternentore · '
+                          '${jumpRange == null ? 'ohne Sprungantrieb nur durch Tore' : 'Tippe ein System im Kreis an: Sprungziel'} · M/Esc schließt',
                           style: const TextStyle(color: VtColors.textMuted, fontSize: 12),
                         ),
                       ],
@@ -74,9 +92,23 @@ class GalaxyMapPanel extends StatelessWidget {
                   child: InteractiveViewer(
                     minScale: 1,
                     maxScale: 6,
-                    child: CustomPaint(
-                      size: Size.infinite,
-                      painter: _GalaxyPainter(galaxy: galaxy, currentId: currentSystemId, visited: visited),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final layout = _GalaxyLayout(galaxy, currentSystemId, Size(constraints.maxWidth, constraints.maxHeight));
+                        return GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTapUp: onSelectSystem == null
+                              ? null
+                              : (details) {
+                                  final hit = layout.systemAt(details.localPosition);
+                                  if (hit != null && hit.id != currentSystemId) onSelectSystem!(hit.id);
+                                },
+                          child: CustomPaint(
+                            size: Size.infinite,
+                            painter: _GalaxyPainter(layout: layout, visited: visited, jumpRange: jumpRange, jumpTargetId: jumpTargetId),
+                          ),
+                        );
+                      },
                     ),
                   ),
                 ),
@@ -106,25 +138,70 @@ class _Legend extends StatelessWidget {
   );
 }
 
-class _GalaxyPainter extends CustomPainter {
+/// Lage der Systeme auf dem Bildschirm.
+class _GalaxyLayout {
   final Galaxy galaxy;
   final String currentId;
-  final Set<String> visited;
+  final Size size;
+  late final List<GalaxySystem> shown;
+  late final double scale;
+  late final Offset center;
 
-  _GalaxyPainter({required this.galaxy, required this.currentId, required this.visited});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // Das Tutorial-System liegt weit ab — es kommt nur auf die Karte, solange
-    // man noch dort ist.
-    final shown = [
+  _GalaxyLayout(this.galaxy, this.currentId, this.size) {
+    // Das Tutorial-System liegt weit ab — es kommt nur auf die Karte,
+    // solange man noch dort ist.
+    shown = [
       for (final s in galaxy.systems)
         if (s.zone != SystemZone.tutorial || s.id == currentId) s,
     ];
     final extent = shown.fold(1.0, (m, s) => math.max(m, math.max(s.x.abs(), s.y.abs()))) + 6;
-    final scale = math.min(size.width, size.height) / (2 * extent);
-    final center = Offset(size.width / 2, size.height / 2);
-    Offset at(GalaxySystem s) => center + Offset(s.x, s.y) * scale;
+    scale = math.min(size.width, size.height) / (2 * extent);
+    center = Offset(size.width / 2, size.height / 2);
+  }
+
+  Offset at(GalaxySystem s) => center + Offset(s.x, s.y) * scale;
+
+  GalaxySystem? systemAt(Offset point) {
+    GalaxySystem? best;
+    var bestDistance = 22.0;
+    for (final s in shown) {
+      final d = (at(s) - point).distance;
+      if (d < bestDistance) {
+        bestDistance = d;
+        best = s;
+      }
+    }
+    return best;
+  }
+}
+
+class _GalaxyPainter extends CustomPainter {
+  final _GalaxyLayout layout;
+  final Set<String> visited;
+  final double? jumpRange;
+  final String? jumpTargetId;
+
+  _GalaxyPainter({required this.layout, required this.visited, this.jumpRange, this.jumpTargetId});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final galaxy = layout.galaxy;
+    final currentId = layout.currentId;
+    final current = galaxy.system(currentId);
+    Offset at(GalaxySystem s) => layout.at(s);
+
+    // Sprungreichweite um das aktuelle System.
+    final range = jumpRange;
+    if (range != null && current != null && current.zone != SystemZone.tutorial) {
+      canvas.drawCircle(at(current), range * layout.scale, Paint()..color = const Color(0x146FE08A));
+      canvas.drawCircle(
+        at(current),
+        range * layout.scale,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..color = const Color(0x886FE08A),
+      );
+    }
 
     final linkPaint = Paint()
       ..color = const Color(0x665FD1FF)
@@ -132,7 +209,7 @@ class _GalaxyPainter extends CustomPainter {
     for (final (a, b) in galaxy.links) {
       canvas.drawLine(at(a), at(b), linkPaint);
     }
-    for (final s in shown) {
+    for (final s in layout.shown) {
       final p = at(s);
       final color = GalaxyMapPanel.zoneColor(s.zone);
       final known = s.zone != SystemZone.unexplored || visited.contains(s.id);
@@ -146,6 +223,16 @@ class _GalaxyPainter extends CustomPainter {
             ..color = color.withValues(alpha: 0.6),
         );
       }
+      if (s.id == jumpTargetId) {
+        canvas.drawCircle(
+          p,
+          13,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2
+            ..color = const Color(0xFF6FE08A),
+        );
+      }
       if (s.id == currentId) {
         canvas.drawCircle(
           p,
@@ -156,7 +243,7 @@ class _GalaxyPainter extends CustomPainter {
             ..color = Colors.white,
         );
       }
-      if (s.zone == SystemZone.unexplored && !visited.contains(s.id)) continue;
+      if (s.zone == SystemZone.unexplored && !visited.contains(s.id) && s.id != jumpTargetId) continue;
       final text = TextPainter(
         text: TextSpan(
           text: s.name,
@@ -169,5 +256,6 @@ class _GalaxyPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_GalaxyPainter old) => old.currentId != currentId || old.visited.length != visited.length;
+  bool shouldRepaint(_GalaxyPainter old) =>
+      old.layout.currentId != layout.currentId || old.visited.length != visited.length || old.jumpRange != jumpRange || old.jumpTargetId != jumpTargetId || old.layout.size != layout.size;
 }

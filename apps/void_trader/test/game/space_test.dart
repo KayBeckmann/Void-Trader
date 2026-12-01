@@ -723,4 +723,68 @@ void main() {
       });
     });
   });
+
+  group('Sprungantrieb und unerkundete Systeme (Etappe 4)', () {
+    Future<VoidTraderGame> gameWithDrive() async {
+      final game = await gameInSpace();
+      game.jumpToSystem('kessel');
+      game.loadout.slots[game.loadout.slots.indexOf('mining_s1')] = 'jumpdrive_s1';
+      game.applyLoadout();
+      return game;
+    }
+
+    void leaveWell(VoidTraderGame game) {
+      final r = game.gravityWellRadius + 200;
+      game.space.flight
+        ..x = 0
+        ..y = -r
+        ..vx = 0
+        ..vy = 0;
+    }
+
+    test('ohne Antrieb kein Sprung', () async {
+      final game = await gameInSpace();
+      game.jumpToSystem('kessel');
+      expect(game.selectJumpTarget('vesta'), isFalse);
+      expect(game.feedbackMessage.value, contains('Sprungantrieb'));
+    });
+
+    test('Sprung ins Unerkundete: Schwerefeld verlassen, laden, Treibstoff, Ankunft am Rand', () async {
+      final game = await gameWithDrive();
+      final target = game.jumpTargetsInRange.firstWhere((s) => s.zone == SystemZone.unexplored);
+      game.space.flight
+        ..x = 0
+        ..y = -500;
+      expect(game.selectJumpTarget(target.id), isTrue);
+      expect(game.jumpCharging, isFalse, reason: 'im Schwerefeld');
+      expect(game.spaceInteractionHint, contains('Schwerefeld'));
+      expect(game.startJump(), isFalse);
+
+      leaveWell(game);
+      final fuel = game.ship.cargo.count(Resource.fuel);
+      expect(game.startJump(), isTrue);
+      expect(game.ship.cargo.count(Resource.fuel), fuel - game.jumpDrive!.jumpFuel);
+      fly(game, game.jumpDrive!.jumpCharge + 0.5);
+      expect(game.space.system.id, target.id);
+      expect(game.currentGalaxySystem.zone, SystemZone.unexplored);
+      expect(game.feedbackMessage.value, contains('unerkundet'));
+      expect(game.space.system.stations, isEmpty);
+      expect(game.visitedSystems, contains(target.id));
+      final r = Vector2(game.space.flight.x, game.space.flight.y).length;
+      expect(r, closeTo(game.gravityWellRadius + 400, 1));
+
+      // Die Karte zeigt nur, was das Radar gesehen hat.
+      fly(game, 1);
+      final mapped = game.mappedSystem.bodies.length;
+      expect(mapped, lessThan(game.space.system.bodies.length));
+      expect(game.mappedSystem.bodies.any((b) => b.type == CelestialBodyType.star), isTrue);
+    });
+
+    test('Sprungziel auf der Galaxiekarte nur in Reichweite', () async {
+      final game = await gameWithDrive();
+      final far = game.galaxy.systems.firstWhere((s) => s.zone == SystemZone.unexplored && !game.jumpTargetsInRange.contains(s));
+      expect(game.selectJumpTarget(far.id), isFalse);
+      expect(game.feedbackMessage.value, contains('außerhalb'));
+    });
+  });
 }
