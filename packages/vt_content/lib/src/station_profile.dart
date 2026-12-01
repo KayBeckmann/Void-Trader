@@ -26,6 +26,10 @@ enum StationRole {
 
   /// Verfallene Station in freien Systemen: teurer Treibstoff, wenig Ware.
   derelict,
+
+  /// Selbst gebauter Handelsposten (Etappe 5): kauft Rohstoffe aus der
+  /// Gegend, verkauft Treibstoff und das Nötigste.
+  frontier,
 }
 
 /// Markt, Treibstoff und Sortiment einer Station.
@@ -49,6 +53,7 @@ class StationProfile {
     StationRole.research => 'Forschungsstation',
     StationRole.agri => 'Agrarring',
     StationRole.derelict => 'Verfallene Station',
+    StationRole.frontier => 'Handelsposten',
   };
 
   static const Set<ModuleKind> _weapons = {ModuleKind.laser, ModuleKind.railgun, ModuleKind.missileLauncher};
@@ -72,6 +77,7 @@ class StationProfile {
       module.tier == 1 &&
           module.size == ModuleSize.s &&
           const {ModuleKind.engine, ModuleKind.cargoHold, ModuleKind.miningLaser, ModuleKind.radar, ModuleKind.energyCore}.contains(module.kind),
+    StationRole.frontier => false,
   };
 
   bool sellsHull(HullDefinition hull) => switch (role) {
@@ -135,6 +141,10 @@ const Map<StationRole, StationMarket> _roleMarkets = {
     sells: {Resource.food: 10, Resource.ore: 12, Resource.component: 30},
     buys: {Resource.stone: 2, Resource.ore: 6, Resource.food: 8, Resource.ingot: 10, Resource.component: 22, Resource.gas: 8},
   ),
+  StationRole.frontier: StationMarket(
+    sells: {Resource.food: 8, Resource.ingot: 15, Resource.component: 28, Resource.circuit: 40},
+    buys: {Resource.stone: 3, Resource.ore: 9, Resource.coal: 5, Resource.crystal: 40, Resource.gas: 10, Resource.ingot: 11},
+  ),
 };
 
 const Map<StationRole, int> _roleFuel = {
@@ -145,6 +155,7 @@ const Map<StationRole, int> _roleFuel = {
   StationRole.research: 4,
   StationRole.agri: 3,
   StationRole.derelict: 6,
+  StationRole.frontier: 5,
 };
 
 int _hash(String text) => text.codeUnits.fold(17, (h, c) => (h * 31 + c) & 0x7fffffff);

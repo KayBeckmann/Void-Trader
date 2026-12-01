@@ -46,6 +46,7 @@ part 'parts/production.dart';
 part 'parts/progression.dart';
 part 'parts/settlement.dart';
 part 'parts/space.dart';
+part 'parts/space_build.dart';
 part 'parts/space_combat.dart';
 part 'parts/space_tools.dart';
 part 'parts/tutorial.dart';
@@ -331,6 +332,16 @@ class VoidTraderGame extends FlameGame
 
   /// Systeme, in denen man schon war (Galaxiekarte).
   final Set<String> visitedSystems = {Galaxy.tutorialId};
+
+  /// Bauten und Reparaturen im All (Etappen 5 und 6), mit Besitzer.
+  final List<SpaceConstruction> constructions = [];
+  int constructionCounter = 0;
+
+  /// Kennung dieses Spielers für Bauten (Mehrspieler-Grundlage).
+  String playerId = 'local';
+
+  /// Baumenü im All offen.
+  final ValueNotifier<bool> showSpaceBuild = ValueNotifier(false);
 
   /// Zum Nachschlagen gebaute Systeme (Körper fremder Systeme).
   final Map<String, StarSystem> _systemCache = {};
@@ -1627,6 +1638,8 @@ class VoidTraderGame extends FlameGame
       toggleTutorial();
     } else if (key == LogicalKeyboardKey.keyJ) {
       startJump();
+    } else if (key == LogicalKeyboardKey.keyB) {
+      toggleSpaceBuild();
     } else if (key == LogicalKeyboardKey.keyZ) {
       sleep();
     } else if (key == LogicalKeyboardKey.escape) {
@@ -1758,8 +1771,12 @@ class VoidTraderGame extends FlameGame
       toggleTutorial();
     } else if (key == LogicalKeyboardKey.keyJ) {
       startJump();
+    } else if (key == LogicalKeyboardKey.keyB) {
+      toggleSpaceBuild();
     } else if (key == LogicalKeyboardKey.escape) {
-      if (showSystemMap.value) {
+      if (showSpaceBuild.value) {
+        showSpaceBuild.value = false;
+      } else if (showSystemMap.value) {
         showSystemMap.value = false;
       } else if (space.docked) {
         undock();

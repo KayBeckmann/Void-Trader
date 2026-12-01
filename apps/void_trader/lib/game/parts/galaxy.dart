@@ -132,7 +132,7 @@ extension VoidTraderGalaxy on VoidTraderGame {
   /// [arriveFrom] steht das Schiff am Tor, das dorthin zurückführt.
   void jumpToSystem(String id, {String? arriveFrom, String? driveFrom}) {
     systemStates[space.system.id] = _systemStateToJson(space);
-    final next = SpaceState(galaxy.build(id));
+    final next = SpaceState(buildSystem(id));
     final saved = systemStates[id];
     if (saved != null) _restoreSystemState(next, saved);
     space = next;
@@ -201,6 +201,7 @@ extension VoidTraderGalaxy on VoidTraderGame {
     siteLooted: (site) => space.lootedSites.contains(site.id),
     tutorialTarget: () => inSpace ? tutorialTargetPosition : null,
     freighters: () => flyingFreighters,
+    constructionSites: () => constructionSites,
   );
 
   /// Was je System gespeichert wird.
@@ -249,7 +250,7 @@ extension VoidTraderGalaxy on VoidTraderGame {
     if (here != null) return here;
     for (final info in galaxy.systems) {
       if (info.zone == SystemZone.tutorial || !id.startsWith('${info.id}-')) continue;
-      return _systemCache.putIfAbsent(info.id, () => galaxy.build(info.id)).body(id);
+      return _systemCache.putIfAbsent(info.id, () => buildSystem(info.id)).body(id);
     }
     return _systemCache.putIfAbsent(Galaxy.tutorialId, () => galaxy.build(Galaxy.tutorialId)).body(id);
   }

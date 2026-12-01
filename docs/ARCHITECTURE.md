@@ -220,6 +220,18 @@ also weiter, während man fliegt.
 - **Erkundung**: In unerkundeten Systemen zeigt die Systemkarte nur Körper,
   die das Radar gesehen hat (doppelte Radarreichweite, `seenBodies`, je
   System gespeichert).
+- **Bauen im All** (Etappe 5, `vt_system/construction.dart`,
+  `parts/space_build.dart`): B öffnet das Baumenü (Touch: Knopf „Bauen“).
+  Handelsposten (eigene Station, Rolle `frontier`: kauft Rohstoffe,
+  Treibstoff 5), Ringbahn auf Höhe des Schiffs (Speichen entstehen zu den
+  Nachbarringen), Sternentor in ein besuchtes System bis 18 Lj ohne
+  Torverbindung (Baustelle am Systemrand, Gegenstück im Zielsystem,
+  `Galaxy.addLink`). Jede Wahl legt eine Baustelle an (`SpaceConstruction`
+  mit `missing`), die man mit E aus dem Frachtraum beliefert, auch in
+  mehreren Flügen. Fertige Bauten setzt `applyConstructions` beim Aufbau
+  jedes Systems ein; das aktuelle System wird danach neu gebaut, Zustand
+  und Schiffsposition bleiben. Im Kepler-9-System wird im All nicht
+  gebaut.
 
 ## Planetenform und Zoom (29.11.2026)
 

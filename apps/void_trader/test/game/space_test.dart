@@ -787,4 +787,97 @@ void main() {
       expect(game.feedbackMessage.value, contains('außerhalb'));
     });
   });
+
+  group('Bauen im All (Etappe 5)', () {
+    void fill(VoidTraderGame game, Map<Resource, int> cost, {double share = 1}) {
+      for (final e in cost.entries) {
+        game.ship.cargo.add(e.key, (e.value * share).ceil());
+      }
+    }
+
+    SpaceBuildOption option(VoidTraderGame game, ConstructionKind kind, {String? target}) =>
+        game.spaceBuildOptions.firstWhere((o) => o.kind == kind && (target == null || o.target == target));
+
+    test('im Tutorial-System wird im All nicht gebaut', () async {
+      final game = await gameInSpace();
+      expect(game.spaceBuildOptions.every((o) => o.blocker != null), isTrue);
+    });
+
+    test('Handelsposten: Baustelle, Lieferung in zwei Flügen, Andocken, Spielstand', () async {
+      final game = await gameInSpace();
+      game.jumpToSystem('vesta');
+      game.space.flight
+        ..x = 0
+        ..y = -(game.gravityWellRadius + 300);
+      final station = option(game, ConstructionKind.station);
+      expect(station.blocker, isNull);
+      fill(game, station.cost, share: 0.5);
+      expect(game.placeConstruction(station), isTrue);
+      expect(game.constructionSites, hasLength(1));
+      expect(game.constructionSites.single.progress, closeTo(0.5, 0.05));
+      expect(game.spaceInteractionHint, contains('Baustelle'));
+      fill(game, station.cost);
+      expect(game.spaceInteract(), isTrue);
+      expect(game.constructionSites, isEmpty);
+      final built = game.space.system.stations.firstWhere((b) => b.role == 'frontier');
+      expect(built.id, contains(game.playerId));
+      placeShipNear(game, built.id);
+      game.spaceInteract();
+      expect(game.space.dockedAt, built.id);
+      expect(game.fuelPriceHere, 5);
+
+      final save = SaveGame.capture(game);
+      final restored = await loadedGameAtOrigin();
+      SaveGame.restore(restored, Map<String, dynamic>.from(save));
+      expect(restored.space.system.stations.map((b) => b.id), contains(built.id));
+      expect(restored.constructions.single.ownerId, game.playerId);
+    });
+
+    test('Ringbahnen im Unerkundeten: zwei Ringe, dazwischen Speichen', () async {
+      final game = await gameInSpace();
+      final ux = game.galaxy.systems.firstWhere((s) => s.zone == SystemZone.unexplored);
+      game.jumpToSystem(ux.id);
+      expect(game.space.network.lanes, isEmpty);
+      final built = <double>[];
+      for (var r = 1600.0; r < game.space.system.boundaryRadius - 2500 && built.length < 2; r += 150) {
+        game.space.flight
+          ..x = 0
+          ..y = -r;
+        final ring = option(game, ConstructionKind.ring);
+        if (ring.blocker != null) continue;
+        fill(game, ring.cost);
+        expect(game.placeConstruction(ring), isTrue);
+        built.add(r);
+      }
+      expect(built, hasLength(2));
+      expect(game.space.system.laneRings, hasLength(2));
+      expect(game.space.network.lanes.whereType<SpokeLane>(), hasLength(4));
+    });
+
+    test('Sternentor in ein besuchtes System: Baustelle am Rand, Gegenstück, Sprung hin und zurück', () async {
+      final game = await gameInSpace();
+      game.jumpToSystem('kessel');
+      final kessel = game.galaxy.system('kessel')!;
+      final target = game.galaxy.systems.firstWhere((s) => s.zone == SystemZone.unexplored && s.distanceTo(kessel) <= VoidTraderSpaceBuild.gateSpan);
+      expect(game.spaceBuildOptions.any((o) => o.target == target.id), isFalse, reason: 'noch nicht besucht');
+      game.visitedSystems.add(target.id);
+      final gate = option(game, ConstructionKind.gate, target: target.id);
+      expect(game.placeConstruction(gate), isTrue);
+      final site = game.constructionSites.single;
+      game.space.flight
+        ..x = site.x
+        ..y = site.y;
+      fill(game, gate.cost, share: 0.5);
+      game.spaceInteract();
+      expect(game.constructionSites, hasLength(1));
+      fill(game, gate.cost);
+      game.spaceInteract();
+      expect(game.galaxy.linked('kessel', target.id), isTrue);
+      final built = game.space.system.bodies.firstWhere((b) => b.leadsTo == target.id);
+      placeShipNear(game, built.id);
+      expect(game.spaceInteract(), isTrue);
+      expect(game.space.system.id, target.id);
+      expect(game.space.system.bodies.where((b) => b.leadsTo == 'kessel'), hasLength(1));
+    });
+  });
 }

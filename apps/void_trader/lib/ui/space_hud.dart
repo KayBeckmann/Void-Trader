@@ -11,6 +11,7 @@ import 'widgets/hud_panel.dart';
 import 'widgets/missile_shop_view.dart';
 import 'widgets/outfitter_view.dart';
 import 'widgets/radar_panel.dart';
+import 'widgets/space_build_panel.dart';
 import 'widgets/station_menu_panel.dart';
 import 'widgets/system_map_panel.dart';
 import 'widgets/touch_flight_controls.dart';
@@ -49,6 +50,7 @@ class SpaceHud extends StatelessWidget {
       return SystemMapPanel(
         onShowGalaxy: () => game.showGalaxyMap.value = true,
         system: game.mappedSystem,
+        buildSites: [for (final site in game.constructionSites) (x: site.x, y: site.y)],
         shipX: state.shipX,
         shipY: state.shipY,
         shipAngle: state.shipAngle,
@@ -75,6 +77,31 @@ class SpaceHud extends StatelessWidget {
               builder: (context, constraints) => Stack(
                 children: [
                   Positioned(top: 0, left: 0, right: 0, child: IgnorePointer(child: Center(child: _SpaceStatusBar(state: state)))),
+                  if (state.stationMenu == null && !game.space.inLane && !game.inTutorialSystem)
+                    Positioned(
+                      top: 52,
+                      left: 0,
+                      child: game.showSpaceBuild.value
+                          ? SpaceBuildPanel(
+                              options: game.spaceBuildOptions,
+                              inCargo: game.ship.cargo.count,
+                              onBuild: game.placeConstruction,
+                              onClose: game.toggleSpaceBuild,
+                            )
+                          : HudPanel(
+                              child: InkWell(
+                                onTap: game.toggleSpaceBuild,
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.construction, color: VtColors.accentAmber, size: 16),
+                                    SizedBox(width: 6),
+                                    Text('Bauen [B]', style: TextStyle(color: VtColors.textPrimary, fontSize: 12, fontWeight: FontWeight.bold)),
+                                  ],
+                                ),
+                              ),
+                            ),
+                    ),
                   if (state.stationMenu == null)
                   Positioned(
                     top: 52,
@@ -325,7 +352,7 @@ class _FlightLegend extends StatelessWidget {
       color: VtColors.panelBackgroundSubtle,
       bordered: false,
       child: Text(
-        'W/S Schub · A/D Drehen · Leertaste Werkzeug · F Feuer · R Rakete · T Raketentyp · G Drohnen · E Andocken/Landen/Route/Reparieren · M Karte · J Sprung · H Tutorial · Esc',
+        'W/S Schub · A/D Drehen · Leertaste Werkzeug · F Feuer · R Rakete · T Raketentyp · G Drohnen · E Andocken/Landen/Route/Reparieren · M Karte · J Sprung · B Bauen · H Tutorial · Esc',
         style: TextStyle(color: VtColors.textSecondary, fontSize: 11),
         textAlign: TextAlign.center,
       ),
