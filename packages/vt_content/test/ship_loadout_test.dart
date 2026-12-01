@@ -20,6 +20,9 @@ void main() {
           case ModuleKind.miningLaser:
           case ModuleKind.gasCollector:
             expect(module.toolInterval, greaterThan(0), reason: module.id);
+          case ModuleKind.jumpDrive:
+            expect(module.jumpRange, greaterThan(0), reason: module.id);
+            expect(module.jumpFuel, greaterThan(0), reason: module.id);
           default:
             break;
         }
@@ -127,9 +130,32 @@ void main() {
         if (loot.moduleId != null) expect(moduleById(loot.moduleId!), isNotNull, reason: loot.moduleId);
       }
       final lootModules = siteLoot.values.map((l) => l.moduleId).toSet();
-      for (final module in shipModules.where((m) => m.soldAt.isEmpty && !m.craftable)) {
+      // Stationen der Galaxie verkaufen nach Rolle (Roadmap Galaxie, Etappe 2).
+      bool soldInGalaxy(ShipModule m) => StationRole.values.any((r) => stationProfileFor('x', role: r.name).sellsModule(m));
+      for (final module in shipModules.where((m) => m.soldAt.isEmpty && !m.craftable && !soldInGalaxy(m))) {
         expect(lootModules, contains(module.id), reason: '${module.id} ist sonst nirgends zu bekommen');
       }
+    });
+  });
+
+  group('Sprungantrieb (Galaxie, Etappe 4)', () {
+    test('passt in den Werkzeugslot, Stufe II springt weiter und lädt schneller', () {
+      final s1 = moduleById('jumpdrive_s1')!, m1 = moduleById('jumpdrive_m1')!;
+      expect(s1.slot, SlotType.tool);
+      expect(m1.jumpRange, greaterThan(s1.jumpRange));
+      expect(m1.jumpCharge, lessThan(s1.jumpCharge));
+      final loadout = ShipLoadout.starter();
+      expect(loadout.stats.jumpDrive, isNull);
+      loadout.slots[loadout.slots.indexOf('mining_s1')] = 'jumpdrive_s1';
+      expect(loadout.stats.jumpDrive?.id, 'jumpdrive_s1');
+    });
+
+    test('Werften und Forschungsstationen verkaufen Sprungantriebe, Handelsstationen nicht', () {
+      final drive = moduleById('jumpdrive_s1')!;
+      expect(stationProfileFor('a', role: 'shipyard').sellsModule(drive), isTrue);
+      expect(stationProfileFor('b', role: 'research').sellsModule(drive), isTrue);
+      expect(stationProfileFor('c', role: 'trade').sellsModule(drive), isFalse);
+      expect(stationProfileFor('d', role: 'research').sellsHull(hullById('kundschafter')!), isTrue);
     });
   });
 }

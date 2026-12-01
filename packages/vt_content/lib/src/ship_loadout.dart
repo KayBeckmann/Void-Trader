@@ -20,7 +20,11 @@ class ShipStats {
   final List<ShipModule> weapons;
   final int droneSlots;
 
+  /// Bester eingebauter Sprungantrieb, oder `null`.
+  final ShipModule? jumpDrive;
+
   const ShipStats({
+    this.jumpDrive,
     required this.powerSupply,
     required this.powerDraw,
     required this.maxSpeed,
@@ -70,7 +74,7 @@ class ShipLoadout {
     var supply = 0, draw = 0, cargo = 0, drones = 0;
     double radarRange = baseRadarRange, shield = 0, regen = 0, armor = 0;
     var radarDetail = 1;
-    ShipModule? engine, mining, gas;
+    ShipModule? engine, mining, gas, jump;
     final weapons = <ShipModule>[];
     for (final module in modules) {
       if (module == null) continue;
@@ -104,6 +108,8 @@ class ShipLoadout {
           weapons.add(module);
         case ModuleKind.droneBay:
           drones += module.drones;
+        case ModuleKind.jumpDrive:
+          if (jump == null || module.jumpRange > jump.jumpRange) jump = module;
       }
     }
     final agility = hull.agility;
@@ -123,6 +129,7 @@ class ShipLoadout {
       hullPoints: hull.hull + armor,
       weapons: weapons,
       droneSlots: drones,
+      jumpDrive: jump,
     );
   }
 

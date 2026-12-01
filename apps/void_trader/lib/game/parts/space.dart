@@ -34,6 +34,13 @@ class SpaceState {
   /// in diesem System — für den Spielstand.
   final Set<String> repairs = {};
 
+  /// Gewähltes Sprungziel und Restladezeit des Sprungantriebs (Etappe 4).
+  String? jumpTarget;
+  double jumpCharge = 0;
+
+  /// In unerkundeten Systemen schon gesehene Körper (Systemkarte).
+  final Set<String> seenBodies = {};
+
   /// Restzeit des Systemfehlers nach dem Tutorial-Tor (Sekunden, 0: keiner).
   double faultTimer = 0;
 
@@ -175,6 +182,7 @@ extension VoidTraderSpace on VoidTraderGame {
   /// Ein Schritt der Flugszene.
   void _tickSpace(double dt) {
     if (_tickSystemFault(dt)) return;
+    _tickJumpDrive(dt);
     final flight = space.flight;
     space.toolHintCooldown = math.max(0, space.toolHintCooldown - dt);
     _tickTools(dt);
@@ -183,6 +191,7 @@ extension VoidTraderSpace on VoidTraderGame {
     if (space._discoverTimer <= 0) {
       space._discoverTimer = 0.5;
       _discoverSites();
+      _discoverBodies();
     }
     if (space.inLane) {
       _tickLane(dt);
@@ -797,6 +806,13 @@ extension VoidTraderSpace on VoidTraderGame {
       return '${travel.lane.name} · ${travel.lane.destinationLabel(travel.direction)} · $action · [A/D] abbiegen';
     }
     if (space.docked) return '[E] Abdocken';
+    if (jumpCharging) return 'Sprungantrieb lädt … ${space.jumpCharge.ceil()} s';
+    final target = space.jumpTarget == null ? null : galaxy.system(space.jumpTarget!);
+    if (target != null && jumpDrive != null) {
+      return outsideGravityWell
+          ? '[J] Sprung nach ${target.name} (${jumpDrive!.jumpFuel} Treibstoff)'
+          : 'Sprungziel ${target.name}: aus dem Schwerefeld fliegen (noch ${((gravityWellRadius - math.sqrt(space.flight.x * space.flight.x + space.flight.y * space.flight.y)) / 1000).toStringAsFixed(1)} km)';
+    }
     final site = nearbySite;
     if (site != null && !space.lootedSites.contains(site.id)) {
       return site.kind == SiteKind.wreck ? '[E] ${site.name} durchsuchen' : '[E] ${site.name} scannen';
@@ -1007,6 +1023,7 @@ extension VoidTraderSpace on VoidTraderGame {
       _replaceSpaceWorld();
     }
     _applyRepairs(space, (systemStates[space.system.id]?['repairs'] as List? ?? const []).cast<String>());
+    space.seenBodies.addAll((systemStates[space.system.id]?['seen'] as List? ?? const []).cast<String>());
     final orbitTime = (json['orbitTime'] as num?)?.toDouble();
     if (orbitTime != null) {
       space.system.advanceTo(orbitTime);

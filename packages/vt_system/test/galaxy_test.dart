@@ -172,4 +172,17 @@ void main() {
       expect(network.breakAhead(lane, start.s, 1), isNull, reason: 'Netz und System teilen die Menge');
     });
   });
+
+  test('jedes unerkundete System ist mit dem kleinen Sprungantrieb (16 Lj) in Etappen erreichbar', () {
+    final reached = {for (final s in galaxy.systems) if (s.zone == SystemZone.alliance || s.zone == SystemZone.free) s.id};
+    var grew = true;
+    while (grew) {
+      grew = false;
+      for (final s in galaxy.systems) {
+        if (s.zone == SystemZone.tutorial || reached.contains(s.id)) continue;
+        if (reached.any((id) => galaxy.system(id)!.distanceTo(s) <= 16)) grew = reached.add(s.id) || grew;
+      }
+    }
+    expect(galaxy.systems.where((s) => s.zone != SystemZone.tutorial && !reached.contains(s.id)).map((s) => s.id), isEmpty);
+  });
 }

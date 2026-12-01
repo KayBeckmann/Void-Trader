@@ -208,6 +208,18 @@ also weiter, während man fliegt.
   6 Barren + 4 Bauteile + 1 Schaltkreis aus dem Frachtraum. Reparaturen
   werden je System gespeichert. Schäden sind in Flugszene und Systemkarte
   rot.
+- **Sprungantrieb** (Etappe 4, `parts/jump_drive.dart`): Modulart
+  `jumpDrive` im Werkzeugslot (S Mk I: 16 Lj, 8 s, 15 Treibstoff; M Mk II:
+  26 Lj, 6 s, 12 Treibstoff), verkauft an Werften und Forschungsstationen;
+  neuer Rumpf Kundschafter mit zwei Werkzeugslots. Ziel auf der
+  Galaxiekarte antippen (grüner Kreis = Reichweite); außerhalb des
+  Schwerefelds (äußerster Planet + 600) lädt der Antrieb, sonst J
+  draußen. Ankunft am Rand des Schwerefelds auf der Seite des
+  Herkunftssystems. Jedes unerkundete System liegt höchstens 15 Lj von
+  einem erreichbaren (`Galaxy.maxExplorationStep`).
+- **Erkundung**: In unerkundeten Systemen zeigt die Systemkarte nur Körper,
+  die das Radar gesehen hat (doppelte Radarreichweite, `seenBodies`, je
+  System gespeichert).
 
 ## Planetenform und Zoom (29.11.2026)
 
@@ -279,7 +291,7 @@ Im Schiff: W/S Schub und Bremse · A/D drehen · Leertaste Werkzeug · F Feuer �
 R Rakete · T Raketentyp · G Drohnen ·
 E andocken, abdocken, landen, Reiseroute einsteigen bzw. am nächsten Ausstieg
 halten (zweimal: sofort aussteigen), Wrack durchsuchen ·
-M Systemkarte · Klick/Tipp auf einen Ort setzt das Ziel · H Tutorial ·
+M Systemkarte (Knopf Galaxie: Galaxiekarte, Tipp im Kreis = Sprungziel) · J Sprungantrieb laden · Klick/Tipp auf einen Ort setzt das Ziel · H Tutorial ·
 Esc schließen.
 
 In einer Landezone: WASD laufen · Leertaste abbauen · E Fundstück durchsuchen

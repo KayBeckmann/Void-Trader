@@ -38,6 +38,9 @@ class SpaceHud extends StatelessWidget {
         galaxy: game.galaxy,
         currentSystemId: state.system.id,
         visited: game.visitedSystems,
+        jumpRange: game.jumpDrive?.jumpRange,
+        jumpTargetId: game.space.jumpTarget,
+        onSelectSystem: game.selectJumpTarget,
         onShowSystem: () => game.showGalaxyMap.value = false,
         onClose: game.toggleSpaceMap,
       );
@@ -45,7 +48,7 @@ class SpaceHud extends StatelessWidget {
     if (state.showMap) {
       return SystemMapPanel(
         onShowGalaxy: () => game.showGalaxyMap.value = true,
-        system: state.system,
+        system: game.mappedSystem,
         shipX: state.shipX,
         shipY: state.shipY,
         shipAngle: state.shipAngle,
@@ -322,7 +325,7 @@ class _FlightLegend extends StatelessWidget {
       color: VtColors.panelBackgroundSubtle,
       bordered: false,
       child: Text(
-        'W/S Schub · A/D Drehen · Leertaste Werkzeug · F Feuer · R Rakete · T Raketentyp · G Drohnen · E Andocken/Landen/Route/Durchsuchen · M Karte · H Tutorial · Esc',
+        'W/S Schub · A/D Drehen · Leertaste Werkzeug · F Feuer · R Rakete · T Raketentyp · G Drohnen · E Andocken/Landen/Route/Reparieren · M Karte · J Sprung · H Tutorial · Esc',
         style: TextStyle(color: VtColors.textSecondary, fontSize: 11),
         textAlign: TextAlign.center,
       ),
