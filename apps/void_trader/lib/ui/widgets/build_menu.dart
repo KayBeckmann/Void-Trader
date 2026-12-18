@@ -17,6 +17,7 @@ import 'hud_panel.dart';
 class BuildMenu extends StatelessWidget {
   final BuildingType? selected;
   final Map<Resource, int> inventory;
+  final Set<BuildingType>? affordableBuildings;
   final ValueChanged<BuildingType> onSelect;
 
   /// Noch nicht erforschte Gebäude mit dem Grund („Erforschen: Zimmerei“).
@@ -34,6 +35,7 @@ class BuildMenu extends StatelessWidget {
     super.key,
     required this.selected,
     required this.inventory,
+    this.affordableBuildings,
     required this.onSelect,
     this.lockedReasons = const {},
     this.onClose,
@@ -80,7 +82,8 @@ class BuildMenu extends StatelessWidget {
                       _BuildMenuEntry(
                         type: type,
                         active: type == selected,
-                        affordable: _canAfford(inventory, buildingDefinitionFor(type).buildCost),
+                        affordable: affordableBuildings?.contains(type) ??
+                            _canAfford(inventory, buildingDefinitionFor(type).buildCost),
                         lockedReason: lockedReasons[type],
                         onTap: () => onSelect(type),
                       ),

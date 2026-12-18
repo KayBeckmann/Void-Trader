@@ -30,6 +30,63 @@ void main() {
   const z = vt_world.ZLevel.surface;
 
   group('SaveGame', () {
+    const oven = (x: 8, y: 4);
+    const below = vt_world.ZLevel.caves;
+    for (final ambiguous in [false, true]) {
+      test(
+        'Alte Produktionsdaten ohne Ebene: ${ambiguous ? 'Oberfläche hat Vorrang' : 'einzige passende Station'}',
+        () async {
+          final game = VoidTraderGame(seed: 1);
+          await game.onLoad();
+          final old = jsonDecode(jsonEncode(SaveGame.capture(game))) as Map<String, dynamic>;
+          old['version'] = 3;
+          old['buildings'] = [
+            [oven.x, oven.y, below, 'smelter'],
+            [oven.x, oven.y, z, ambiguous ? 'smelter' : 'charcoalKiln'],
+          ];
+          old['jobs'] = [
+            [oven.x, oven.y, 'ingot', 3],
+          ];
+          old['autoProduction'] = [
+            [oven.x, oven.y, 'ingot'],
+          ];
+          final loaded = VoidTraderGame(seed: 1);
+          await loaded.onLoad();
+          SaveGame.restore(loaded, old);
+          loaded.currentZLevel.value = ambiguous ? z : below;
+          expect(loaded.productionJobs[oven]?.remaining, 3);
+          expect(loaded.autoProduction[oven], 'ingot');
+          loaded.currentZLevel.value = ambiguous ? below : z;
+          expect(loaded.productionJobs[oven], isNull);
+          expect(loaded.autoProduction[oven], isNull);
+        },
+      );
+    }
+
+    test('Gleiche XY: zwei Aufträge und Dauerbetrieb bleiben beim Laden getrennt', () async {
+      final game = VoidTraderGame(seed: 1);
+      await game.onLoad();
+      for (final level in [z, below]) {
+        game.currentZLevel.value = level;
+        game.productionJobs[oven] = ProductionJob(recipeById('ingot'))
+          ..remaining = level == z ? 0 : 7
+          ..awaitingPickup = level == z;
+      }
+      game.toggleAutoProduction(oven, 'ingot');
+      final json = jsonDecode(jsonEncode(SaveGame.capture(game))) as Map<String, dynamic>;
+      expect(json['jobs'], hasLength(2));
+      final loaded = VoidTraderGame(seed: 1);
+      await loaded.onLoad();
+      SaveGame.restore(loaded, json);
+      loaded.currentZLevel.value = z;
+      expect(loaded.productionJobs[oven]?.awaitingPickup, isTrue);
+      expect(loaded.autoProduction[oven], isNull);
+      loaded.currentZLevel.value = below;
+      expect(loaded.autoProduction[oven], 'ingot');
+      expect(loaded.productionJobs[oven]?.remaining, 7);
+      expect(loaded.productionJobs[oven]?.awaitingPickup, isFalse);
+    });
+
     test('Spielstand übersteht Speichern und Laden in ein frisches Spiel', () async {
       final game = VoidTraderGame(seed: 1);
       await game.onLoad();
@@ -167,6 +224,28 @@ void main() {
       await tester.pump();
       expect(find.text('Weiterspielen'), findsNothing);
       expect(find.byType(MaterialApp), findsOneWidget);
+    });
+
+    testWidgets('Startdialog bietet einen Spielstand der Version 3 zum Weiterspielen an', (tester) async {
+      final game = VoidTraderGame(seed: 1);
+      await game.onLoad();
+      final old = SaveGame.capture(game)
+        ..['version'] = 3
+        ..['jobs'] = [
+          [8, 4, 'ingot', 3, false],
+        ]
+        ..['autoProduction'] = [
+          [8, 4, 'ingot'],
+        ];
+      final encoded = jsonEncode(old);
+      final store = MemorySaveStore(encoded);
+      await tester.pumpWidget(VoidTraderApp(store: store));
+      await tester.pump();
+      await tester.pump();
+      final resume = find.widgetWithText(FilledButton, 'Weiterspielen');
+      expect(resume, findsOneWidget);
+      expect(tester.widget<FilledButton>(resume).onPressed, isNotNull);
+      expect(store.data, encoded);
     });
   });
 }

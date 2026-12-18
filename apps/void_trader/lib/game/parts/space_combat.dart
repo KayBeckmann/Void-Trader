@@ -86,7 +86,7 @@ extension VoidTraderSpaceCombat on VoidTraderGame {
   /// Ein Zusammenstoß kostet Schild statt Rumpf (Startsystem).
   void _shieldBump() {
     if (shipStats.shieldCapacity <= 0) return;
-    space.shield = math.max(0, space.shield - bumpShieldCost);
+    space.shield = math.max(0, space.shield - bumpShieldCost * (research.isResearched(TechId.compositeArmor) ? 0.5 : 1));
     space.shieldDelay = shieldDelay;
     space.shieldFlash = 0.3;
   }
@@ -101,7 +101,8 @@ extension VoidTraderSpaceCombat on VoidTraderGame {
       if (module == null) continue;
       if (module.kind != ModuleKind.laser && module.kind != ModuleKind.railgun) continue;
       if ((space.weaponCooldowns[i] ?? 0) > 0) continue;
-      space.weaponCooldowns[i] = module.cooldown;
+      space.weaponCooldowns[i] = module.cooldown * (research.isResearched(TechId.fireControl) ? 0.85 : 1);
+      final damage = module.damage * (research.isResearched(TechId.cooledWeapons) ? 1.15 : 1);
       fired = true;
       // Zwei Waffen feuern leicht versetzt links/rechts der Nase.
       final side = (i.isEven ? 1 : -1) * 5.0;
@@ -111,7 +112,7 @@ extension VoidTraderSpaceCombat on VoidTraderGame {
         final hit = space.combat?.raycast(x, y, flight.angle, module.weaponRange);
         final length = hit?.distance ?? module.weaponRange;
         space.laserFlashes.add(LaserFlash(x, y, x + flight.headingX * length, y + flight.headingY * length));
-        if (hit != null) _registerHit(space.combat!.damage(hit.target, module.damage, x + flight.headingX * length, y + flight.headingY * length));
+        if (hit != null) _registerHit(space.combat!.damage(hit.target, damage, x + flight.headingX * length, y + flight.headingY * length));
       } else {
         space.combat?.projectiles.add(
           Projectile(
@@ -120,7 +121,7 @@ extension VoidTraderSpaceCombat on VoidTraderGame {
             y: y,
             vx: flight.vx + flight.headingX * module.projectileSpeed,
             vy: flight.vy + flight.headingY * module.projectileSpeed,
-            damage: module.damage,
+            damage: damage,
             life: module.weaponRange / module.projectileSpeed,
           ),
         );

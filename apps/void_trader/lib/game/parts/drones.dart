@@ -71,8 +71,9 @@ extension VoidTraderDrones on VoidTraderGame {
   void _tickDrones(double dt) {
     if (drones.isEmpty) return;
     final world = _GameDroneWorld(this);
+    final speed = (research.isResearched(TechId.dispatcher) ? 1.2 : 1) * (research.knows(SkillId.pilot) ? 1.1 : 1);
     for (final drone in drones) {
-      drone.tick(dt, world);
+      drone.tick(dt * speed, world);
     }
   }
 
@@ -147,7 +148,7 @@ class _GameDroneWorld implements DroneWorld {
       for (var x = drone.hub.x - droneHubRange; x <= drone.hub.x + footprint.width - 1 + droneHubRange; x++) {
         final tile = (x: x, y: y);
         if (claimed.contains(tile)) continue;
-        final penalty = _penalty(drone.job, tile, z);
+        final penalty = _penalty(drone, tile, z);
         if (penalty == null) continue;
         final dx = x + 0.5 - drone.x;
         final dy = y + 0.5 - drone.y;
@@ -161,11 +162,11 @@ class _GameDroneWorld implements DroneWorld {
     return best;
   }
 
-  /// `null`, wenn [tile] kein Ziel für [job] ist; sonst ein Aufschlag auf
+  /// `null`, wenn [tile] kein Ziel für [drone] ist; sonst ein Aufschlag auf
   /// die Entfernung (kleiner = lieber). Erz und reife Pflanzen gehen vor.
-  double? _penalty(DroneJob job, DroneTile tile, int z) {
+  double? _penalty(Drone drone, DroneTile tile, int z) {
     final type = _world.tileAt(tile.x, tile.y, z).type;
-    switch (job) {
+    switch (drone.job) {
       case DroneJob.mine:
         if (type == vt_world.TileType.ore || type == vt_world.TileType.coal) return 0;
         if (type == vt_world.TileType.stone || type == vt_world.TileType.rockWall) return 40;
@@ -176,7 +177,8 @@ class _GameDroneWorld implements DroneWorld {
         if (type != vt_world.TileType.farmland || _world.buildingAt(tile.x, tile.y, z) != null) return null;
         final crop = game.crops[(x: tile.x, y: tile.y, z: z)];
         if (crop == null) return 20;
-        return crop.isReady ? 0 : null;
+        if (!crop.isReady) return null;
+        return drone.cargo.bulkUnits + game.droneYield <= drone.cargoCapacity ? 0 : null;
       case DroneJob.haul:
         return null;
     }
@@ -207,8 +209,9 @@ class _GameDroneWorld implements DroneWorld {
           return const {};
         }
         if (!crop.isReady) return const {};
+        final amount = game.droneYield;
+        if (drone.cargo.bulkUnits + amount > drone.cargoCapacity) return const {};
         game.crops.remove(key);
-        final amount = game.harvestYield;
         game.foodEverHarvested = true;
         game.recordStat(StatId.foodHarvested, amount);
         return {Resource.food: amount};

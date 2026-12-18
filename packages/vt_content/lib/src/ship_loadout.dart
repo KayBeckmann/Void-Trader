@@ -70,10 +70,20 @@ class ShipLoadout {
   List<ShipModule?> get modules => [for (final id in slots) id == null ? null : moduleById(id)];
 
   /// Kennwerte aus Rumpf und Modulen.
-  ShipStats get stats {
+  ShipStats get stats => effectiveStats();
+
+  /// Spezialisierungen gelten nur für vorhandene Systeme. Moduldefinitionen
+  /// und die Grundwerte im Händlerkatalog bleiben unverändert.
+  ShipStats effectiveStats({
+    bool plated = false,
+    bool wideScan = false,
+    bool spectral = false,
+    double regenFactor = 1,
+  }) {
     var supply = 0, draw = 0, cargo = 0, drones = 0;
     double radarRange = baseRadarRange, shield = 0, regen = 0, armor = 0;
     var radarDetail = 1;
+    var hasRadar = false;
     ShipModule? engine, mining, gas, jump;
     final weapons = <ShipModule>[];
     for (final module in modules) {
@@ -91,6 +101,7 @@ class ShipLoadout {
         case ModuleKind.cargoHold:
           cargo += module.cargo;
         case ModuleKind.radar:
+          hasRadar = true;
           if (module.radarRange > radarRange) radarRange = module.radarRange;
           if (module.radarDetail > radarDetail) radarDetail = module.radarDetail;
         case ModuleKind.miningLaser:
@@ -120,13 +131,13 @@ class ShipLoadout {
       acceleration: (engine?.acceleration ?? 150) * agility,
       turnRate: (engine?.turnRate ?? 2) * agility,
       cargoCapacity: cargo,
-      radarRange: radarRange,
-      radarDetail: radarDetail,
+      radarRange: hasRadar && wideScan ? radarRange * 1.25 : radarRange,
+      radarDetail: hasRadar && spectral && radarDetail < 3 ? radarDetail + 1 : radarDetail,
       miningLaser: mining,
       gasCollector: gas,
       shieldCapacity: shield,
-      shieldRegen: regen,
-      hullPoints: hull.hull + armor,
+      shieldRegen: regen * regenFactor,
+      hullPoints: hull.hull + armor + (plated ? 20 : 0),
       weapons: weapons,
       droneSlots: drones,
       jumpDrive: jump,

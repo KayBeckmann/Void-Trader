@@ -67,6 +67,43 @@ void main() {
     expect(game.assignFreighterHere(), isFalse, reason: 'keiner mehr frei');
   });
 
+  test('Leerlauf beim Beladen gibt kein Bonusbudget beim Entladen', () async {
+    final game = await outpostWithPad();
+    game.research.unlockAll();
+    final f = Freighter(id: 1)
+      ..outpostId = 'ferrum'
+      ..tripOutpostId = 'ferrum'
+      ..state = FreighterState.loading;
+    game.freighters.add(f);
+    for (var i = 0; i < 10000 && f.state != FreighterState.unloading; i++) {
+      game.update(0.1);
+    }
+    expect(f.state, FreighterState.unloading);
+    final before = f.cargo.bulkUnits;
+    expect(before, VoidTraderFreight.capacity);
+    for (var i = 0; i < 4; i++) {
+      game.update(0.1);
+    }
+    expect(before - f.cargo.bulkUnits, (game.handlingRate * 0.4).floor());
+  });
+
+  test('Frachtbrücken verkürzen nicht die Mindeststandzeit am Außenposten', () async {
+    final game = await outpostWithPad();
+    game.research.unlockAll();
+    final freighter = Freighter(id: 1)
+      ..outpostId = 'ferrum'
+      ..tripOutpostId = 'ferrum'
+      ..state = FreighterState.loading;
+    game.freighters.add(freighter);
+    for (var i = 0; i < 29; i++) {
+      game.update(0.1);
+    }
+    expect(freighter.cargo.bulkUnits, VoidTraderFreight.capacity);
+    expect(freighter.state, FreighterState.loading);
+    game.update(0.11);
+    expect(freighter.state, FreighterState.toBase);
+  });
+
   test('ein Transporter leert das Lager des Außenpostens ins Lager am Heimat-Landepad', () async {
     final game = await outpostWithPad();
     final zone = game.site;

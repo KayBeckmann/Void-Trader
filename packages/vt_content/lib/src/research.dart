@@ -1,4 +1,5 @@
 import 'building.dart';
+import 'skills.dart';
 import 'tech_tree.dart';
 
 /// Wie weit eine Technologie von der Erforschung entfernt ist.
@@ -36,6 +37,27 @@ class ResearchState {
   final Set<TechId> _announcedMilestones = {};
 
   int points = 0;
+  int _analysisRemainder = 0;
+
+  int sampleValue(int count) => count + (knows(SkillId.analysis) ? (_analysisRemainder + count) ~/ 4 : 0);
+
+  int creditSamples(int count) {
+    if (count <= 0) return 0;
+    final value = sampleValue(count);
+    if (knows(SkillId.analysis)) _analysisRemainder = (_analysisRemainder + count) % 4;
+    points += value;
+    return value;
+  }
+
+  int marketBonus(int total) => knows(SkillId.negotiation) ? total ~/ 10 : 0;
+
+  static const technologiesPerSkill = 4;
+  final Set<SkillId> _learned = {};
+  int get skillPoints => _researched.length ~/ technologiesPerSkill - _learned.length;
+  bool knows(SkillId skill) => _learned.contains(skill);
+  bool canLearn(SkillId skill) => skillPoints > 0 && !knows(skill) && skill.requires.every(knows);
+
+  bool learn(SkillId skill) => canLearn(skill) && _learned.add(skill);
 
   /// Ausbaustufe des Forschungsterminals (1 bis [maxLabLevel]).
   int labLevel = 1;
@@ -111,6 +133,8 @@ class ResearchState {
   /// Spielstand: Punkte, erforschte Techs, Zähler und gemeldete Meilensteine.
   Map<String, Object> toJson() => {
     'points': points,
+    'analysisRemainder': _analysisRemainder,
+    'skills': [for (final skill in _learned) skill.name],
     'labLevel': labLevel,
     'researched': [for (final id in _researched) id.name],
     'stats': {for (final entry in _stats.entries) entry.key.name: entry.value},
@@ -130,6 +154,16 @@ class ResearchState {
     for (final name in (json['announced'] as List? ?? const [])) {
       final id = TechId.values.where((t) => t.name == name).firstOrNull;
       if (id != null) state._announcedMilestones.add(id);
+    }
+    final skills = json['skills'];
+    if (skills is List) {
+      for (final skill in SkillId.values) {
+        if (skills.contains(skill.name)) state.learn(skill);
+      }
+    }
+    final remainder = json['analysisRemainder'];
+    if (state.knows(SkillId.analysis) && remainder is int && remainder >= 0 && remainder < 4) {
+      state._analysisRemainder = remainder;
     }
     final stats = json['stats'] as Map? ?? const {};
     for (final entry in stats.entries) {

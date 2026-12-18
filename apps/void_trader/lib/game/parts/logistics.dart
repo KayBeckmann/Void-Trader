@@ -89,6 +89,29 @@ extension VoidTraderLogistics on VoidTraderGame {
     }
   }
 
+  /// Werkhöfe helfen schon beim Bau, Förderbänder erst im Betrieb.
+  int _buildSupplyRange(BuildingType type) {
+    if (research.isResearched(TechId.workYard) &&
+        (type == BuildingType.workbench || type == BuildingType.terminal || type == BuildingType.shipyard)) {
+      return storageRange + 4;
+    }
+    return storageRange;
+  }
+
+  int supplyRange(({int x, int y}) anchor, BuildingType? type, {int? z}) {
+    if (type == null) return storageRange;
+    final level = z ?? currentZLevel.value;
+    final recipeId = _site.productionLayers[level]?.autoProduction[anchor];
+    if (recipeId != null &&
+        research.isResearched(TechId.conveyor) &&
+        (type == BuildingType.smelter || type == BuildingType.charcoalKiln || type == BuildingType.refinery) &&
+        _site.hasStationAt(anchor, level, type) &&
+        recipesFor(type).any((recipe) => recipe.id == recipeId)) {
+      return storageRange + 6;
+    }
+    return _buildSupplyRange(type);
+  }
+
   /// Lager auf Ebene [z] (Standard: aktuelle), deren Kachel höchstens
   /// [range] von der Grundfläche ([anchor], [type]) entfernt ist — das
   /// nächste zuerst. Ohne [type] zählt [anchor] als einzelne Kachel.
@@ -96,9 +119,10 @@ extension VoidTraderLogistics on VoidTraderGame {
     ({int x, int y}) anchor,
     BuildingType? type, {
     int? z,
-    int range = storageRange,
+    int? range,
   }) {
     final level = z ?? currentZLevel.value;
+    range ??= supplyRange(anchor, type, z: level);
     final found = <({({int x, int y, int z}) key, StorageState storage, int distance})>[];
     for (final entry in storages.entries) {
       if (entry.key.z != level) continue;
@@ -114,21 +138,37 @@ extension VoidTraderLogistics on VoidTraderGame {
 
   /// Material für eine Station oder Baustelle: Lager in Reichweite, dazu der
   /// Rucksack, wenn [withBackpack].
-  MaterialSupply supplyAt(({int x, int y}) anchor, BuildingType? type, {bool withBackpack = true, int? z}) =>
-      MaterialSupply(
-        backpack: withBackpack ? inventory : null,
-        storages: [for (final s in storagesInRange(anchor, type, z: z)) s.storage.items],
-      );
+  MaterialSupply supplyAt(
+    ({int x, int y}) anchor,
+    BuildingType? type, {
+    bool withBackpack = true,
+    int? z,
+    int? range,
+  }) => MaterialSupply(
+    backpack: withBackpack ? inventory : null,
+    storages: [for (final s in storagesInRange(anchor, type, z: z, range: range)) s.storage.items],
+  );
 
-  /// Was der Spieler an seinem Standort greifen kann (Rucksack + Lager in
-  /// Reichweite) — fürs Baumenü und das Tutorial.
+  /// Rucksack und Lager in Grundreichweite des Spielers.
   MaterialSupply get supplyAtPlayer => supplyAt(_worldTileFor(player.position), null);
+
+  MaterialSupply _buildSupplyAt(({int x, int y}) anchor, BuildingType type) =>
+      supplyAt(anchor, type, range: _buildSupplyRange(type));
+
+  bool canAffordBuildingAtPlayer(BuildingType type) =>
+      _buildSupplyAt(_worldTileFor(player.position), type).hasAll(buildingDefinitionFor(type).buildCost);
 
   /// Legt aus [items] so viel wie möglich in Lager in Reichweite von
   /// [anchor]. Liefert, was nicht mehr hineinpasste.
-  Map<Resource, int> _storeNear(({int x, int y}) anchor, BuildingType type, Map<Resource, int> items, {int? z}) {
+  Map<Resource, int> _storeNear(({int x, int y}) anchor, BuildingType type, Map<Resource, int> items, {int? z, bool wholeBatch = false}) {
+    final targets = storagesInRange(anchor, type, z: z);
+    // Produktionsaufträge merken nur „wartet auf Abholung“, keine Teilmengen.
+    if (wholeBatch && targets.fold<int>(0, (n, t) => n + t.storage.freeSpace) <
+        items.values.fold<int>(0, (n, units) => n + units)) {
+      return items;
+    }
     final left = Map<Resource, int>.of(items);
-    for (final target in storagesInRange(anchor, type, z: z)) {
+    for (final target in targets) {
       for (final resource in left.keys.toList()) {
         final amount = math.min(left[resource]!, target.storage.freeSpace);
         if (amount <= 0) continue;

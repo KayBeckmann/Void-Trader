@@ -14,7 +14,11 @@ import 'void_trader_game.dart';
 abstract final class SaveGame {
   /// 2: Lager mit Inhalt, fliegende Drohnen, Dauerbetrieb, Laborstufe.
   /// 3: Außenposten in Landezonen (`outposts`), Transporter.
-  static const int version = 3;
+  /// 4: Ebene am Ende jedes Eintrags in `jobs` und `autoProduction`.
+  static const int version = 4;
+
+  /// Version 3 lässt sich beim Laden um die Produktionsebenen ergänzen.
+  static bool supportsVersion(Object? value) => value == 3 || value == version;
 
   static Map<String, Object?> capture(VoidTraderGame game) => {
     'version': version,
@@ -73,8 +77,9 @@ abstract final class SaveGame {
         [entry.key.x, entry.key.y, entry.key.z, entry.value.nightsGrown, entry.value.nightsToRipen],
     ],
     'jobs': [
-      for (final entry in game.productionJobs.entries)
-        [entry.key.x, entry.key.y, entry.value.recipe.id, entry.value.remaining, entry.value.awaitingPickup],
+      for (final layer in game.site.productionLayers.entries)
+        for (final entry in layer.value.jobs.entries)
+          [entry.key.x, entry.key.y, entry.value.recipe.id, entry.value.remaining, entry.value.awaitingPickup, layer.key],
     ],
     'storages': [
       for (final entry in game.storages.entries)
@@ -89,7 +94,8 @@ abstract final class SaveGame {
       for (final entry in game.batteries.entries) [entry.key.x, entry.key.y, entry.key.z, entry.value],
     ],
     'autoProduction': [
-      for (final entry in game.autoProduction.entries) [entry.key.x, entry.key.y, entry.value],
+      for (final layer in game.site.productionLayers.entries)
+        for (final entry in layer.value.autoProduction.entries) [entry.key.x, entry.key.y, entry.value, layer.key],
     ],
     'explored': {
       for (final entry in game.explorationTracker.discoveredByLevel.entries)
@@ -166,6 +172,18 @@ abstract final class SaveGame {
     if (spaceJson is Map) game.restoreSpaceFromJson(spaceJson.cast<String, dynamic>());
   }
 
+  /// Ohne gespeicherte Ebene ist nur ein eindeutiger Stationsanker verlässlich.
+  /// Im Zweifel gilt wie beim alten Produktionstick die Oberfläche.
+  static int _legacyProductionZ(Settlement site, ({int x, int y}) anchor, BuildingType station) {
+    int? match;
+    for (final z in vt_world.ZLevel.all) {
+      if (!site.hasStationAt(anchor, z, station)) continue;
+      if (match != null) return vt_world.ZLevel.surface;
+      match = z;
+    }
+    return match ?? vt_world.ZLevel.surface;
+  }
+
   /// Gegenstück zu [_captureSettlement] für die gerade aktive Siedlung.
   static void _restoreSettlement(VoidTraderGame game, Map<String, dynamic> json) {
     final world = game.simulationWorld;
@@ -228,14 +246,6 @@ abstract final class SaveGame {
     }
     game.restoreDroneIds();
 
-    game.autoProduction.clear();
-    for (final raw in (json['autoProduction'] as List? ?? const [])) {
-      final entry = raw as List;
-      if (craftingRecipes.any((r) => r.id == entry[2])) {
-        game.autoProduction[(x: entry[0] as int, y: entry[1] as int)] = entry[2] as String;
-      }
-    }
-
     game.crops.clear();
     for (final raw in (json['crops'] as List? ?? const [])) {
       final entry = raw as List;
@@ -245,12 +255,23 @@ abstract final class SaveGame {
       );
     }
 
-    game.productionJobs.clear();
+    final site = game.site;
+    site.productionLayers.clear();
+    for (final raw in (json['autoProduction'] as List? ?? const [])) {
+      final entry = raw as List;
+      final recipe = craftingRecipes.where((r) => r.id == entry[2]).firstOrNull;
+      if (recipe == null) continue;
+      final anchor = (x: entry[0] as int, y: entry[1] as int);
+      final z = entry.length > 3 ? entry[3] as int : _legacyProductionZ(site, anchor, recipe.station);
+      site.ensureProductionLayer(z).autoProduction[anchor] = recipe.id;
+    }
     for (final raw in (json['jobs'] as List? ?? const [])) {
       final entry = raw as List;
       final recipe = craftingRecipes.where((r) => r.id == entry[2]).firstOrNull;
       if (recipe == null) continue;
-      game.productionJobs[(x: entry[0] as int, y: entry[1] as int)] = ProductionJob(recipe)
+      final anchor = (x: entry[0] as int, y: entry[1] as int);
+      final z = entry.length > 5 ? entry[5] as int : _legacyProductionZ(site, anchor, recipe.station);
+      site.ensureProductionLayer(z).jobs[anchor] = ProductionJob(recipe)
         ..remaining = (entry[3] as num).toDouble()
         ..awaitingPickup = entry.length > 4 && entry[4] == true;
     }

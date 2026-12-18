@@ -34,7 +34,7 @@ docs/
 ## Spielablauf (Konzept-Neustart 28.11.2026)
 
 „Vom gestrandeten Siedler zum Void Trader“: Startdorf mit acht Bewohnern und
-Aufträgen, Tech-Tree mit 17 Techs in drei Akten (Forschungspunkte aus Proben
+Aufträgen, Tech-Tree mit 37 Techs in drei Akten (Forschungspunkte aus Proben
 plus Meilensteine), Harvest-Moon-Tage mit Ausdauer und Schlaf, Produktion
 (Schmelzofen, Generator, Raffinerie, Werft). Akt 3 endet mit dem Start des
 eigenen Schiffs vom eigenen Landepad; erst danach ist die Systemkarte frei.
@@ -53,6 +53,32 @@ später auf einem anderen Planeten.
   Hauptlager. `DroneLayerComponent` zeichnet sie jeden Frame.
 - **Labor**: Das Forschungsterminal hat drei Stufen (`labStages`); eine Tech
   braucht die Stufe ihres Akts. Ausbau kostet Material und Strom.
+- **Wahlzweige** (`vt_content/tech_tree.dart`): Die 21 Grundtechnologien
+  bleiben auf dem bisherigen Startpfad. Weitere 16 sind optional. Ein Akt
+  ist eine Laborstufe, ein Zweig eine Fachrichtung. `prerequisites` ist ein
+  UND über die Zweiggrenzen hinweg. Im K-Menü zeigen ✓ und ○ den Stand.
+  Beispiel: Greifer + Werkhöfe → Förderbänder; zusammen mit Logistik →
+  Drohnenleitstand. Mit Gewächshauskultur folgt der Ernteschwarm. Werft →
+  Weitbereichsscanner; mit Höhlenkunde → Spektralscanner. Dieser führt mit
+  Gewächshauskultur zur orbitalen Bodenkartierung zurück auf den Hof.
+- **Skills** (`skills.dart`, `ResearchState`): Vier verschiedene Forschungen
+  ergeben einen persönlichen Punkt, jede Fähigkeit kostet einen. Keine
+  Bindung an Baupläne. Erlernte Namen und Rest der Probenserie werden im
+  bisherigen Forschungsblock gespeichert. Alte Saves starten mit ungenutzten
+  Punkten. Ein skillfreier Spielstand mit Grundtechnik bleibt Testreferenz.
+- **Materialfluss** (`supplyRange`): Werkhöfe erweitern den Lagerradius für
+  Werkbank, Terminal und Werft auf 16. Automatische Stationen mit Förderband
+  nutzen 18. Greifer versuchen blockierte Ausgaben wieder einzulagern;
+  das Lager muss die gesamte Charge aufnehmen können. Beides sind passive
+  Stationsausbauten und keine frei verlegbaren Transportkacheln.
+  Der Förderbonus gilt nur an der automatisierten Station, nicht beim Neubau.
+- **Produktion je Ebene**: Aufträge und Dauerbetrieb gehören zur jeweiligen
+  Siedlung und Ebene. Strombedarf, Material, Zeitboni und Ausgabe richten sich
+  nach der Station, nicht nach der Position des Spielers. Der Startdialog liest
+  Spielstände der Versionen 3 und 4. In neuen Spielständen (Version 4) steht
+  die Ebene am Ende der Einträge in `jobs` und `autoProduction`. Fehlt sie
+  beim Laden, zählt die einzige zum Rezept passende Station am exakten Anker.
+  Bei mehreren oder keinen Treffern gilt wie bisher die Oberfläche.
 - **Reichweiten** (`rangeOf`): Lager 12, Generator 10, Pumpe 4, Drohnenhub
   12 — als blaues Feld beim Bauen und bei offenem Menü.
 - **Strom** (`parts/power.dart`, `vt_content/power.dart`): getrennte Netze,
@@ -278,7 +304,7 @@ also weiter, während man fliegt.
   nutzt Ringbahnen und Speichen, wo sie schneller sind, und meidet die
   Sonne. Sie wird bei jedem Abflug neu geplant und endet dort, wo das Ziel
   beim Eintreffen steht.
-- Spielstand v3: Heimat-Daten wie bisher auf oberster Ebene, Landezonen
+- Seit Spielstand v3: Heimat-Daten wie bisher auf oberster Ebene, Landezonen
   unter `outposts`, Transporter unter `freighters`.
 
 Spielstand: `lib/game/save_game.dart` sichert Änderungen gegenüber der aus

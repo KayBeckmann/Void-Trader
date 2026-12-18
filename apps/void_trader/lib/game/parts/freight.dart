@@ -93,6 +93,8 @@ extension VoidTraderFreight on VoidTraderGame {
 
   /// Einheiten pro Sekunde beim Laden und Entladen.
   static const double transferRate = 15;
+  double get handlingRate => transferRate * (research.isResearched(TechId.cargoGantry) ? 1.5 : 1) *
+      (research.knows(SkillId.freight) ? 1.2 : 1);
 
   /// So lange steht ein Transporter mindestens am Pad.
   static const double minDwell = 3;
@@ -192,6 +194,7 @@ extension VoidTraderFreight on VoidTraderGame {
           ..route = null
           ..elapsed = 0
           ..dwell = 0
+          .._transfer = 0
           ..state = f.state == FreighterState.toOutpost ? FreighterState.loading : FreighterState.unloading;
       case FreighterState.loading:
         final outpost = f.outpostId == null || f.outpostId != f.tripOutpostId ? null : settlementForId(f.outpostId!);
@@ -208,7 +211,7 @@ extension VoidTraderFreight on VoidTraderGame {
         }
         final loaded = _inSite(outpost, () => _loadFreighter(f, pad, dt));
         final full = f.cargo.bulkUnits >= capacity;
-        if (full || (f.dwell >= minDwell && loaded == 0 && f.cargo.bulkUnits > 0)) {
+        if (f.dwell >= minDwell && f.cargo.bulkUnits > 0 && (full || loaded == 0)) {
           f.problem = null;
           _depart(f, from: f.outpostId!, to: baseBodyId, next: FreighterState.toBase);
         } else if (f.dwell >= minDwell && f.cargo.bulkUnits == 0) {
@@ -230,7 +233,9 @@ extension VoidTraderFreight on VoidTraderGame {
         if (f.dwell < minDwell) return;
         f.problem = null;
         if (f.outpostId == null) {
-          f.state = FreighterState.hangar;
+          f
+            .._transfer = 0
+            ..state = FreighterState.hangar;
         } else {
           _depart(f, from: baseBodyId, to: f.outpostId!, next: FreighterState.toOutpost);
         }
@@ -243,6 +248,7 @@ extension VoidTraderFreight on VoidTraderGame {
       ..state = next
       ..elapsed = 0
       ..dwell = 0
+      .._transfer = 0
       ..route = from == to ? const FreightRoute([]) : _planRoute(from, to);
   }
 
@@ -265,7 +271,7 @@ extension VoidTraderFreight on VoidTraderGame {
 
   /// Lädt aus den Lagern in Reichweite des Pads; liefert die Menge.
   int _loadFreighter(Freighter f, ({int x, int y}) pad, double dt) {
-    f._transfer += transferRate * dt;
+    f._transfer += handlingRate * dt;
     var budget = math.min(f._transfer.floor(), capacity - f.cargo.bulkUnits);
     var moved = 0;
     for (final source in storagesInRange(pad, BuildingType.landingPad, z: vt_world.ZLevel.surface)) {
@@ -286,7 +292,7 @@ extension VoidTraderFreight on VoidTraderGame {
 
   /// Entlädt in die Lager in Reichweite des Heimat-Pads.
   int _unloadFreighter(Freighter f, ({int x, int y}) pad, double dt) {
-    f._transfer += transferRate * dt;
+    f._transfer += handlingRate * dt;
     final batch = <Resource, int>{};
     var budget = f._transfer.floor();
     for (final entry in f.cargo.snapshot.entries) {

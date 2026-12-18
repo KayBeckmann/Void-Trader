@@ -1,5 +1,11 @@
 part of '../void_trader_game.dart';
 
+/// Aufträge und Dauerbetrieb einer einzelnen Ebene einer Siedlung.
+class ProductionLayer {
+  final Map<({int x, int y}), ProductionJob> jobs = {};
+  final Map<({int x, int y}), String> autoProduction = {};
+}
+
 /// Ein laufender Auftrag in einem Schmelzofen oder einer Raffinerie.
 class ProductionJob {
   final CraftingRecipe recipe;
@@ -8,6 +14,7 @@ class ProductionJob {
   /// Ob die Ware fertig ist, aber in kein Lager in Reichweite passte und
   /// darauf wartet, abgeholt zu werden.
   bool awaitingPickup = false;
+  double retryIn = 0;
 
   ProductionJob(this.recipe) : remaining = recipe.durationSeconds;
 
@@ -64,7 +71,7 @@ extension VoidTraderProduction on VoidTraderGame {
       return true;
     }
 
-    if (!spendStamina(VoidTraderDailyLife.craftCost, 'Herstellen')) return false;
+    if (!spendStamina(research.knows(SkillId.craft) ? 1 : VoidTraderDailyLife.craftCost, 'Herstellen')) return false;
     supply.take(recipe.input);
     inventory.add(recipe.output, recipe.outputAmount);
     _recordCrafted(recipe.output, recipe.outputAmount);
@@ -87,11 +94,13 @@ extension VoidTraderProduction on VoidTraderGame {
 
   /// Holt fertige Ware ab, die in kein Lager mehr passte.
   bool collectProduction(({int x, int y}) anchor) {
-    final job = productionJobs[anchor];
+    final jobs = _site.productionLayers[currentZLevel.value]?.jobs;
+    if (jobs == null) return false;
+    final job = jobs[anchor];
     if (job == null || !job.awaitingPickup) return false;
     final recipe = job.recipe;
     if (!_canCarry(recipe.outputAmount)) return false;
-    productionJobs.remove(anchor);
+    jobs.remove(anchor);
     inventory.add(recipe.output, recipe.outputAmount);
     feedbackMessage.value = '${recipe.outputAmount} ${VoidTraderGame.resourceLabel(recipe.output)} abgeholt.';
     return true;
@@ -99,38 +108,49 @@ extension VoidTraderProduction on VoidTraderGame {
 
   /// Lässt laufende Aufträge fortschreiten, liefert fertige Ware ins nächste
   /// Lager und startet Stationen im Dauerbetrieb neu.
-  void _tickProduction(double dt) {
-    const z = vt_world.ZLevel.surface;
-    for (final entry in autoProduction.entries) {
-      if (productionJobs.containsKey(entry.key)) continue;
-      final station = simulationWorld.buildingAt(entry.key.x, entry.key.y, z);
+  void _tickProduction(double dt, int z, ProductionLayer layer) {
+    final jobs = layer.jobs;
+    final auto = layer.autoProduction;
+    for (final entry in auto.entries) {
+      if (jobs.containsKey(entry.key)) continue;
       final recipe = recipeById(entry.value);
-      if (station != recipe.station) continue;
-      final supply = supplyAt(entry.key, station!, withBackpack: false, z: z);
+      if (!_site.hasStationAt(entry.key, z, recipe.station) || !research.isRecipeUnlocked(recipe.id)) continue;
+      final supply = supplyAt(entry.key, recipe.station, withBackpack: false, z: z);
       if (!supply.hasAll(recipe.input)) continue;
       supply.take(recipe.input);
-      productionJobs[entry.key] = ProductionJob(recipe);
+      jobs[entry.key] = ProductionJob(recipe);
     }
-    if (productionJobs.isEmpty) return;
-    for (final entry in productionJobs.entries) {
+    if (jobs.isEmpty) return;
+    for (final entry in jobs.entries) {
       final job = entry.value;
-      if (job.awaitingPickup) continue;
+      if (job.awaitingPickup) {
+        if (!research.isResearched(TechId.gripper)) continue;
+        job.retryIn -= dt;
+        if (job.retryIn > 0) continue;
+        job.retryIn = 1;
+        job.awaitingPickup = !_storeBatch(entry.key, job.recipe, z);
+        continue;
+      }
       final station = job.recipe.station;
       final speed = 1 + (powerDemand.containsKey(station) ? powerFactor(entry.key, z: z, type: station) : 0);
-      job.remaining -= dt * speed;
+      final recovered = research.isResearched(TechId.heatRecovery) && auto[entry.key] == job.recipe.id;
+      job.remaining -= dt * speed * (recovered ? 1.25 : 1);
       if (job.remaining > 0) continue;
       final recipe = job.recipe;
       _recordCrafted(recipe.output, recipe.outputAmount);
-      final left = _storeNear(entry.key, recipe.station, {recipe.output: recipe.outputAmount}, z: z);
-      job.awaitingPickup = left.isNotEmpty;
-      if (!autoProduction.containsKey(entry.key)) {
+      job.awaitingPickup = !_storeBatch(entry.key, recipe, z);
+      if (!auto.containsKey(entry.key)) {
         feedbackMessage.value = '${buildingDefinitionFor(recipe.station).name}: '
             '${recipe.outputAmount} ${VoidTraderGame.resourceLabel(recipe.output)} fertig'
-            '${left.isEmpty ? ' — liegt im Lager.' : ' — kein Lager mit Platz, bitte abholen.'}';
+            '${!job.awaitingPickup ? ' — liegt im Lager.' : ' — kein Lager mit Platz, bitte abholen.'}';
       }
     }
-    productionJobs.removeWhere((_, job) => job.remaining <= 0 && !job.awaitingPickup);
+    jobs.removeWhere((_, job) => job.remaining <= 0 && !job.awaitingPickup);
   }
+
+  bool _storeBatch(({int x, int y}) anchor, CraftingRecipe recipe, int z) => _storeNear(
+    anchor, recipe.station, {recipe.output: recipe.outputAmount}, z: z, wholeBatch: true,
+  ).isEmpty;
 
   void _recordCrafted(Resource output, int amount) {
     switch (output) {

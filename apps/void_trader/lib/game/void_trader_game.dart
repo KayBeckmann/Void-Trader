@@ -183,9 +183,8 @@ class VoidTraderGame extends FlameGame
   /// reproduzierbar bleiben.
   final math.Random _random;
 
-  /// Laufende Produktionsaufträge (Schmelzofen, Raffinerie) je
-  /// Gebäude-Anker.
-  Map<({int x, int y}), ProductionJob> get productionJobs => _site.productionJobs;
+  /// Laufende Produktionsaufträge je Gebäude-Anker auf der Spielerebene.
+  Map<({int x, int y}), ProductionJob> get productionJobs => _site.ensureProductionLayer(currentZLevel.value).jobs;
 
   /// Anker der Gebäude, die der Spieler selbst gebaut hat (das Dorf-Landepad
   /// gehört der Siedlung, das eigene Schiff startet vom eigenen).
@@ -266,9 +265,9 @@ class VoidTraderGame extends FlameGame
   /// Startpunkt einer Kabelstrecke, die gerade gelegt wird.
   ({int x, int y})? cableStart;
 
-  /// Stationen im Dauerbetrieb: Anker → Rezept-ID (siehe
+  /// Stationen im Dauerbetrieb auf der Spielerebene: Anker → Rezept-ID (siehe
   /// [VoidTraderProduction.toggleAutoProduction]).
-  Map<({int x, int y}), String> get autoProduction => _site.autoProduction;
+  Map<({int x, int y}), String> get autoProduction => _site.ensureProductionLayer(currentZLevel.value).autoProduction;
 
   /// Platzierte Pumpen, indiziert über ihre Welt-Tile-Koordinate + z-Ebene
   /// (Roadmap MVP-Definition Punkt 5) — nur die Position zählt, sie pumpen
@@ -655,7 +654,9 @@ class VoidTraderGame extends FlameGame
   /// Produktion, Strom, Drohnen und Pumpen einer Siedlung — jede Welt läuft
   /// weiter, auch wenn der Spieler gerade woanders ist.
   void _tickSettlement(Settlement settlement, double dt) {
-    _tickProduction(dt);
+    for (final layer in settlement.productionLayers.entries) {
+      _tickProduction(dt, layer.key, layer.value);
+    }
     settlement.powerTickAccumulator += dt;
     while (settlement.powerTickAccumulator >= VoidTraderPower.tickSeconds) {
       settlement.powerTickAccumulator -= VoidTraderPower.tickSeconds;
@@ -948,7 +949,7 @@ class VoidTraderGame extends FlameGame
         selectedBuildingType.value != null) {
       final type = selectedBuildingType.value!;
       final definition = buildingDefinitionFor(type);
-      final canAfford = supplyAt((x: worldX, y: worldY), type).hasAll(definition.buildCost);
+      final canAfford = _buildSupplyAt((x: worldX, y: worldY), type).hasAll(definition.buildCost);
       final unlocked = research.isBuildingUnlocked(type);
       final available = tile.isWalkable && canAfford && unlocked;
       actions.add(
@@ -1875,11 +1876,11 @@ class VoidTraderGame extends FlameGame
     }
     // Baumaterial kommt aus dem Rucksack und aus Lagern in Reichweite der
     // Baustelle (Feedback 28.11.2026).
-    final supply = supplyAt(tile, type);
+    final supply = _buildSupplyAt(tile, type);
     if (!supply.hasAll(definition.buildCost)) {
       feedbackMessage.value =
           'Für ${definition.name} fehlt: ${missingText(definition.buildCost, supply)} '
-          '(Rucksack + Lager in Reichweite $storageRange).';
+          '(Rucksack + Lager in Reichweite ${_buildSupplyRange(type)}).';
       return false;
     }
 
@@ -2023,6 +2024,11 @@ class VoidTraderGame extends FlameGame
       totalEarned += sellResource(inventory, resource, amount) ?? 0;
     }
 
+    final bonus = research.marketBonus(totalEarned);
+    if (bonus > 0) {
+      inventory.add(Resource.credits, bonus);
+      totalEarned += bonus;
+    }
     feedbackMessage.value = totalEarned > 0
         ? 'Verkauft für $totalEarned Credits.'
         : 'Nichts zu verkaufen.';

@@ -40,7 +40,7 @@ class _VoidTraderAppState extends State<VoidTraderApp> {
       final raw = await widget.store.load();
       if (raw == null) return;
       final json = (jsonDecode(raw) as Map).cast<String, dynamic>();
-      if (json['version'] != SaveGame.version || json['seed'] != game.seed) return;
+      if (!SaveGame.supportsVersion(json['version']) || json['seed'] != game.seed) return;
       if (!mounted) return;
       setState(() => _pendingSave = json);
       // Die Zeit läuft erst, wenn entschieden ist, welcher Stand gilt.

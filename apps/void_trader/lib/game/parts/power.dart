@@ -211,7 +211,7 @@ extension VoidTraderPower on VoidTraderGame {
     switch (type) {
       case BuildingType.smelter:
       case BuildingType.refinery:
-        final job = productionJobs[anchor];
+        final job = _site.productionLayers[z]?.jobs[anchor];
         return job != null && !job.awaitingPickup ? base : 0;
       case BuildingType.terminal:
         return research.labLevel >= 2 ? base : 0;

@@ -24,8 +24,7 @@ extension VoidTraderProgression on VoidTraderGame {
     for (final id in reached) {
       final tech = techFor(id);
       feedbackMessage.value =
-          'Erkenntnis: ${tech.milestone.label} — „${tech.name}“ ist am '
-          'Forschungsterminal erforschbar (+${ResearchState.milestoneBonusPoints} FP).';
+          'Erkenntnis: ${tech.milestone.label} — Meilenstein für „${tech.name}“ erreicht (+${ResearchState.milestoneBonusPoints} FP).';
     }
   }
 
@@ -43,6 +42,10 @@ extension VoidTraderProgression on VoidTraderGame {
     if (underground) {
       chance *= 1.5;
       if (research.hasEffect(TechEffect.caveExpertise)) chance *= 2;
+    }
+    if (research.knows(SkillId.geology) &&
+        (type == vt_world.TileType.stone || type == vt_world.TileType.rockWall || type == vt_world.TileType.ore)) {
+      chance += 0.1;
     }
     return chance.clamp(0.0, 0.95);
   }
@@ -73,7 +76,7 @@ extension VoidTraderProgression on VoidTraderGame {
   /// Ob der Spieler nah genug an einem Forschungsterminal steht.
   bool get isNearTerminal => _isNearBuildingType(BuildingType.terminal, 3);
 
-  /// Wandelt alle mitgebrachten Proben in Forschungspunkte um (1 : 1).
+  /// Wandelt alle mitgebrachten Proben in Forschungspunkte um. Rückgabe: Zahl der Proben.
   int analyzeSamples() {
     if (!isNearTerminal) {
       feedbackMessage.value = 'Proben analysiert man am Forschungsterminal.';
@@ -85,9 +88,9 @@ extension VoidTraderProgression on VoidTraderGame {
       return 0;
     }
     inventory.remove(Resource.sample, count);
-    research.points += count;
+    final earned = research.creditSamples(count);
     tutorial.analyzed = true;
-    feedbackMessage.value = '$count Proben analysiert: +$count Forschungspunkte.';
+    feedbackMessage.value = '$count Proben analysiert: +$earned Forschungspunkte.';
     return count;
   }
 
@@ -190,6 +193,12 @@ extension VoidTraderProgression on VoidTraderGame {
     ];
     if (parts.isEmpty) return tech.description;
     return 'Neu: ${parts.join(', ')}.';
+  }
+
+  void learnSkill(SkillId skill) {
+    if (!research.learn(skill)) return;
+    feedbackMessage.value = 'Gelernt: ${skill.label}.';
+    hudTick.value++;
   }
 
   /// Öffnet oder schließt den Tech-Tree (Taste K).

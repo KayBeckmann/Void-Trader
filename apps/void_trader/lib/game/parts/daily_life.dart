@@ -43,8 +43,11 @@ extension VoidTraderDailyLife on VoidTraderGame {
       return false;
     }
     inventory.remove(Resource.food, 1);
-    stamina.restore(mealStamina);
-    feedbackMessage.value = 'Gegessen: +${mealStamina.round()} Ausdauer.';
+    final value = mealStamina + (research.isResearched(TechId.fieldKitchen) && isNearHut ? 10 : 0);
+    final before = stamina.value;
+    stamina.restore(value);
+    final gained = stamina.value - before;
+    feedbackMessage.value = 'Gegessen: +${gained % 1 == 0 ? gained.toInt() : gained} Ausdauer.';
     return true;
   }
 
@@ -101,7 +104,11 @@ extension VoidTraderDailyLife on VoidTraderGame {
   }
 
   /// Nahrung je Ernte; Agrartechnik verdoppelt sie.
-  int get harvestYield => research.hasEffect(TechEffect.doubleHarvest) ? 2 : 1;
+  int get _cropYield => (research.hasEffect(TechEffect.doubleHarvest) ? 2 : 1) +
+      (research.isResearched(TechId.greenhouse) ? 1 : 0);
+  int get harvestYield => _cropYield + (research.knows(SkillId.gardener) ? 1 : 0);
+  int get droneYield => _cropYield + (research.isResearched(TechId.harvestBots) ? 1 : 0);
+  double get _fieldCost => research.isResearched(TechId.orbitalFarming) ? 0.5 : 1;
 
   /// Pflanzt, erntet oder legt einen Acker an (Taste N), je nach Tile:
   ///
@@ -127,7 +134,7 @@ extension VoidTraderDailyLife on VoidTraderGame {
         feedbackMessage.value = 'Hier ist kein Acker. Eigene Felder anlegen lernst du mit „Feldbau“.';
         return 0;
       }
-      if (!spendStamina(tillCost, 'Umgraben')) return 0;
+      if (!spendStamina(tillCost * _fieldCost, 'Umgraben')) return 0;
       simulationWorld.setTileAt(tile.x, tile.y, z, const vt_world.Tile(vt_world.TileType.farmland));
       feedbackMessage.value = 'Acker angelegt.';
       return 0;
@@ -136,7 +143,7 @@ extension VoidTraderDailyLife on VoidTraderGame {
     final key = (x: tile.x, y: tile.y, z: z);
     final crop = crops[key];
     if (crop == null) {
-      if (!spendStamina(plantCost, 'Pflanzen')) return 0;
+      if (!spendStamina(plantCost * _fieldCost, 'Pflanzen')) return 0;
       crops[key] = Crop();
       feedbackMessage.value = 'Angepflanzt — morgen früh reif.';
       return 0;

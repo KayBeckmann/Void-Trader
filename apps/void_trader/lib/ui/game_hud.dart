@@ -76,6 +76,10 @@ class GameHud extends StatelessWidget {
         if (state.showTechTree) {
           return TechTreePanel(
             techs: state.techs,
+            skillPoints: state.skillPoints,
+            learned: state.learned,
+            analysisYield: state.analysisYield,
+            onLearn: game.learnSkill,
             researchPoints: state.researchPoints,
             samples: state.samples,
             nearTerminal: state.nearTerminal,
@@ -196,6 +200,7 @@ class GameHud extends StatelessWidget {
                         child: BuildMenu(
                           selected: state.selectedBuildingType,
                           inventory: state.nearbySupply,
+                          affordableBuildings: state.affordableBuildings,
                           lockedReasons: state.lockedBuildings,
                           maxHeight: panelMaxHeight,
                           onSelect: (type) => game.selectedBuildingType.value = type,

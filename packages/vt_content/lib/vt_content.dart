@@ -11,6 +11,7 @@ export 'src/quests.dart';
 export 'src/research.dart';
 export 'src/ship_loadout.dart';
 export 'src/ship_modules.dart';
+export 'src/skills.dart';
 export 'src/space_loot.dart';
 export 'src/station_market.dart';
 export 'src/station_profile.dart';

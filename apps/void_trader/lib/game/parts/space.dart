@@ -903,7 +903,17 @@ extension VoidTraderSpace on VoidTraderGame {
   }
 
   /// Markt der angedockten Station, oder `null`.
-  StationMarket? get dockedMarket => dockedProfile?.market;
+  StationMarket? get dockedMarket {
+    final market = dockedProfile?.market;
+    if (market == null || !research.knows(SkillId.broker)) return market;
+    // Quote, Einzelverkauf und „Alles verkaufen“ nutzen dieselbe Preisliste.
+    final prices = <Resource, int>{};
+    for (final entry in market.buys.entries) {
+      final offer = entry.value + entry.value ~/ 10;
+      prices[entry.key] = math.min(offer, market.sells[entry.key] ?? offer);
+    }
+    return StationMarket(sells: market.sells, buys: prices);
+  }
 
   /// Kauft [amount] Einheiten [resource] an der angedockten Station in den
   /// Frachtraum. Gibt die gekaufte Menge zurück (weniger, wenn Credits oder

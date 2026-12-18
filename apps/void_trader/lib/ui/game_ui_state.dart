@@ -33,8 +33,9 @@ class GameUiState {
   final String? power;
   final bool powerShort;
 
-  /// Rucksack plus Lager in Reichweite des Spielers — fürs Baumenü.
+  /// Rucksack plus Lager in Grundreichweite des Spielers.
   final Map<Resource, int> nearbySupply;
+  final Set<BuildingType> affordableBuildings;
   final bool isDay;
   final String timeLabel;
   final Weather weather;
@@ -58,6 +59,9 @@ class GameUiState {
   final bool showTechTree;
   final List<TechCardData> techs;
   final bool nearTerminal;
+  final int skillPoints;
+  final Set<SkillId> learned;
+  final int analysisYield;
 
   /// Offenes Gebäudemenü und aktueller Dialog, falls vorhanden.
   final BuildingPanelState? buildingPanel;
@@ -114,6 +118,7 @@ class GameUiState {
     this.power,
     this.powerShort = false,
     this.nearbySupply = const {},
+    this.affordableBuildings = const {},
     required this.isDay,
     required this.timeLabel,
     required this.weather,
@@ -130,6 +135,9 @@ class GameUiState {
     this.showTechTree = false,
     this.techs = const [],
     this.nearTerminal = false,
+    this.skillPoints = 0,
+    this.learned = const {},
+    this.analysisYield = 0,
     this.buildingPanel,
     this.dialog,
     this.tutorialStep,
@@ -174,6 +182,9 @@ class GameUiState {
       power: game.hasPowerGrid ? game.powerStatusLabel : null,
       powerShort: game.anyNetworkShort,
       nearbySupply: game.supplyAtPlayer.totals,
+      affordableBuildings: game.activeTool.value == ToolMode.build
+          ? playerBuildableTypes.where(game.canAffordBuildingAtPlayer).toSet()
+          : const <BuildingType>{},
       isDay: game.dayNightCycle.isDay,
       timeLabel: _timeLabel(game.dayNightCycle),
       weather: game.weather.current,
@@ -190,6 +201,9 @@ class GameUiState {
       showTechTree: game.showTechTree.value,
       techs: game.showTechTree.value ? _techCards(game) : const [],
       nearTerminal: game.isNearTerminal,
+      skillPoints: game.research.skillPoints,
+      learned: {for (final skill in SkillId.values) if (game.research.knows(skill)) skill},
+      analysisYield: game.research.sampleValue(game.inventory.count(Resource.sample)),
       buildingPanel: game.buildingPanel(),
       dialog: game.dialog.value,
       // Das Dorf-Tutorial gehört auf die Heimatwelt.
@@ -235,7 +249,10 @@ class GameUiState {
         milestoneLabel: tech.milestone.label,
         milestoneProgress: game.research.stat(tech.milestone.stat),
         milestoneTarget: tech.milestone.target,
-        prerequisites: [for (final pre in tech.prerequisites) techFor(pre).name],
+        prerequisites: [
+          for (final pre in tech.prerequisites)
+            '${game.research.isResearched(pre) ? '✓' : '○'} ${techFor(pre).branch.label} · ${techFor(pre).name}',
+        ],
         unlocks: game.unlockSummary(tech.id),
       ),
   ];

@@ -11,9 +11,12 @@ Future<VoidTraderGame> loadedGameAtOrigin({int seed = 1}) async {
   await game.onLoad();
   clearVillage(game);
   game.player.position = Vector2.all(VoidTraderGame.tileSize / 2);
-  // Mechanik-Tests prüfen Bauen/Herstellen, nicht den Tech-Tree; der hat
-  // eigene Tests.
-  game.research.unlockAll();
+  // Grundspiel bis zur Startfreigabe. Optionale Spezialisierungen dürfen
+  // die Referenzwerte der Basismodule und Rezepte nicht verändern.
+  game.research = ResearchState.fromJson({
+    'labLevel': maxLabLevel,
+    'researched': [for (final id in TechId.values.take(TechId.launchClearance.index + 1)) id.name],
+  });
   return game;
 }
 

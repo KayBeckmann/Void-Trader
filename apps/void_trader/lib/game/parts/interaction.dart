@@ -118,18 +118,24 @@ extension VoidTraderInteraction on VoidTraderGame {
       case BuildingType.smelter:
       case BuildingType.refinery:
       case BuildingType.charcoalKiln:
-        final job = productionJobs[anchor];
-        final auto = autoProduction[anchor];
+        final layer = _site.productionLayers[z];
+        final job = layer?.jobs[anchor];
+        final auto = layer?.autoProduction[anchor];
+        final range = supplyRange(anchor, type, z: z);
         return BuildingPanelState(
           title: title,
           info: [
-            ?_jobInfo(anchor),
+            ?_jobInfo(job),
             if (type == BuildingType.charcoalKiln)
               'Verschwelt Holz zu Kohle — ohne Strom.'
             else
               _powerInfo(anchor, type, 'mit vollem Strom doppeltes Tempo'),
             _supplyInfo(anchor, type),
-            'Fertige Ware geht ins nächste Lager in Reichweite.',
+            if (research.isResearched(TechId.gripper))
+              'Greifer: lagert wartende Chargen automatisch ein.'
+            else
+              'Fertige Ware geht ins nächste Lager in Reichweite.',
+            if (range > storageRange) 'Förderband aktiv · $range Kacheln',
           ],
           actions: [
             if (job != null && job.awaitingPickup)
@@ -212,7 +218,7 @@ extension VoidTraderInteraction on VoidTraderGame {
           actions: [
             BuildingAction(
               label: 'Alles verkaufen',
-              detail: '$sellValue Credits',
+              detail: '${sellValue + research.marketBonus(sellValue)} Credits',
               enabled: sellValue > 0,
               blockedReason: 'Nichts zu verkaufen',
               run: () => sellAllAt(position),
@@ -318,7 +324,7 @@ extension VoidTraderInteraction on VoidTraderGame {
               ),
             BuildingAction(
               label: 'Proben analysieren',
-              detail: '$samples Proben → $samples FP',
+              detail: '$samples Proben → ${research.sampleValue(samples)} FP',
               enabled: samples > 0,
               blockedReason: 'Keine Proben dabei',
               run: analyzeSamples,
@@ -558,8 +564,7 @@ extension VoidTraderInteraction on VoidTraderGame {
     return 'Strom: ${(factor * 100).round()} % · $note';
   }
 
-  String? _jobInfo(({int x, int y}) anchor) {
-    final job = productionJobs[anchor];
+  String? _jobInfo(ProductionJob? job) {
     if (job == null) return null;
     if (job.awaitingPickup) return 'Fertig: ${job.recipe.name} — wartet aufs Abholen';
     return 'In Arbeit: ${job.recipe.name} — ${(job.progress * 100).round()} %';
@@ -569,7 +574,7 @@ extension VoidTraderInteraction on VoidTraderGame {
   String _supplyInfo(({int x, int y}) anchor, BuildingType type) {
     final count = storagesInRange(anchor, type).length;
     return count == 0
-        ? 'Material: nur aus dem Rucksack (kein Lager in Reichweite $storageRange)'
+        ? 'Material: nur aus dem Rucksack (kein Lager in Reichweite ${supplyRange(anchor, type)})'
         : 'Material: Rucksack + $count Lager in Reichweite';
   }
 

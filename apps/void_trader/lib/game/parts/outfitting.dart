@@ -74,7 +74,12 @@ class OutfitterState {
 /// Stationen, Werft im Dorf, Modullager.
 extension VoidTraderOutfitting on VoidTraderGame {
   /// Kennwerte des ausgerüsteten Schiffs.
-  ShipStats get shipStats => loadout.stats;
+  ShipStats get shipStats => loadout.effectiveStats(
+    plated: research.isResearched(TechId.compositeArmor),
+    wideScan: research.isResearched(TechId.scanner),
+    spectral: research.isResearched(TechId.spectrum),
+    regenFactor: (research.isResearched(TechId.shieldGrid) ? 1.25 : 1.0) * (research.knows(SkillId.engineer) ? 1.15 : 1.0),
+  );
 
   /// Darf gerade umgerüstet werden? Angedockt an einer Station oder im Dorf
   /// an der Werft, solange das Schiff auf dem Landepad steht.

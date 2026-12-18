@@ -221,7 +221,7 @@ bool _researchedWorkbench(VoidTraderGame game) => game.research.isResearched(Tec
 
 bool _hasWorkbenchMaterial(VoidTraderGame game) =>
     game.builtBuildingTypes.contains(BuildingType.workbench) ||
-    game.supplyAtPlayer.hasAll(buildingDefinitionFor(BuildingType.workbench).buildCost);
+    game.canAffordBuildingAtPlayer(BuildingType.workbench);
 
 bool _builtWorkbench(VoidTraderGame game) => game.builtBuildingTypes.contains(BuildingType.workbench);
 

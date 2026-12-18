@@ -26,8 +26,7 @@ class Settlement {
   final Map<({int x, int y, int z}), int> networkIndex = {};
   final Set<({int x, int y, int z})> pumps = {};
   final Map<({int x, int y, int z}), Crop> crops = {};
-  final Map<({int x, int y}), ProductionJob> productionJobs = {};
-  final Map<({int x, int y}), String> autoProduction = {};
+  final Map<int, ProductionLayer> productionLayers = {};
   final Set<({int x, int y, int z})> ownedBuildings = {};
   final List<Drone> drones = [];
   final vt_world.ExplorationTracker explorationTracker;
@@ -42,6 +41,13 @@ class Settlement {
   bool get isHome => id == homeId;
 
   static const String homeId = 'home';
+
+  /// Zum Schreiben; reine Abfragen lesen direkt aus [productionLayers].
+  ProductionLayer ensureProductionLayer(int z) => productionLayers.putIfAbsent(z, ProductionLayer.new);
+
+  /// Ein anderes Feld derselben Grundfläche ist kein Stationsanker.
+  bool hasStationAt(({int x, int y}) anchor, int z, BuildingType type) =>
+      world.buildingAt(anchor.x, anchor.y, z) == type && world.buildingAnchorAt(anchor.x, anchor.y, z) == anchor;
 
   /// Ob ([x], [y]) innerhalb der Zone liegt (unbegrenzte Welten: immer).
   bool inBounds(int x, int y) {

@@ -28,6 +28,33 @@ enum TechId {
   shipyard,
   shipbuilding,
   launchClearance,
+
+  // Wahlzweige: kein Knoten hier ist zum ersten Start nötig.
+  fieldKitchen,
+  workYard,
+  gripper,
+  conveyor,
+  greenhouse,
+  dispatcher,
+  harvestBots,
+  heatRecovery,
+  compositeArmor,
+  scanner,
+  shieldGrid,
+  fireControl,
+  spectrum,
+  cargoGantry,
+  orbitalFarming,
+  cooledWeapons,
+}
+
+enum TechBranch {
+  colony('Landwirtschaft & Gebäude'),
+  industry('Produktion'),
+  space('Raumfahrt');
+
+  const TechBranch(this.label);
+  final String label;
 }
 
 /// Zählbare Taten des Spielers — Grundlage der Meilensteine.
@@ -86,6 +113,7 @@ class Milestone {
 
 class TechDefinition {
   final TechId id;
+  final TechBranch branch;
   final String name;
   final String description;
 
@@ -102,6 +130,7 @@ class TechDefinition {
 
   const TechDefinition({
     required this.id,
+    required this.branch,
     required this.name,
     required this.description,
     required this.act,
@@ -163,6 +192,7 @@ LabStage labStageFor(int level) => labStages.firstWhere((stage) => stage.level =
 const Map<TechId, TechDefinition> techTree = {
   TechId.workbench: TechDefinition(
     id: TechId.workbench,
+    branch: TechBranch.industry,
     name: 'Werkbank',
     description: 'Eine stabile Arbeitsfläche für die ersten Bauteile.',
     act: 1,
@@ -173,6 +203,7 @@ const Map<TechId, TechDefinition> techTree = {
   ),
   TechId.stonework: TechDefinition(
     id: TechId.stonework,
+    branch: TechBranch.colony,
     name: 'Steinbearbeitung',
     description: 'Mauern und Lager aus behauenem Stein.',
     act: 1,
@@ -182,6 +213,7 @@ const Map<TechId, TechDefinition> techTree = {
   ),
   TechId.carpentry: TechDefinition(
     id: TechId.carpentry,
+    branch: TechBranch.colony,
     name: 'Zimmerei',
     description: 'Hütten, Zäune und Leitern aus Holz.',
     act: 1,
@@ -192,6 +224,7 @@ const Map<TechId, TechDefinition> techTree = {
   ),
   TechId.farming: TechDefinition(
     id: TechId.farming,
+    branch: TechBranch.colony,
     name: 'Feldbau',
     description: 'Wiese zu Acker umgraben und eigene Felder anlegen.',
     act: 1,
@@ -201,6 +234,7 @@ const Map<TechId, TechDefinition> techTree = {
   ),
   TechId.hardenedTools: TechDefinition(
     id: TechId.hardenedTools,
+    branch: TechBranch.industry,
     name: 'Gehärtete Werkzeuge',
     description: 'Abbauen und Fällen kosten nur noch die halbe Ausdauer.',
     act: 1,
@@ -211,6 +245,7 @@ const Map<TechId, TechDefinition> techTree = {
   ),
   TechId.smelting: TechDefinition(
     id: TechId.smelting,
+    branch: TechBranch.industry,
     name: 'Schmelzofen',
     description: 'Erz und Holz werden zu Metallbarren.',
     act: 1,
@@ -222,6 +257,7 @@ const Map<TechId, TechDefinition> techTree = {
   ),
   TechId.energy: TechDefinition(
     id: TechId.energy,
+    branch: TechBranch.industry,
     name: 'Energietechnik',
     description: 'Ein Generator verbrennt Holz, Kohle oder Treibstoff und liefert Strom — auch fürs Labor. '
         'Im Kohlenmeiler wird Holz zu Kohle.',
@@ -234,6 +270,7 @@ const Map<TechId, TechDefinition> techTree = {
   ),
   TechId.metalwork: TechDefinition(
     id: TechId.metalwork,
+    branch: TechBranch.industry,
     name: 'Metallbau',
     description: 'Pumpen und Bauteile in Serie aus Metallbarren.',
     act: 2,
@@ -245,6 +282,7 @@ const Map<TechId, TechDefinition> techTree = {
   ),
   TechId.caving: TechDefinition(
     id: TechId.caving,
+    branch: TechBranch.industry,
     name: 'Höhlenkunde',
     description: 'Unter Tage doppelt so viele Proben und weitere Sicht.',
     act: 2,
@@ -254,6 +292,7 @@ const Map<TechId, TechDefinition> techTree = {
   ),
   TechId.electronics: TechDefinition(
     id: TechId.electronics,
+    branch: TechBranch.industry,
     name: 'Elektronik',
     description: 'Schaltkreise aus Barren und Erz.',
     act: 2,
@@ -264,6 +303,7 @@ const Map<TechId, TechDefinition> techTree = {
   ),
   TechId.automation: TechDefinition(
     id: TechId.automation,
+    branch: TechBranch.industry,
     name: 'Automatisierung',
     description: 'Ein Drohnenhub mit Drohnen, die Stein, Erz und Holz abbauen und ins Lager bringen.',
     act: 2,
@@ -274,6 +314,7 @@ const Map<TechId, TechDefinition> techTree = {
   ),
   TechId.irrigation: TechDefinition(
     id: TechId.irrigation,
+    branch: TechBranch.colony,
     name: 'Agrartechnik',
     description: 'Drohnen pflanzen und ernten, jede Ernte bringt doppelt so viel.',
     act: 2,
@@ -284,16 +325,18 @@ const Map<TechId, TechDefinition> techTree = {
   ),
   TechId.logistics: TechDefinition(
     id: TechId.logistics,
+    branch: TechBranch.industry,
     name: 'Logistik',
     description: 'Transportdrohnen lagern zwischen Lagern um, ein Hub fasst mehr Drohnen.',
     act: 2,
     researchCost: 4,
     prerequisites: [TechId.automation],
-    milestone: Milestone(StatId.droneDeliveries, 20, 'Lieferungen durch Drohnen'),
+    milestone: Milestone(StatId.droneDeliveries, 20, 'Einheiten angeliefert'),
     effects: [TechEffect.haulDrones, TechEffect.largerHubs],
   ),
   TechId.renewables: TechDefinition(
     id: TechId.renewables,
+    branch: TechBranch.colony,
     name: 'Erneuerbare Energie',
     description: 'Solarzellen (nur bei Tag) und Windräder (je nach Wetter) — Strom ohne Brennstoff.',
     act: 2,
@@ -304,6 +347,7 @@ const Map<TechId, TechDefinition> techTree = {
   ),
   TechId.batteries: TechDefinition(
     id: TechId.batteries,
+    branch: TechBranch.colony,
     name: 'Akkutechnik',
     description: 'Akkus speichern überschüssigen Strom für die Nacht.',
     act: 2,
@@ -314,6 +358,7 @@ const Map<TechId, TechDefinition> techTree = {
   ),
   TechId.hydropower: TechDefinition(
     id: TechId.hydropower,
+    branch: TechBranch.colony,
     name: 'Wasserkraft',
     description: 'Ein Wasserkraftwerk am Ufer liefert Tag und Nacht gleichmäßig Strom.',
     act: 2,
@@ -324,6 +369,7 @@ const Map<TechId, TechDefinition> techTree = {
   ),
   TechId.mineShaft: TechDefinition(
     id: TechId.mineShaft,
+    branch: TechBranch.industry,
     name: 'Fördertechnik',
     description: 'Ein Förderaufzug am Höhleneingang holt Material aus der Tiefe und bringt Strom hinunter.',
     act: 2,
@@ -334,6 +380,7 @@ const Map<TechId, TechDefinition> techTree = {
   ),
   TechId.bioRefinery: TechDefinition(
     id: TechId.bioRefinery,
+    branch: TechBranch.industry,
     name: 'Bio-Raffinerie',
     description: 'Nahrung und Holz werden zu Treibstoff.',
     act: 3,
@@ -345,6 +392,7 @@ const Map<TechId, TechDefinition> techTree = {
   ),
   TechId.shipyard: TechDefinition(
     id: TechId.shipyard,
+    branch: TechBranch.space,
     name: 'Werft',
     description: 'Eigenes Landepad und eine Werft, in der Schiffsteile entstehen.',
     act: 3,
@@ -355,6 +403,7 @@ const Map<TechId, TechDefinition> techTree = {
   ),
   TechId.shipbuilding: TechDefinition(
     id: TechId.shipbuilding,
+    branch: TechBranch.space,
     name: 'Schiffbau',
     description: 'Rumpfplatten, Triebwerk und Navigationskern.',
     act: 3,
@@ -365,13 +414,174 @@ const Map<TechId, TechDefinition> techTree = {
   ),
   TechId.launchClearance: TechDefinition(
     id: TechId.launchClearance,
+    branch: TechBranch.space,
     name: 'Startfreigabe',
     description: 'Das eigene Schiff montieren, betanken und starten.',
     act: 3,
     researchCost: 8,
     prerequisites: [TechId.shipbuilding, TechId.bioRefinery],
-    milestone: Milestone(StatId.droneDeliveries, 60, 'Lieferungen durch Drohnen'),
+    milestone: Milestone(StatId.droneDeliveries, 60, 'Einheiten angeliefert'),
     effects: [TechEffect.shipAssembly],
+  ),
+  TechId.fieldKitchen: TechDefinition(
+    id: TechId.fieldKitchen,
+    branch: TechBranch.colony,
+    name: 'Hofküche',
+    description: 'Mit einer Hütte in der Nähe gibt eine Mahlzeit 10 Ausdauer mehr.',
+    act: 1,
+    researchCost: 3,
+    prerequisites: [TechId.farming, TechId.carpentry],
+    milestone: Milestone(StatId.foodHarvested, 8, 'Nahrung geerntet'),
+  ),
+  TechId.workYard: TechDefinition(
+    id: TechId.workYard,
+    branch: TechBranch.colony,
+    name: 'Werkhöfe',
+    description: 'Werkbank, Terminal und Werft erreichen Lager vier Kacheln weiter.',
+    act: 2,
+    researchCost: 4,
+    prerequisites: [TechId.carpentry, TechId.metalwork],
+    milestone: Milestone(StatId.componentsMade, 12, 'Bauteile hergestellt'),
+  ),
+  TechId.gripper: TechDefinition(
+    id: TechId.gripper,
+    branch: TechBranch.industry,
+    name: 'Automatische Greifer',
+    description: 'Blockierte Chargen werden automatisch ins Lager gelegt, sobald wieder Platz ist.',
+    act: 2,
+    researchCost: 4,
+    prerequisites: [TechId.metalwork, TechId.electronics],
+    milestone: Milestone(StatId.componentsMade, 14, 'Bauteile hergestellt'),
+  ),
+  TechId.conveyor: TechDefinition(
+    id: TechId.conveyor,
+    branch: TechBranch.industry,
+    name: 'Förderbänder',
+    description: 'Im Dauerbetrieb kommen Material und fertige Ware über Bänder sechs Kacheln weiter.',
+    act: 2,
+    researchCost: 5,
+    prerequisites: [TechId.gripper, TechId.workYard],
+    milestone: Milestone(StatId.ingotsMade, 16, 'Barren hergestellt'),
+  ),
+  TechId.greenhouse: TechDefinition(
+    id: TechId.greenhouse,
+    branch: TechBranch.colony,
+    name: 'Gewächshauskultur',
+    description: 'Vorgezogene Setzlinge bringen eine zusätzliche Nahrung je Ernte, auch mit Drohnen.',
+    act: 2,
+    researchCost: 5,
+    prerequisites: [TechId.irrigation, TechId.renewables],
+    milestone: Milestone(StatId.foodHarvested, 24, 'Nahrung geerntet'),
+  ),
+  TechId.dispatcher: TechDefinition(
+    id: TechId.dispatcher,
+    branch: TechBranch.industry,
+    name: 'Drohnenleitstand',
+    description: 'Abgestimmte Flugpläne: Drohnen arbeiten und fliegen 20 % schneller.',
+    act: 2,
+    researchCost: 5,
+    prerequisites: [TechId.conveyor, TechId.logistics],
+    milestone: Milestone(StatId.droneDeliveries, 40, 'Einheiten angeliefert'),
+  ),
+  TechId.harvestBots: TechDefinition(
+    id: TechId.harvestBots,
+    branch: TechBranch.colony,
+    name: 'Ernteschwarm',
+    description: 'Feldarbeit im Schwarm bringt eine zusätzliche Nahrung je Drohnenernte.',
+    act: 2,
+    researchCost: 5,
+    prerequisites: [TechId.greenhouse, TechId.dispatcher],
+    milestone: Milestone(StatId.foodHarvested, 36, 'Nahrung geerntet'),
+  ),
+  TechId.heatRecovery: TechDefinition(
+    id: TechId.heatRecovery,
+    branch: TechBranch.industry,
+    name: 'Wärmerückgewinnung',
+    description: 'Ofen, Meiler und Raffinerie laufen im Dauerbetrieb 25 % schneller.',
+    act: 3,
+    researchCost: 5,
+    prerequisites: [TechId.conveyor, TechId.bioRefinery],
+    milestone: Milestone(StatId.ingotsMade, 20, 'Barren hergestellt'),
+  ),
+  TechId.compositeArmor: TechDefinition(
+    id: TechId.compositeArmor,
+    branch: TechBranch.space,
+    name: 'Verbundpanzerung',
+    description: 'Verstärkte Außenhaut: +20 Rumpf und nur halber Schildverlust bei Kollisionen.',
+    act: 3,
+    researchCost: 6,
+    prerequisites: [TechId.shipbuilding, TechId.hardenedTools],
+    milestone: Milestone(StatId.ingotsMade, 24, 'Barren hergestellt'),
+  ),
+  TechId.scanner: TechDefinition(
+    id: TechId.scanner,
+    branch: TechBranch.space,
+    name: 'Weitbereichsscanner',
+    description: 'Eingebautes Radar erfasst Kontakte und Fundorte 25 % weiter entfernt.',
+    act: 3,
+    researchCost: 5,
+    prerequisites: [TechId.shipyard],
+    milestone: Milestone(StatId.circuitsMade, 10, 'Schaltkreise hergestellt'),
+  ),
+  TechId.shieldGrid: TechDefinition(
+    id: TechId.shieldGrid,
+    branch: TechBranch.space,
+    name: 'Pufferschilde',
+    description: 'Ein eingebauter Schild regeneriert sich 25 % schneller.',
+    act: 3,
+    researchCost: 6,
+    prerequisites: [TechId.shipbuilding, TechId.batteries],
+    milestone: Milestone(StatId.circuitsMade, 12, 'Schaltkreise hergestellt'),
+  ),
+  TechId.fireControl: TechDefinition(
+    id: TechId.fireControl,
+    branch: TechBranch.space,
+    name: 'Waffensteuerung',
+    description: 'Präzise Servos verkürzen die Feuerpause von Laser und Railgun um 15 %.',
+    act: 3,
+    researchCost: 6,
+    prerequisites: [TechId.scanner, TechId.gripper],
+    milestone: Milestone(StatId.circuitsMade, 14, 'Schaltkreise hergestellt'),
+  ),
+  TechId.spectrum: TechDefinition(
+    id: TechId.spectrum,
+    branch: TechBranch.space,
+    name: 'Spektralscanner',
+    description: 'Spektralanalyse erhöht die Detailstufe eines Radars um eins, höchstens auf Stufe 3.',
+    act: 3,
+    researchCost: 7,
+    prerequisites: [TechId.scanner, TechId.caving],
+    milestone: Milestone(StatId.oreMined, 30, 'Erz abgebaut'),
+  ),
+  TechId.cargoGantry: TechDefinition(
+    id: TechId.cargoGantry,
+    branch: TechBranch.industry,
+    name: 'Frachtbrücken',
+    description: 'Greifer und Bänder beladen und entladen Transporter am Landepad 50 % schneller.',
+    act: 3,
+    researchCost: 6,
+    prerequisites: [TechId.dispatcher, TechId.shipyard],
+    milestone: Milestone(StatId.droneDeliveries, 80, 'Einheiten angeliefert'),
+  ),
+  TechId.orbitalFarming: TechDefinition(
+    id: TechId.orbitalFarming,
+    branch: TechBranch.colony,
+    name: 'Orbitale Bodenkartierung',
+    description: 'Bodenkarten sparen beim Umgraben und Pflanzen jeweils die Hälfte der Ausdauer.',
+    act: 3,
+    researchCost: 7,
+    prerequisites: [TechId.spectrum, TechId.greenhouse],
+    milestone: Milestone(StatId.foodHarvested, 48, 'Nahrung geerntet'),
+  ),
+  TechId.cooledWeapons: TechDefinition(
+    id: TechId.cooledWeapons,
+    branch: TechBranch.space,
+    name: 'Gekühlte Waffen',
+    description: 'Abwärme abführen: Laser und Railgun verursachen 15 % mehr Schaden.',
+    act: 3,
+    researchCost: 7,
+    prerequisites: [TechId.fireControl, TechId.heatRecovery],
+    milestone: Milestone(StatId.ingotsMade, 32, 'Barren hergestellt'),
   ),
 };
 
