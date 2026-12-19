@@ -31,6 +31,10 @@ class World {
   /// `null`: keine Pole.
   final int? polarLatitude;
 
+  /// Schwellen für Wasser, Fels und Wald (Roadmap Kolonie 19.12.2026):
+  /// Kolonie-Welten bekommen das Klima ihrer Planetenart.
+  final PlanetClimate climate;
+
   final Map<ChunkCoord, Chunk> _chunks = {};
 
   /// Platzierte Gebäude (Roadmap Phase 4), sparse statt chunk-gebunden —
@@ -142,7 +146,7 @@ class World {
   /// Breite des bewohnbaren Gürtels einer Standard-Planetenwelt (|y| darunter).
   static const int planetPolarLatitude = 300;
 
-  World(this.seed, {this.wrapWidth, this.polarLatitude}) {
+  World(this.seed, {this.wrapWidth, this.polarLatitude, this.climate = PlanetClimate.temperate}) {
     final period = wrapWidth;
     _heightNoise = NoiseField(seed: seed ^ _heightChannel, scale: 40, periodX: period);
     _moistureNoise = NoiseField(seed: seed ^ _moistureChannel, scale: 28, periodX: period);
@@ -159,7 +163,16 @@ class World {
   }
 
   /// Eine Standard-Planetenwelt: umlaufend in Ost-West-Richtung, mit Polen.
-  factory World.planet(int seed) => World(seed, wrapWidth: planetCircumference, polarLatitude: planetPolarLatitude);
+  factory World.planet(int seed, {PlanetClimate climate = PlanetClimate.temperate}) =>
+      World(seed, wrapWidth: planetCircumference, polarLatitude: planetPolarLatitude, climate: climate);
+
+  /// Kacheltyp der Oberfläche, wie ihn die Generierung anlegt — ohne einen
+  /// Chunk zu erzeugen und ohne spätere Änderungen (Abbau, Bauten). Für die
+  /// Planetenkarte des Scanners, die den ganzen Umfang abtastet.
+  TileType surfaceTypeAt(int worldX, int worldY) {
+    if (isPolar(worldY)) return _polarIce.type;
+    return _generatedSurfaceTile(wrapX(worldX), worldY).type;
+  }
 
   /// Rechnet x auf den Grundbereich der umlaufenden Welt zurück.
   int wrapX(int x) {
@@ -506,18 +519,7 @@ class World {
     if (_isInSpawnSafeZone(worldX, worldY)) return false;
 
     final height = _heightNoise.valueAt(worldX, worldY);
-    var biomeType = surfaceTileForBiome(
-      height: height,
-      moisture: _moistureNoise.valueAt(worldX, worldY),
-      temperature: _temperatureNoise.valueAt(worldX, worldY),
-    );
-    if (_isInSpawnBufferZone(worldX, worldY)) {
-      if (biomeType == TileType.water) {
-        biomeType = TileType.dirt;
-      } else if (biomeType == TileType.forest) {
-        biomeType = TileType.grass;
-      }
-    }
+    final biomeType = _surfaceBiomeAt(worldX, worldY, height);
 
     // Rampe hat Vorrang vor Höhleneingang (siehe _generateSurfaceLayer) —
     // beide sind an unterschiedliche Noise-Schwellen gebunden, aber eine
@@ -552,66 +554,66 @@ class World {
   ChunkLayer _generateSurfaceLayer(ChunkCoord coord) {
     final tiles = List.generate(
       Chunk.size,
-      (y) => List.generate(Chunk.size, (x) {
-        final worldX = coord.x * Chunk.size + x;
-        final worldY = coord.y * Chunk.size + y;
-
-        // Feste Erz-/Steinvorkommen knapp außerhalb der Startzone (Roadmap
-        // MOV-04: "Mindestressourcen im erreichbaren Bereich") —
-        // unabhängig von Seed/Noise, garantiert jedem Seed von Anfang an
-        // etwas Abbaubares in Reichweite.
-        if (_isSpawnResourceDeposit(worldX, worldY)) {
-          return const Tile(TileType.stone);
-        }
-
-        // Startaußenposten in sicherer Zone: unabhängig von Höhe/Feuchte/
-        // Höhleneingang immer begehbare Wiese, kein Wasser vor der Haustür.
-        if (_isInSpawnSafeZone(worldX, worldY)) {
-          return const Tile(TileType.grass);
-        }
-
-        final height = _heightNoise.valueAt(worldX, worldY);
-        var biomeType = surfaceTileForBiome(
-          height: height,
-          moisture: _moistureNoise.valueAt(worldX, worldY),
-          temperature: _temperatureNoise.valueAt(worldX, worldY),
-        );
-
-        // Puffer-Ring um die Startzone (Roadmap MOV-04): Wasser/Wald
-        // könnten sonst bei manchen Seeds einen vollständig unpassierbaren
-        // Ring rund um die Startzone bilden — seit MOV-01 blockieren beide
-        // die Bewegung. Echte Bergbau-Biome (Stein) bleiben unangetastet,
-        // nur die beiden Bewegungs-Sperren werden durch begehbare
-        // Alternativen ersetzt.
-        if (_isInSpawnBufferZone(worldX, worldY)) {
-          if (biomeType == TileType.water) {
-            biomeType = TileType.dirt;
-          } else if (biomeType == TileType.forest) {
-            biomeType = TileType.grass;
-          }
-        }
-
-        // Rampe zu den Hügeln (Roadmap MOV-03) — nur auf offenem Gelände,
-        // nicht auf Wasser/Wald. Die passende Rampe auf der Hügel-Ebene
-        // entsteht an derselben Welt-Koordinate, siehe
-        // [_generateHillsLayer].
-        if ((biomeType == TileType.grass || biomeType == TileType.dirt) &&
-            height >= _slopeHeightMin) {
-          return const Tile(TileType.slope);
-        }
-
-        if (_isCaveEntranceAt(worldX, worldY)) {
-          return const Tile(TileType.caveEntrance);
-        }
-
-        // Wasser-Biom-Tiles starten mit vollem Wasserstand, damit die
-        // Fluid-Simulation (Phase 3) echte Seen statt trockener
-        // "Wasser"-Etiketten vorfindet.
-        final waterLevel = biomeType == TileType.water ? 1.0 : 0.0;
-        return Tile(biomeType, waterLevel: waterLevel);
-      }),
+      (y) => List.generate(Chunk.size, (x) => _generatedSurfaceTile(coord.x * Chunk.size + x, coord.y * Chunk.size + y)),
     );
     return ChunkLayer(ZLevel.surface, tiles);
+  }
+
+  /// Oberflächen-Kachel, wie sie die Generierung an dieser Stelle anlegt.
+  Tile _generatedSurfaceTile(int worldX, int worldY) {
+    // Feste Erz-/Steinvorkommen knapp außerhalb der Startzone (Roadmap
+    // MOV-04: "Mindestressourcen im erreichbaren Bereich") — unabhängig von
+    // Seed/Noise, garantiert jedem Seed von Anfang an etwas Abbaubares in
+    // Reichweite.
+    if (_isSpawnResourceDeposit(worldX, worldY)) {
+      return const Tile(TileType.stone);
+    }
+
+    // Startaußenposten in sicherer Zone: unabhängig von Höhe/Feuchte/
+    // Höhleneingang immer begehbare Wiese, kein Wasser vor der Haustür.
+    if (_isInSpawnSafeZone(worldX, worldY)) {
+      return const Tile(TileType.grass);
+    }
+
+    final height = _heightNoise.valueAt(worldX, worldY);
+    final biomeType = _surfaceBiomeAt(worldX, worldY, height);
+
+    // Rampe zu den Hügeln (Roadmap MOV-03) — nur auf offenem Gelände,
+    // nicht auf Wasser/Wald. Die passende Rampe auf der Hügel-Ebene
+    // entsteht an derselben Welt-Koordinate, siehe [_generateHillsLayer].
+    if ((biomeType == TileType.grass || biomeType == TileType.dirt) && height >= _slopeHeightMin) {
+      return const Tile(TileType.slope);
+    }
+
+    if (_isCaveEntranceAt(worldX, worldY)) {
+      return const Tile(TileType.caveEntrance);
+    }
+
+    // Wasser-Biom-Tiles starten mit vollem Wasserstand, damit die
+    // Fluid-Simulation (Phase 3) echte Seen statt trockener
+    // "Wasser"-Etiketten vorfindet.
+    final waterLevel = biomeType == TileType.water ? 1.0 : 0.0;
+    return Tile(biomeType, waterLevel: waterLevel);
+  }
+
+  /// Biom-Kachel an einer Stelle nach Höhe, Feuchte, Temperatur und
+  /// [climate] — samt Puffer-Ring um die Startzone (Roadmap MOV-04): Wasser/
+  /// Wald könnten sonst bei manchen Seeds einen vollständig unpassierbaren
+  /// Ring rund um die Startzone bilden. Echte Bergbau-Biome (Stein) bleiben
+  /// unangetastet. Oberfläche, Höhleneingänge und Hügel nutzen dieselbe
+  /// Regel, damit Rampen und Schächte auf allen Ebenen zusammenpassen.
+  TileType _surfaceBiomeAt(int worldX, int worldY, double height) {
+    final biomeType = surfaceTileForBiome(
+      height: height,
+      moisture: _moistureNoise.valueAt(worldX, worldY),
+      temperature: _temperatureNoise.valueAt(worldX, worldY),
+      climate: climate,
+    );
+    if (_isInSpawnBufferZone(worldX, worldY)) {
+      if (biomeType == TileType.water) return TileType.dirt;
+      if (biomeType == TileType.forest) return TileType.grass;
+    }
+    return biomeType;
   }
 
   /// Einfache, noch nicht durch Noise aufgelöste Ebenen: Berge sind
@@ -656,22 +658,9 @@ class World {
         final worldX = coord.x * Chunk.size + x;
         final worldY = coord.y * Chunk.size + y;
         final height = _heightNoise.valueAt(worldX, worldY);
-        var surfaceBiome = surfaceTileForBiome(
-          height: height,
-          moisture: _moistureNoise.valueAt(worldX, worldY),
-          temperature: _temperatureNoise.valueAt(worldX, worldY),
-        );
-        // Muss dieselbe Puffer-Ring-Ersetzung wie _generateSurfaceLayer
-        // durchlaufen, sonst könnte eine Rampe auf der Oberfläche
-        // entstehen (nach der Ersetzung begehbar + hoch genug), ohne eine
-        // passende Rampe auf der Hügel-Ebene zu haben.
-        if (_isInSpawnBufferZone(worldX, worldY)) {
-          if (surfaceBiome == TileType.water) {
-            surfaceBiome = TileType.dirt;
-          } else if (surfaceBiome == TileType.forest) {
-            surfaceBiome = TileType.grass;
-          }
-        }
+        // Dieselbe Biom-Regel wie die Oberfläche (samt Puffer-Ring), sonst
+        // gäbe es oben Rampen ohne Gegenstück auf der Hügel-Ebene.
+        final surfaceBiome = _surfaceBiomeAt(worldX, worldY, height);
         final surfaceHasSlope =
             !_isInSpawnSafeZone(worldX, worldY) &&
             !_isSpawnResourceDeposit(worldX, worldY) &&
