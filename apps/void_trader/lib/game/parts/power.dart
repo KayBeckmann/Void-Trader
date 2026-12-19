@@ -51,6 +51,7 @@ extension VoidTraderPower on VoidTraderGame {
   static const Set<BuildingType> _gridNodes = {
     BuildingType.generator,
     BuildingType.reactor,
+    BuildingType.fusionReactor,
     BuildingType.solarPanel,
     BuildingType.windTurbine,
     BuildingType.waterWheel,
@@ -329,8 +330,8 @@ extension VoidTraderPower on VoidTraderGame {
       feedbackMessage.value = '1 ${VoidTraderGame.resourceLabel(fuel)} nachgelegt (+${fuelBurnSeconds[fuel]!.round()} s).';
       return true;
     }
-    feedbackMessage.value = type == BuildingType.reactor
-        ? 'Kein Kristall dabei — das Kernkraftwerk verbrennt Kristall.'
+    feedbackMessage.value = type == BuildingType.reactor || type == BuildingType.fusionReactor
+        ? 'Kein ${VoidTraderGame.resourceLabel(fuelsFor(type).first)} dabei.'
         : 'Kein Brennstoff dabei — Holz, Kohle${state.burnFuel ? ' oder Treibstoff' : ''}.';
     return false;
   }

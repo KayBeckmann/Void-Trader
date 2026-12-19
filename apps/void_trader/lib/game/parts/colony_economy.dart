@@ -86,7 +86,8 @@ extension VoidTraderColonyEconomy on VoidTraderGame {
   /// Ein Handelstag am Kolonie-Markt: erst Importe (Bedarf), dann Exporte;
   /// zusammen höchstens so viele Einheiten, wie die Händler schaffen.
   void _tradeAtColonyMarket(ColonyRecord record, Settlement settlement, int traders) {
-    var budget = traders * ColonyBalance.traderUnitsPerDay;
+    // Eigene Station im System: 50 % mehr Umsatz (Ausbauziel, Etappe 8).
+    var budget = (traders * ColonyBalance.traderUnitsPerDay * (cityGoalReached(record, CityGoal.station) ? 1.5 : 1)).round();
     var cost = 0, income = 0;
     for (final resource in importGoods) {
       if (budget <= 0) break;
@@ -119,7 +120,17 @@ extension VoidTraderColonyEconomy on VoidTraderGame {
     record
       ..lastIncome = income
       ..lastCost = cost;
+    if (income > 0) record.lastExportDay = currentDay;
   }
+
+  // --- Ausbauziele (Etappe 8) ----------------------------------------------
+
+  /// Ob die Kolonie ein Ausbauziel erreicht hat.
+  bool cityGoalReached(ColonyRecord record, CityGoal goal) => switch (goal) {
+    CityGoal.station => constructions.any((c) => c.kind == ConstructionKind.station && c.complete && c.systemId == record.systemId && c.ownerId == playerId),
+    CityGoal.gate => galaxy.neighbours(record.systemId).isNotEmpty,
+    CityGoal.fusion => settlements[record.bodyId] != null && _countOwned(settlements[record.bodyId]!, BuildingType.fusionReactor) > 0,
+  };
 
   /// Legt Ware in die Lager der aktiven Siedlung, das Hauptlager zuerst;
   /// liefert, was nicht mehr passte.
@@ -328,8 +339,10 @@ extension VoidTraderColonyEconomy on VoidTraderGame {
     final station = galaxyBody(record.routeStationId!);
     if (settlement == null || station == null) return;
     final market = stationProfileFor(station.id, role: station.role).market;
+    // Tor-Anbindung: die Transporter laden doppelt (Ausbauziel, Etappe 8).
+    final capacity = ColonyBalance.freighterCapacity * record.freighters * (cityGoalReached(record, CityGoal.gate) ? 2 : 1);
     _inSite(settlement, () {
-      var room = ColonyBalance.freighterCapacity * record.freighters;
+      var room = capacity;
       var income = 0, cost = 0, sold = 0, bought = 0;
       for (final resource in exportGoods) {
         if (room <= 0) break;
@@ -343,7 +356,7 @@ extension VoidTraderColonyEconomy on VoidTraderGame {
         sold += amount;
         room -= amount;
       }
-      room = ColonyBalance.freighterCapacity * record.freighters;
+      room = capacity;
       for (final resource in importGoods) {
         if (room <= 0) break;
         final price = market.sells[resource];
@@ -358,6 +371,7 @@ extension VoidTraderColonyEconomy on VoidTraderGame {
         room -= stored;
       }
       record.lastTrip = '$sold verkauft (+$income Cr), $bought gekauft (−$cost Cr) bei ${station.name}';
+      if (income > 0) record.lastExportDay = currentDay;
     });
   }
 

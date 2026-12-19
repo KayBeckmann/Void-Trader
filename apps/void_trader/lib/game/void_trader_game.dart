@@ -915,6 +915,7 @@ class VoidTraderGame extends FlameGame
           break;
         case BuildingType.generator:
         case BuildingType.reactor:
+        case BuildingType.fusionReactor:
         case BuildingType.solarPanel:
         case BuildingType.windTurbine:
         case BuildingType.waterWheel:
@@ -1116,8 +1117,8 @@ class VoidTraderGame extends FlameGame
   /// interagieren können" heißt auch: er muss sehen, *womit* gerade.
   /// `null`, wenn hier nichts Interaktives ist.
   String? currentInteractionHint() {
-    final admin = adminNearPlayer;
-    if (admin != null) return '[E] ${admin.adminName} (Verwaltung) ansprechen';
+    final figure = colonyFigureNearPlayer;
+    if (figure != null) return '[E] ${figureName(figure.record, figure.role)} (${figure.role.label}) ansprechen';
     final special = _expeditionHint;
     if (special != null) return special;
     final tile = _worldTileFor(player.position);

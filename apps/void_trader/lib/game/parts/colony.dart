@@ -51,6 +51,14 @@ class ColonyRecord {
   /// Die Kolonie ist aufgegeben worden (Etappe 7: Ruine oder Übernahme).
   bool lost;
 
+  /// Tag, an dem der Wunsch einer Hauptfigur zuletzt erfüllt wurde
+  /// (Etappe 8).
+  final Map<ColonyFigureRole, int> wishDays = {};
+
+  /// Letzter Tag mit Export (Markt oder Handelsroute) — die Stufe Stadt
+  /// braucht laufenden Export (Etappe 8).
+  int lastExportDay = -100;
+
   /// Wer die verlorene Kolonie übernommen hat, sonst `null` (dann Ruine),
   /// und was der Rückkauf kostet (Etappe 7).
   String? occupiedBy;
@@ -135,6 +143,8 @@ class ColonyRecord {
     'lastTrip': lastTrip,
     'occupiedBy': occupiedBy,
     'ransom': ransom,
+    'wishes': {for (final e in wishDays.entries) e.key.name: e.value},
+    'exportDay': lastExportDay,
   };
 
   static ColonyRecord fromJson(Map<String, dynamic> json) => ColonyRecord(
@@ -176,7 +186,12 @@ class ColonyRecord {
     ..routeProgress = (json['routeProgress'] as num?)?.toDouble() ?? 0
     ..lastTrip = json['lastTrip'] as String?
     ..occupiedBy = json['occupiedBy'] as String?
-    ..ransom = (json['ransom'] as num?)?.toInt() ?? 0;
+    ..ransom = (json['ransom'] as num?)?.toInt() ?? 0
+    ..lastExportDay = (json['exportDay'] as num?)?.toInt() ?? -100
+    ..wishDays.addAll({
+      for (final e in (json['wishes'] as Map? ?? const {}).entries)
+        ?ColonyFigureRole.values.where((r) => r.name == e.key).firstOrNull: (e.value as num).toInt(),
+    });
 
   static Iterable<Resource> _resources(Object? raw) => [
     for (final name in (raw as List? ?? const []))
@@ -684,8 +699,8 @@ extension VoidTraderColony on VoidTraderGame {
     final needed = ColonyBalance.buildingStage[type];
     if (record == null || needed == null) return null;
     if (record.stage < needed) return '${buildingDefinitionFor(type).name} baut die Kolonie erst ab der Stufe ${colonyStages[needed].name}.';
-    // Bauauflage der Allianz: Kernkraft nur mit Genehmigung (Etappe 5).
-    if (type == BuildingType.reactor && record.alliance && !(allianceContract?.nuclearPermit ?? false)) {
+    // Bauauflage der Allianz: Kern- und Fusionskraft nur mit Genehmigung.
+    if ((type == BuildingType.reactor || type == BuildingType.fusionReactor) && record.alliance && !(allianceContract?.nuclearPermit ?? false)) {
       return 'Bauauflage der Allianz: Kernkraft nur mit Genehmigung — zu kaufen an einer Allianz-Station.';
     }
     return null;

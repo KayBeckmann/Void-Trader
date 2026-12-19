@@ -132,6 +132,10 @@ enum BuildingType {
   /// Orbitaldepot (2×2, Kolonie Etappe 6): Fracht zwischen Schiff und
   /// Kolonie tauschen, ohne zu landen.
   orbitalDepot,
+
+  /// Fusionskraftwerk (3×3, Kolonie Etappe 8): sehr viel Strom aus Gas; ab
+  /// Stufe Stadt, auf Allianz-Land nur mit Genehmigung.
+  fusionReactor,
 }
 
 /// Balancing-Daten für einen [BuildingType]: Name + Baukosten in
@@ -326,6 +330,11 @@ const Map<BuildingType, BuildingDefinition> buildingDefinitions = {
     name: 'Orbitaldepot',
     buildCost: {Resource.stone: 12, Resource.ingot: 8, Resource.component: 6, Resource.circuit: 3},
   ),
+  BuildingType.fusionReactor: BuildingDefinition(
+    type: BuildingType.fusionReactor,
+    name: 'Fusionskraftwerk',
+    buildCost: {Resource.stone: 30, Resource.ingot: 20, Resource.component: 12, Resource.circuit: 10, Resource.crystal: 10},
+  ),
   BuildingType.shipyard: BuildingDefinition(
     type: BuildingType.shipyard,
     name: 'Werft',
@@ -360,6 +369,7 @@ const int droneHubRange = 12;
 int? rangeOf(BuildingType type) => switch (type) {
   BuildingType.storage || BuildingType.elevator => storageRange,
   BuildingType.reactor ||
+  BuildingType.fusionReactor ||
   BuildingType.generator ||
   BuildingType.solarPanel ||
   BuildingType.windTurbine ||
@@ -389,6 +399,7 @@ extension BuildingFootprint on BuildingType {
       case BuildingType.wreck:
       case BuildingType.workshop:
       case BuildingType.reactor:
+      case BuildingType.fusionReactor:
         return (width: 3, height: 3);
       case BuildingType.hut:
       case BuildingType.market:

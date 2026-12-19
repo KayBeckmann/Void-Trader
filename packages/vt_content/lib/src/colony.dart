@@ -48,6 +48,7 @@ abstract final class ColonyBalance {
     BuildingType.shipyard: 2,
     BuildingType.reactor: 2,
     BuildingType.orbitalDepot: 2,
+    BuildingType.fusionReactor: 3,
   };
 
   // --- Kolonie-Forschung (Etappe 5) -----------------------------------------
@@ -522,4 +523,71 @@ abstract final class ColonyLoss {
   /// Raum.
   static const List<String> factions = ['Freie Händlergilde', 'Bund von Dunmore', 'Kesselsyndikat'];
   static const List<String> pirates = ['Rostbande', 'Leere Klinge', 'Schwarzmond-Piraten'];
+}
+
+// --- Ausbau und Hauptfiguren (Etappe 8) ----------------------------------------
+
+/// Hauptfiguren einer Kolonie (Kay 19.12.2026: wenige benannte Figuren
+/// neben der Bevölkerung als Zahl). Die Verwaltung kommt mit den ersten
+/// Siedlern, die anderen mit den Stufen.
+enum ColonyFigureRole {
+  admin('Verwaltung', 0, 5, 2),
+  medic('Medizin', 1, 7, 2),
+  engineer('Technik', 2, -2, 3);
+
+  const ColonyFigureRole(this.label, this.fromStage, this.dx, this.dy);
+  final String label;
+
+  /// Ab dieser Stufe ist die Figur da.
+  final int fromStage;
+
+  /// Standort relativ zur linken oberen Kachel des Landepads.
+  final int dx;
+  final int dy;
+}
+
+/// Ein Wunsch einer Hauptfigur (Harvest-Moon-Schicht, Konzept Kolonie).
+class ColonyWish {
+  final Resource resource;
+  final int amount;
+  final String text;
+
+  const ColonyWish(this.resource, this.amount, this.text);
+}
+
+/// Wünsche je Figur; jeden Tag ist einer davon dran.
+const Map<ColonyFigureRole, List<ColonyWish>> colonyWishes = {
+  ColonyFigureRole.admin: [
+    ColonyWish(Resource.luxury, 2, 'Ein bisschen Luxus täte allen gut — hast du zwei Luxusgüter?'),
+    ColonyWish(Resource.wood, 10, 'Für neue Möbel bräuchte ich zehn Holz.'),
+    ColonyWish(Resource.food, 8, 'Ein Fest zur Feier des Tages? Acht Nahrung würden reichen.'),
+  ],
+  ColonyFigureRole.medic: [
+    ColonyWish(Resource.medicine, 3, 'Die Krankenstation braucht Nachschub: drei Medizin.'),
+    ColonyWish(Resource.food, 6, 'Gesunde Ernährung hilft am besten — sechs Nahrung für die Kranken?'),
+    ColonyWish(Resource.crystal, 1, 'Für die Geräte bräuchte ich einen Kristall.'),
+  ],
+  ColonyFigureRole.engineer: [
+    ColonyWish(Resource.component, 4, 'Die Maschinen klappern. Vier Bauteile für die Wartung?'),
+    ColonyWish(Resource.circuit, 2, 'Zwei Schaltkreise, und die Steuerung läuft wieder rund.'),
+    ColonyWish(Resource.ingot, 5, 'Fünf Metallbarren für Ersatzteile, bitte.'),
+  ],
+};
+
+/// Belohnung eines erfüllten Wunsches.
+abstract final class ColonyWishReward {
+  static const double satisfaction = 6;
+  static const int credits = 40;
+}
+
+/// Ausbauziele einer Stadt (Konzept: eigene Station und Tor-Anbindung als
+/// Ziele) mit ihrem Vorteil.
+enum CityGoal {
+  station('Eigene Station im System', 'Handel 50 % mehr Umsatz'),
+  gate('Sternentor-Anbindung des Systems', 'Kolonie-Transporter laden doppelt'),
+  fusion('Fusionskraftwerk', 'Strom für eine Großstadt');
+
+  const CityGoal(this.label, this.bonus);
+  final String label;
+  final String bonus;
 }

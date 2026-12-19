@@ -162,6 +162,7 @@ class TileSpriteMapComponent extends PositionComponent {
     'buildings/infirmary.png',
     'buildings/reactor.png',
     'buildings/orbital_depot.png',
+    'buildings/fusion_reactor.png',
   ];
 
   /// Untergrund je Tile-Typ und Ebene. Unter Tage (z < 0) sind begehbare
@@ -327,6 +328,8 @@ class TileSpriteMapComponent extends PositionComponent {
         return 'buildings/reactor.png';
       case BuildingType.orbitalDepot:
         return 'buildings/orbital_depot.png';
+      case BuildingType.fusionReactor:
+        return 'buildings/fusion_reactor.png';
     }
   }
 
@@ -375,6 +378,9 @@ class TileSpriteMapComponent extends PositionComponent {
   static bool _isThemed(String file) => file.startsWith('tiles/') || file.startsWith('overlays/') || file.startsWith('objects/');
 
   Future<void> _loadBiome(String name) async {
+    // Gemäßigte Kolonien (`terran`) sehen aus wie die Heimatwelt — dafür
+    // gibt es keinen eigenen Kachelsatz.
+    if (!biomes.contains(name)) return;
     if (_biomeImages.containsKey(name) || !_loadingBiomes.add(name)) return;
     final images = <String, Image>{};
     for (final file in spriteFiles.where(_isThemed)) {

@@ -41,12 +41,12 @@ extension VoidTraderInteraction on VoidTraderGame {
     final tile = _worldTileFor(worldPosition);
     final here = _worldTileFor(player.position);
     if (_isAdminTile(tile)) {
-      final admin = adminNearPlayer;
-      if (admin == null) {
+      final near = colonyFigureNearPlayer;
+      if (near == null) {
         feedbackMessage.value = 'Zu weit weg — geh näher heran.';
         return false;
       }
-      talkToColonyAdmin(admin);
+      talkToColonyFigure(near.record, near.role);
       return true;
     }
     final villager = npcComponentAt(tile.x, tile.y);
@@ -74,9 +74,9 @@ extension VoidTraderInteraction on VoidTraderGame {
   /// Taste E: Bewohner in der Nähe ansprechen, sonst das Gebäude vor oder
   /// neben dem Spieler öffnen. `false`, wenn nichts in Reichweite ist.
   bool interactNearby() {
-    final admin = adminNearPlayer;
-    if (admin != null) {
-      talkToColonyAdmin(admin);
+    final figure = colonyFigureNearPlayer;
+    if (figure != null) {
+      talkToColonyFigure(figure.record, figure.role);
       return true;
     }
     final villager = villagerNearPlayer();
@@ -397,7 +397,8 @@ extension VoidTraderInteraction on VoidTraderGame {
       case BuildingType.generator:
         return _generatorPanel(anchor, z, title);
       case BuildingType.reactor:
-        return _reactorPanel(anchor, z, title);
+      case BuildingType.fusionReactor:
+        return _reactorPanel(anchor, z, title, type);
       case BuildingType.orbitalDepot:
         return BuildingPanelState(
           title: title,
@@ -634,19 +635,21 @@ extension VoidTraderInteraction on VoidTraderGame {
   }
 
   /// Kernkraftwerk: wie ein Generator, aber mit Kristall.
-  BuildingPanelState _reactorPanel(({int x, int y}) anchor, int z, String title) {
+  BuildingPanelState _reactorPanel(({int x, int y}) anchor, int z, String title, BuildingType type) {
     final key = (x: anchor.x, y: anchor.y, z: z);
     final state = generators.putIfAbsent(key, GeneratorState.new);
-    final crystal = supplyAt(anchor, BuildingType.reactor, withBackpack: false, z: z).count(Resource.crystal);
+    final fuel = fuelsFor(type).first;
+    final label = VoidTraderGame.resourceLabel(fuel);
+    final stock = supplyAt(anchor, type, withBackpack: false, z: z).count(fuel);
     return BuildingPanelState(
       title: title,
       info: [
-        state.fuelSeconds > 0 ? 'Brennstab: noch ${state.fuelSeconds.ceil()} s bei Volllast' : 'Kein Brennstab eingesetzt.',
-        'Kristall in Lagern in Reichweite: $crystal · ein Kristall hält ${fuelBurnSeconds[Resource.crystal]!.round()} s bei Volllast.',
-        'Leistung ${powerOutput[BuildingType.reactor]!.round()} · läuft nur bei Bedarf.',
+        state.fuelSeconds > 0 ? 'Brennstoff: noch ${state.fuelSeconds.ceil()} s bei Volllast' : 'Kein Brennstoff eingesetzt.',
+        '$label in Lagern in Reichweite: $stock · eine Einheit hält ${fuelBurnSeconds[fuel]!.round()} s bei Volllast.',
+        'Leistung ${powerOutput[type]!.round()} · läuft nur bei Bedarf.',
         networkSummary(anchor, z: z),
       ],
-      actions: [BuildingAction(label: 'Kristall einsetzen', detail: 'Eine Einheit aus dem Rucksack', run: () => feedGenerator(key))],
+      actions: [BuildingAction(label: '$label einsetzen', detail: 'Eine Einheit aus dem Rucksack', run: () => feedGenerator(key))],
     );
   }
 

@@ -388,6 +388,18 @@ Roadmap_Kolonie_2026-12-19.
   Planetenscan. Sonst Ruine: Lager behalten 40 %, 30 % der Gebäude
   stürzen ein, Drohnen und Produktion enden; mit einem Kit neu gründen
   (`_reviveColony`, gleicher Eintrag, Gebäude bleiben).
+- **Ausbau** (Etappe 8): Fusionskraftwerk (Tech Fusionskraft, ab Stufe
+  Stadt, 120 Leistung, Gas 900 s; auf Allianz-Land mit derselben
+  Genehmigung wie Kernkraft). Zur Stadt gehört laufender Export
+  (`lastExportDay` höchstens 2 Tage alt). Ausbauziele ab Stufe Kolonie
+  (`CityGoal`, `cityGoalReached`): eigene Station im System (+50 %
+  Händlerumsatz), Tor-Anbindung des Systems (Kolonie-Transporter laden
+  doppelt), Fusionskraftwerk. Hauptfiguren (`ColonyFigureRole`):
+  Verwaltung, ab Siedlung Medizin, ab Kolonie Technik; jede hat jeden Tag
+  einen Wunsch (`colonyWishes`), erfüllt +6 % Zufriedenheit und 40 Credits
+  (`wishDays`). Die Verwaltung wünscht sich etwas, sobald ihre Aufträge
+  erledigt sind. Figuren liegen in `colonyFigures` unter der Körper-ID
+  (Verwaltung) bzw. `<Körper>/<Rolle>`.
 - **Spielstand v5**: `colonies` (Kolonien und Zuweisung) wird vor den
   Siedlungen geladen, damit Kolonie-Körper ihren ganzen Planeten statt
   einer Landezone bekommen; v3/v4 laden weiter.
