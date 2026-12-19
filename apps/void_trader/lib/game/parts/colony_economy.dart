@@ -319,6 +319,43 @@ extension VoidTraderColonyEconomy on VoidTraderGame {
     return ColonyBalance.tripSeconds(math.sqrt(dx * dx + dy * dy));
   }
 
+  /// Kolonie-Transporter auf ihrer Handelsroute im aktuellen System (für
+  /// Flugszene und Radar): bis zur Hälfte der Rundfahrt zur Station, dann
+  /// zurück; mehrere fliegen im Verband. Kennungen ab 1000, damit sie sich
+  /// nicht mit den Transportern der Heimatwelt überschneiden.
+  List<({double x, double y, double angle, int id, String label})> get colonyFreighterShips {
+    final ships = <({double x, double y, double angle, int id, String label})>[];
+    var id = 1000;
+    for (final record in colonies.values) {
+      if (record.freighters <= 0 || record.routeStationId == null || record.lost) continue;
+      final colony = space.system.body(record.bodyId);
+      final station = space.system.body(record.routeStationId!);
+      if (colony == null || station == null) continue;
+      final outbound = record.routeProgress < 0.5;
+      final t = outbound ? record.routeProgress * 2 : (1 - record.routeProgress) * 2;
+      // Start und Ziel am Rand der Körper, nicht in ihrer Mitte.
+      final dx = station.x - colony.x, dy = station.y - colony.y;
+      final length = math.max(1.0, math.sqrt(dx * dx + dy * dy));
+      final ux = dx / length, uy = dy / length;
+      final fromX = colony.x + ux * colony.radius, fromY = colony.y + uy * colony.radius;
+      final toX = station.x - ux * station.radius, toY = station.y - uy * station.radius;
+      final x = fromX + (toX - fromX) * t, y = fromY + (toY - fromY) * t;
+      final angle = math.atan2(outbound ? dy : -dy, outbound ? dx : -dx);
+      for (var i = 0; i < math.min(record.freighters, 4); i++) {
+        // Verband: seitlich versetzt hintereinander.
+        final back = i * 18.0, side = (i.isOdd ? 1 : -1) * (i == 0 ? 0 : 12.0);
+        ships.add((
+          x: x - math.cos(angle) * back - math.sin(angle) * side,
+          y: y - math.sin(angle) * back + math.cos(angle) * side,
+          angle: angle,
+          id: id++,
+          label: 'Transporter ${record.name}',
+        ));
+      }
+    }
+    return ships;
+  }
+
   /// Die Kolonie-Transporter fahren ihre Routen, auch wenn man woanders ist.
   void _tickColonyRoutes(double dt) {
     for (final record in colonies.values) {

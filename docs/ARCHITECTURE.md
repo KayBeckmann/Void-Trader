@@ -378,8 +378,10 @@ Roadmap_Kolonie_2026-12-19.
   (`ColonyRecord.freighters`) entstehen in der Werft einer Kolonie und
   fahren eine Handelsroute zu einer Station im System
   (`_tickColonyRoutes`, Fahrzeit nach Entfernung): verkaufen Exporte zu
-  deren Ankaufspreisen, kaufen Importe. Die Transporter aus Kepler-9
-  bleiben unverändert.
+  deren Ankaufspreisen, kaufen Importe. Im System der Kolonie fliegen sie
+  sichtbar im Verband (`colonyFreighterShips`, bis zu vier, mit
+  Radar-Kontakt): bis zur halben Rundfahrt zur Station, dann zurück. Die
+  Transporter aus Kepler-9 bleiben unverändert.
 - **Verlust** (Etappe 7, `parts/colony_loss.dart`, `ColonyLoss`): Geht
   eine Kolonie verloren, entscheiden Bedrohung (bis zur Gegner-Linie nach
   Zone: Allianz 0, frei 1 = Fraktionen, unerkundet 2 = Piraten) und

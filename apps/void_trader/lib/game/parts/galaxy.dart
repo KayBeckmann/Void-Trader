@@ -200,7 +200,7 @@ extension VoidTraderGalaxy on VoidTraderGame {
     siteVisible: siteVisible,
     siteLooted: (site) => space.lootedSites.contains(site.id),
     tutorialTarget: () => inSpace ? tutorialTargetPosition : null,
-    freighters: () => flyingFreighters,
+    freighters: () => [...flyingFreighters, for (final f in colonyFreighterShips) (x: f.x, y: f.y, angle: f.angle, id: f.id)],
     constructionSites: () => constructionSites,
   );
 
