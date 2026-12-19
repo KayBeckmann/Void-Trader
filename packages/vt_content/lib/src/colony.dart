@@ -386,7 +386,9 @@ class ColonyStage {
 
 /// Lager → Siedlung → Kolonie → Stadt. Die Grenzen sind so gewählt, dass
 /// der Weg bis „Kolonie“ mehr als fünf Stunden dauert (Kay 19.12.2026);
-/// ein Spieltag dauert 15 Minuten.
+/// ein Spieltag dauert 15 Minuten. Siedler lassen sich an Allianz-Stationen
+/// schnell anwerben, deshalb tragen die Tage am Stück das Tempo: 7 + 14
+/// Tage sind mindestens 21 Spieltage, gut fünfeinviertel Stunden.
 const List<ColonyStage> colonyStages = [
   ColonyStage(
     name: 'Lager',
@@ -398,7 +400,7 @@ const List<ColonyStage> colonyStages = [
   ColonyStage(
     name: 'Siedlung',
     minPopulation: 11,
-    daysSatisfied: 3,
+    daysSatisfied: 7,
     needs: [
       ColonyNeed.food,
       ColonyNeed.water,
@@ -413,7 +415,7 @@ const List<ColonyStage> colonyStages = [
   ColonyStage(
     name: 'Kolonie',
     minPopulation: 51,
-    daysSatisfied: 6,
+    daysSatisfied: 14,
     needs: [
       ColonyNeed.food,
       ColonyNeed.water,
