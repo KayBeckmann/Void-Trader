@@ -303,6 +303,23 @@ Roadmap_Kolonie_2026-12-19.
   Kohle-/Kristalladern liegen je nach Reichtum 16–60 Felder ums Lager.
   Gemäßigte Kolonien (`terran`) sehen aus wie die Heimatwelt und liefern
   Kohle statt Kristall.
+- **Siedler** (Etappe 2, `parts/colony_settlers.dart`, `SettlerRole`):
+  Passagiermodule (`ModuleKind.passengerCabin`, Frachtslot, `berths`).
+  Anwerben im Reiter „Kolonie“ an Allianz-Stationen gegen Handgeld; das
+  Angebot hängt von der Stationsrolle ab und ist je Station und Tag
+  begrenzt (`ColonyBalance.recruitPool`, `recruited`). Beim Landen in der
+  Kolonie steigen sie aus, so weit Hütten Wohnraum bieten (4 je Hütte).
+  `ColonyRecord.population` zählt Siedler je Beruf. Arbeitsplätze
+  (`colonyJobs`): Agrar 1 je 6 Felder, Bergbau 3 je Lager, Technik je
+  Ofen/Raffinerie/Kohlenmeiler (Werft 2), Forschung 4 je Terminal, Handel
+  2 je Landepad. Der Arbeitstag (`_colonyWorkday`) läuft beim
+  Tageswechsel in allen Kolonien: Felder bestellen und ernten, Stein/Erz
+  (+ Kohle bzw. Kristall) fördern, FP und Credits. Besetzte Stationen
+  arbeiten 50 % schneller (`_staffFactor`).
+- **Verwaltung**: kommt mit den ersten Siedlern, steht als Figur neben dem
+  Wohnmodul (`colonyFigures`, nur in ihrer Kolonie sichtbar), meldet sich
+  per Funk und vergibt Aufträge (`colonyTasks`: Wohnraum, Felder,
+  Vorräte, zehn Siedler) mit Credits und FP als Belohnung.
 - **Spielstand v5**: `colonies` (Kolonien und Zuweisung) wird vor den
   Siedlungen geladen, damit Kolonie-Körper ihren ganzen Planeten statt
   einer Landezone bekommen; v3/v4 laden weiter.
