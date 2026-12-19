@@ -155,6 +155,12 @@ class TileSpriteMapComponent extends PositionComponent {
     'buildings/shipyard.png',
     'buildings/wreck.png',
     'buildings/ship.png',
+    'buildings/heater.png',
+    'buildings/air_filter.png',
+    'buildings/water_purifier.png',
+    'buildings/hydroponics.png',
+    'buildings/infirmary.png',
+    'buildings/reactor.png',
   ];
 
   /// Untergrund je Tile-Typ und Ebene. Unter Tage (z < 0) sind begehbare
@@ -306,6 +312,18 @@ class TileSpriteMapComponent extends PositionComponent {
         return 'buildings/shipyard.png';
       case BuildingType.wreck:
         return 'buildings/wreck.png';
+      case BuildingType.heater:
+        return 'buildings/heater.png';
+      case BuildingType.airFilter:
+        return 'buildings/air_filter.png';
+      case BuildingType.waterPurifier:
+        return 'buildings/water_purifier.png';
+      case BuildingType.hydroponics:
+        return 'buildings/hydroponics.png';
+      case BuildingType.infirmary:
+        return 'buildings/infirmary.png';
+      case BuildingType.reactor:
+        return 'buildings/reactor.png';
     }
   }
 

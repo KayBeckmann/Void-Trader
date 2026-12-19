@@ -394,6 +394,26 @@ extension VoidTraderInteraction on VoidTraderGame {
         return _storagePanel(anchor, z, title);
       case BuildingType.generator:
         return _generatorPanel(anchor, z, title);
+      case BuildingType.reactor:
+        return _reactorPanel(anchor, z, title);
+      case BuildingType.heater:
+      case BuildingType.airFilter:
+      case BuildingType.waterPurifier:
+      case BuildingType.hydroponics:
+      case BuildingType.infirmary:
+        return BuildingPanelState(
+          title: title,
+          info: [
+            _powerInfo(anchor, type, 'arbeitet nur mit Strom'),
+            switch (type) {
+              BuildingType.heater => 'Wärme für ${ColonyBalance.lifeSupportPerBuilding} Siedler — auf Eiswelten ab Stufe Siedlung nötig.',
+              BuildingType.airFilter => 'Saubere Luft für ${ColonyBalance.lifeSupportPerBuilding} Siedler — auf Vulkanwelten ab Stufe Siedlung nötig.',
+              BuildingType.waterPurifier => 'Wasser für ${ColonyBalance.purifierWater} weitere Siedler.',
+              BuildingType.hydroponics => 'Liefert jeden Tag ${ColonyBalance.hydroponicsFood} Nahrung ins Hauptlager.',
+              _ => 'Betreut ${ColonyBalance.infirmaryCapacity} Siedler: weniger Krankheit, schnellere Genesung.',
+            },
+          ],
+        );
       case BuildingType.solarPanel:
       case BuildingType.windTurbine:
       case BuildingType.waterWheel:
@@ -568,6 +588,23 @@ extension VoidTraderInteraction on VoidTraderGame {
           run: () => state.burnFuel = !state.burnFuel,
         ),
       ],
+    );
+  }
+
+  /// Kernkraftwerk: wie ein Generator, aber mit Kristall.
+  BuildingPanelState _reactorPanel(({int x, int y}) anchor, int z, String title) {
+    final key = (x: anchor.x, y: anchor.y, z: z);
+    final state = generators.putIfAbsent(key, GeneratorState.new);
+    final crystal = supplyAt(anchor, BuildingType.reactor, withBackpack: false, z: z).count(Resource.crystal);
+    return BuildingPanelState(
+      title: title,
+      info: [
+        state.fuelSeconds > 0 ? 'Brennstab: noch ${state.fuelSeconds.ceil()} s bei Volllast' : 'Kein Brennstab eingesetzt.',
+        'Kristall in Lagern in Reichweite: $crystal · ein Kristall hält ${fuelBurnSeconds[Resource.crystal]!.round()} s bei Volllast.',
+        'Leistung ${powerOutput[BuildingType.reactor]!.round()} · läuft nur bei Bedarf.',
+        networkSummary(anchor, z: z),
+      ],
+      actions: [BuildingAction(label: 'Kristall einsetzen', detail: 'Eine Einheit aus dem Rucksack', run: () => feedGenerator(key))],
     );
   }
 

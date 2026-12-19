@@ -397,6 +397,10 @@ class VoidTraderGame extends FlameGame
   /// Heute an einer Station Angeworbene (Station → Tag und Anzahl je Beruf).
   final Map<String, ({int day, Map<SettlerRole, int> counts})> recruited = {};
 
+  /// Schachtdrohnen: Ebene, auf der eine Drohne gerade arbeitet, falls
+  /// nicht die ihres Hubs (Drohnen-ID → Ebene, Kolonie Etappe 5).
+  final Map<int, int> droneWorkLevel = {};
+
   /// Die Verwaltung je Kolonie als Figur (Körper-ID → Figur).
   final Map<String, NpcComponent> colonyFigures = {};
 
@@ -906,12 +910,18 @@ class VoidTraderGame extends FlameGame
         case BuildingType.charcoalKiln:
           break;
         case BuildingType.generator:
+        case BuildingType.reactor:
         case BuildingType.solarPanel:
         case BuildingType.windTurbine:
         case BuildingType.waterWheel:
         case BuildingType.battery:
         case BuildingType.elevator:
         case BuildingType.cable:
+        case BuildingType.heater:
+        case BuildingType.airFilter:
+        case BuildingType.waterPurifier:
+        case BuildingType.hydroponics:
+        case BuildingType.infirmary:
           details.add(networkSummary(simulationWorld.buildingAnchorAt(worldX, worldY, z)!, z: z));
         case BuildingType.pump:
           final hasTarget = _findFloodedTileNear((x: worldX, y: worldY), z) != null;

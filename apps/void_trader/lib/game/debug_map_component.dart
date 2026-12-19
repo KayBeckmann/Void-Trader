@@ -169,6 +169,14 @@ class DebugMapComponent extends PositionComponent {
         return const Color(0xFF8D6E63);
       case BuildingType.cable:
         return const Color(0xFFFFCA28);
+      case BuildingType.heater:
+      case BuildingType.airFilter:
+      case BuildingType.waterPurifier:
+      case BuildingType.hydroponics:
+      case BuildingType.infirmary:
+        return const Color(0xFF80CBC4);
+      case BuildingType.reactor:
+        return const Color(0xFF76FF03);
     }
   }
 }

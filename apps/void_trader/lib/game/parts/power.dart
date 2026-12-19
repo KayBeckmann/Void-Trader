@@ -50,6 +50,7 @@ class PowerNetwork {
 extension VoidTraderPower on VoidTraderGame {
   static const Set<BuildingType> _gridNodes = {
     BuildingType.generator,
+    BuildingType.reactor,
     BuildingType.solarPanel,
     BuildingType.windTurbine,
     BuildingType.waterWheel,
@@ -245,14 +246,14 @@ extension VoidTraderPower on VoidTraderGame {
     for (final network in powerNetworks) {
       var demand = 0.0;
       var renewable = 0.0;
-      final ready = <({({int x, int y, int z}) key, GeneratorState state})>[];
+      final ready = <({({int x, int y, int z}) key, GeneratorState state, BuildingType type})>[];
       for (final key in network.members) {
         final type = simulationWorld.buildingAt(key.x, key.y, key.z);
         if (type == null) continue;
         final anchor = (x: key.x, y: key.y);
-        if (type == BuildingType.generator) {
+        if (fueledPlants.contains(type)) {
           final state = generators.putIfAbsent(key, GeneratorState.new);
-          if (state.fuelSeconds > 0 || _hasFuelNear(key, state)) ready.add((key: key, state: state));
+          if (state.fuelSeconds > 0 || _hasFuelNear(key, state, type)) ready.add((key: key, state: state, type: type));
           continue;
         }
         renewable += renewableOutput(type, anchor, key.z);
@@ -263,7 +264,7 @@ extension VoidTraderPower on VoidTraderGame {
       // verbrennen aber nur anteilig, so viel wie Sonne, Wind und Wasser
       // nicht decken — solange Akkus im Netz Platz haben, laufen sie voll.
       final batteryRoom = network.batteryCapacity - network.batteryStored;
-      final generatorCapacity = ready.length * powerOutput[BuildingType.generator]!;
+      final generatorCapacity = ready.fold(0.0, (sum, plant) => sum + powerOutput[plant.type]!);
       final load = generatorCapacity <= 0
           ? 0.0
           : batteryRoom > 0
@@ -271,7 +272,7 @@ extension VoidTraderPower on VoidTraderGame {
           : ((demand - renewable) / generatorCapacity).clamp(0.0, 1.0);
       if (load > 0) {
         for (final generator in ready) {
-          if (generator.state.fuelSeconds <= 0 && !_refuel(generator.key, generator.state)) continue;
+          if (generator.state.fuelSeconds <= 0 && !_refuel(generator.key, generator.state, generator.type)) continue;
           generator.state.fuelSeconds -= dt * load;
         }
       }
@@ -293,16 +294,16 @@ extension VoidTraderPower on VoidTraderGame {
   }
 
   /// Ob in einem Lager in Reichweite erlaubter Brennstoff liegt.
-  bool _hasFuelNear(({int x, int y, int z}) key, GeneratorState state) {
-    final supply = supplyAt((x: key.x, y: key.y), BuildingType.generator, withBackpack: false, z: key.z);
-    return [if (state.burnFuel) Resource.fuel, Resource.coal, Resource.wood].any((fuel) => supply.count(fuel) > 0);
+  bool _hasFuelNear(({int x, int y, int z}) key, GeneratorState state, [BuildingType type = BuildingType.generator]) {
+    final supply = supplyAt((x: key.x, y: key.y), type, withBackpack: false, z: key.z);
+    return fuelsFor(type, burnFuel: state.burnFuel).any((fuel) => supply.count(fuel) > 0);
   }
 
   /// Legt die beste erlaubte Einheit Brennstoff aus einem Lager in Reichweite
   /// nach: Treibstoff (falls erlaubt), dann Kohle, dann Holz.
-  bool _refuel(({int x, int y, int z}) key, GeneratorState state) {
-    final supply = supplyAt((x: key.x, y: key.y), BuildingType.generator, withBackpack: false, z: key.z);
-    for (final fuel in [if (state.burnFuel) Resource.fuel, Resource.coal, Resource.wood]) {
+  bool _refuel(({int x, int y, int z}) key, GeneratorState state, [BuildingType type = BuildingType.generator]) {
+    final supply = supplyAt((x: key.x, y: key.y), type, withBackpack: false, z: key.z);
+    for (final fuel in fuelsFor(type, burnFuel: state.burnFuel)) {
       if (supply.count(fuel) <= 0) continue;
       supply.take({fuel: 1});
       state
@@ -318,7 +319,8 @@ extension VoidTraderPower on VoidTraderGame {
   /// [anchor] (die beste erlaubte, die dabei ist).
   bool feedGenerator(({int x, int y, int z}) key) {
     final state = generators.putIfAbsent(key, GeneratorState.new);
-    for (final fuel in [if (state.burnFuel) Resource.fuel, Resource.coal, Resource.wood]) {
+    final type = simulationWorld.buildingAt(key.x, key.y, key.z) ?? BuildingType.generator;
+    for (final fuel in fuelsFor(type, burnFuel: state.burnFuel)) {
       if (!inventory.has(fuel, 1)) continue;
       inventory.remove(fuel, 1);
       state
@@ -327,7 +329,9 @@ extension VoidTraderPower on VoidTraderGame {
       feedbackMessage.value = '1 ${VoidTraderGame.resourceLabel(fuel)} nachgelegt (+${fuelBurnSeconds[fuel]!.round()} s).';
       return true;
     }
-    feedbackMessage.value = 'Kein Brennstoff dabei — Holz, Kohle${state.burnFuel ? ' oder Treibstoff' : ''}.';
+    feedbackMessage.value = type == BuildingType.reactor
+        ? 'Kein Kristall dabei — das Kernkraftwerk verbrennt Kristall.'
+        : 'Kein Brennstoff dabei — Holz, Kohle${state.burnFuel ? ' oder Treibstoff' : ''}.';
     return false;
   }
 

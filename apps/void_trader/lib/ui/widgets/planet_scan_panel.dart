@@ -187,6 +187,7 @@ class ColonyServiceView extends StatelessWidget {
   final VoidCallback onPayDebt;
   final VoidCallback onBuyKit;
   final void Function(SettlerRole role) onRecruit;
+  final VoidCallback? onBuyPermit;
 
   const ColonyServiceView({
     super.key,
@@ -195,6 +196,7 @@ class ColonyServiceView extends StatelessWidget {
     required this.onPayDebt,
     required this.onBuyKit,
     required this.onRecruit,
+    this.onBuyPermit,
   });
 
   @override
@@ -227,6 +229,15 @@ class ColonyServiceView extends StatelessWidget {
           ),
           if (state.founded) Text('Pacht ${ColonyBalance.allianceLeasePerDay} Credits je Tag · offen: ${state.debt} Credits', style: text),
           if (state.debt > 0) _Action(key: const ValueKey('pay-debt'), icon: Icons.payments_outlined, label: 'Offene Pacht bezahlen (${state.debt} Credits)', onTap: state.credits > 0 ? onPayDebt : null),
+          if (state.nuclearPermit)
+            const Text('Kernkraft-Genehmigung: erteilt.', style: text)
+          else
+            _Action(
+              key: const ValueKey('buy-permit'),
+              icon: Icons.bolt_outlined,
+              label: 'Kernkraft-Genehmigung kaufen (${ColonyBalance.nuclearPermitPrice} Credits)',
+              onTap: state.credits >= ColonyBalance.nuclearPermitPrice ? onBuyPermit : null,
+            ),
         ],
         if (state.kitPrice != null) ...[
           const SizedBox(height: 6),

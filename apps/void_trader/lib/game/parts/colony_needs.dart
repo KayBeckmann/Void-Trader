@@ -41,7 +41,8 @@ extension VoidTraderColonyNeeds on VoidTraderGame {
   }
 
   /// Wasser für so viele Siedler: Recycler der Landekapsel plus Brunnen
-  /// (je nach Biom, doppelt nahe am Wasser).
+  /// (je nach Biom, doppelt nahe am Wasser) plus Wasseraufbereitungen mit
+  /// Strom (Etappe 5).
   int colonyWaterCapacity(Settlement settlement) {
     var capacity = ColonyHardship.capsuleWater;
     for (final owned in settlement.ownedBuildings) {
@@ -49,8 +50,30 @@ extension VoidTraderColonyNeeds on VoidTraderGame {
       final near = _waterWithin(settlement.world, owned.x, owned.y, owned.z, 3);
       capacity += ColonyHardship.wellWater(settlement.biome) * (near ? 2 : 1);
     }
-    return capacity;
+    return capacity + _poweredCount(settlement, BuildingType.waterPurifier) * ColonyBalance.purifierWater;
   }
+
+  /// Eigene Gebäude vom Typ [type] mit Strom in der aktiven Siedlung.
+  int _poweredCount(Settlement settlement, BuildingType type) {
+    var count = 0;
+    for (final owned in settlement.ownedBuildings) {
+      if (settlement.world.buildingAt(owned.x, owned.y, owned.z) != type) continue;
+      if (settlement.world.buildingAnchorAt(owned.x, owned.y, owned.z) != (x: owned.x, y: owned.y)) continue;
+      if (_inSite(settlement, () => isPowered((x: owned.x, y: owned.y), z: owned.z))) count++;
+    }
+    return count;
+  }
+
+  /// Wie viele Siedler die Lebenserhaltung versorgt, oder `null`, wenn das
+  /// Biom keine braucht (Etappe 5).
+  int? colonyLifeSupport(Settlement settlement) {
+    final type = ColonyBalance.lifeSupportFor(settlement.biome);
+    if (type == null) return null;
+    return _poweredCount(settlement, type) * ColonyBalance.lifeSupportPerBuilding;
+  }
+
+  /// Wie viele Siedler Krankenstationen mit Strom betreuen.
+  int colonyCare(Settlement settlement) => _poweredCount(settlement, BuildingType.infirmary) * ColonyBalance.infirmaryCapacity;
 
   static bool _waterWithin(vt_world.World world, int x, int y, int z, int range) {
     for (var dy = -range; dy <= range; dy++) {
@@ -109,6 +132,7 @@ extension VoidTraderColonyNeeds on VoidTraderGame {
         ColonyNeed.water => colonyWaterCapacity(settlement) >= population,
         ColonyNeed.housing => colonyHousing(settlement) >= population,
         ColonyNeed.power => powerShare >= ColonyHardship.powerShare,
+        ColonyNeed.lifeSupport => (colonyLifeSupport(settlement) ?? population) >= population,
         _ => true,
       };
     }
@@ -140,12 +164,15 @@ extension VoidTraderColonyNeeds on VoidTraderGame {
         : math.max(0, record.satisfaction - ColonyHardship.satisfactionLossPerNeed * missing.length);
     record.satisfiedStreak = missing.isEmpty ? record.satisfiedStreak + 1 : 0;
 
-    // Krankheit: ohne Medizin oder sauberes Wasser.
-    final unhealthy = missing.contains(ColonyNeed.medicine) || missing.contains(ColonyNeed.water);
+    // Krankheit: ohne Medizin, sauberes Wasser oder Lebenserhaltung.
+    // Krankenstationen halbieren neue Fälle und heilen schneller (Etappe 5).
+    final unhealthy = missing.contains(ColonyNeed.medicine) || missing.contains(ColonyNeed.water) || missing.contains(ColonyNeed.lifeSupport);
+    final care = population == 0 ? 0.0 : math.min(1.0, colonyCare(settlement) / population);
     if (unhealthy) {
-      record.sick = math.min(population, record.sick + (population * ColonyHardship.sicknessRate).ceil());
+      final cases = (population * ColonyHardship.sicknessRate * (1 - care / 2)).ceil();
+      record.sick = math.min(population, record.sick + cases);
     } else {
-      record.sick = record.sick ~/ 2;
+      record.sick = care >= 1 ? 0 : record.sick ~/ 2;
     }
 
     // Abwanderung.
@@ -228,6 +255,8 @@ extension VoidTraderColonyNeeds on VoidTraderGame {
     if (record.totalPopulation < next.minPopulation || record.satisfiedStreak < next.daysSatisfied) return;
     record.stage++;
     record.satisfiedStreak = 0;
+    final best = research.stat(StatId.colonyStage);
+    if (record.stage > best) recordStat(StatId.colonyStage, record.stage - best);
     final newNeeds = next.needs.where((n) => !colonyStages[record.stage - 1].needs.contains(n));
     _radio(
       record,
@@ -256,12 +285,14 @@ extension VoidTraderColonyNeeds on VoidTraderGame {
     final population = record.totalPopulation;
     return _inSite(settlement, () => [
       for (final need in record.stageInfo.needs)
+        if (need != ColonyNeed.lifeSupport || ColonyBalance.lifeSupportFor(settlement.biome) != null)
         ColonyNeedRow(
           need: need,
           demand: colonyNeedResource(need) == null ? population : colonyDailyDemand(need, population, record.stage),
           supply: switch (need) {
             ColonyNeed.water => colonyWaterCapacity(settlement),
             ColonyNeed.housing => colonyHousing(settlement),
+            ColonyNeed.lifeSupport => colonyLifeSupport(settlement) ?? population,
             ColonyNeed.power => (_poweredShare(record) * 100).round(),
             _ => _inStorages(colonyNeedResource(need)!),
           },
