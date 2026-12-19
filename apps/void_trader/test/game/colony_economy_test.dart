@@ -193,6 +193,40 @@ void main() {
     expect(game.colonyMarket!.routeStation, isNotNull);
   });
 
+  test('Kolonie-Transporter sind im All zu sehen: hin zur Station, zurück zur Kolonie', () async {
+    final (game, record) = await colonyOn(PlanetKind.volcanic);
+    record
+      ..freighters = 2
+      ..routeStationId = 'kessel-station-1';
+    game.player.position = tileCenter(ExpeditionState.spawn.x, ExpeditionState.spawn.y);
+    game.takeOffFromExpedition();
+    final colony = game.space.system.body(record.bodyId)!;
+    final station = game.space.system.body('kessel-station-1')!;
+    double distanceTo(CelestialBody body, ({double x, double y, double angle, int id, String label}) ship) =>
+        body.distanceTo(ship.x, ship.y);
+
+    record.routeProgress = 0.1;
+    var ships = game.colonyFreighterShips;
+    expect(ships, hasLength(2));
+    expect(ships.first.label, contains(record.name));
+    final early = ships.first;
+    expect(distanceTo(colony, early), lessThan(distanceTo(station, early)));
+    record.routeProgress = 0.45;
+    final late = game.colonyFreighterShips.first;
+    expect(distanceTo(station, late), lessThan(distanceTo(station, early)));
+    // Auf dem Rückweg zeigt der Bug zur Kolonie.
+    record.routeProgress = 0.55;
+    final back = game.colonyFreighterShips.first;
+    expect((back.angle - late.angle).abs(), closeTo(3.14159, 0.01));
+    // Kurz vor der Ankunft auf dem Radar des Schiffs, das an der Kolonie steht.
+    record.routeProgress = 0.99;
+    expect(game.radarContacts().where((c) => c.label == 'Transporter ${record.name}'), isNotEmpty);
+
+    // In einem anderen System sieht man sie nicht.
+    game.jumpToSystem('vesta');
+    expect(game.colonyFreighterShips, isEmpty);
+  });
+
   test('Spielstand: Markt, Route und Quote bleiben erhalten', () async {
     final (game, record) = await colonyOn(PlanetKind.volcanic);
     record

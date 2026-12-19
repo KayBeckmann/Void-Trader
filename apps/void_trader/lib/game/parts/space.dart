@@ -1152,6 +1152,12 @@ extension VoidTraderSpace on VoidTraderGame {
       if (dx * dx + dy * dy > range * range) continue;
       contacts.add(RadarContact(dx: dx, dy: dy, kind: RadarKind.freighter, radius: 10, label: 'Transporter ${f.id}'));
     }
+    for (final f in colonyFreighterShips) {
+      final dx = f.x - flight.x;
+      final dy = f.y - flight.y;
+      if (dx * dx + dy * dy > range * range) continue;
+      contacts.add(RadarContact(dx: dx, dy: dy, kind: RadarKind.freighter, radius: 10, label: f.label));
+    }
     for (final node in space.network.nodes) {
       final dx = node.x - flight.x;
       final dy = node.y - flight.y;

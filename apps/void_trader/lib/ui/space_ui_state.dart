@@ -172,7 +172,7 @@ class SpaceUiState {
       outfitter: space.docked ? game.outfitter : null,
       discoveredSites: [for (final site in space.system.sites) if (space.discoveredSites.contains(site.id)) site],
       lootedSites: space.lootedSites,
-      freighters: [for (final f in game.flyingFreighters) (x: f.x, y: f.y)],
+      freighters: [for (final f in game.flyingFreighters) (x: f.x, y: f.y), for (final f in game.colonyFreighterShips) (x: f.x, y: f.y)],
       outpostIds: {for (final s in game.settlements.values) if (!s.isHome && s.ownedBuildings.isNotEmpty) s.id},
       hasTool: game.shipStats.miningLaser != null || game.shipStats.gasCollector != null,
       shield: space.shield,
