@@ -34,7 +34,7 @@ docs/
 ## Spielablauf (Konzept-Neustart 28.11.2026)
 
 „Vom gestrandeten Siedler zum Void Trader“: Startdorf mit acht Bewohnern und
-Aufträgen, Tech-Tree mit 42 Techs in drei Akten (dazu seit Etappe 5 der Kolonie-Zweig) (Forschungspunkte aus Proben
+Aufträgen, Tech-Tree mit 42 Techs in drei Akten, seit Etappe 5 mit Kolonie-Zweig (Forschungspunkte aus Proben
 plus Meilensteine), Harvest-Moon-Tage mit Ausdauer und Schlaf, Produktion
 (Schmelzofen, Generator, Raffinerie, Werft). Akt 3 endet mit dem Start des
 eigenen Schiffs vom eigenen Landepad; erst danach ist die Systemkarte frei.
@@ -54,7 +54,7 @@ später auf einem anderen Planeten.
 - **Labor**: Das Forschungsterminal hat drei Stufen (`labStages`); eine Tech
   braucht die Stufe ihres Akts. Ausbau kostet Material und Strom.
 - **Wahlzweige** (`vt_content/tech_tree.dart`): Die 21 Grundtechnologien
-  bleiben auf dem bisherigen Startpfad. Weitere 16 sind optional. Ein Akt
+  bleiben auf dem bisherigen Startpfad. Weitere 21 sind optional (5 davon im Kolonie-Zweig). Ein Akt
   ist eine Laborstufe, ein Zweig eine Fachrichtung. `prerequisites` ist ein
   UND über die Zweiggrenzen hinweg. Im K-Menü zeigen ✓ und ○ den Stand.
   Beispiel: Greifer + Werkhöfe → Förderbänder; zusammen mit Logistik →
