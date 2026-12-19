@@ -91,6 +91,7 @@ extension VoidTraderDailyLife on VoidTraderGame {
     }
     recordStat(StatId.daysPassed, days);
     _chargeAllianceLease(currentDay);
+    _colonyWorkday(days);
   }
 
   /// Wer zwischen 2 und 6 Uhr noch wach ist, bricht zusammen und wacht um

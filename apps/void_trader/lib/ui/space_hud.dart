@@ -183,6 +183,7 @@ class SpaceHud extends StatelessWidget {
                                   onAccept: game.acceptAllianceAssignment,
                                   onPayDebt: game.payAllianceDebt,
                                   onBuyKit: game.buyColonyKit,
+                                  onRecruit: game.recruitSettler,
                                 ),
                             },
                           ),
