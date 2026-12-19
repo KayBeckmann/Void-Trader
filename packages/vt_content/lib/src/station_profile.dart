@@ -170,6 +170,10 @@ const Map<StationRole, StationMarket> _roleMarkets = {
   ),
 };
 
+/// Grundpreise einer Handelsstation ohne Abweichung — Maßstab für den
+/// Kolonie-Markt (Kolonie Etappe 6).
+StationMarket get baseTradeMarket => _roleMarkets[StationRole.trade]!;
+
 const Map<StationRole, int> _roleFuel = {
   StationRole.trade: 3,
   StationRole.mining: 4,

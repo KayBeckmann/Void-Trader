@@ -625,6 +625,13 @@
       ],
       "source": "eigen"
     },
+    "buildings/orbital_depot.png": {
+      "size": [
+        32,
+        32
+      ],
+      "source": "eigen"
+    },
     "buildings/wreck.png": {
       "size": [
         48,

@@ -59,6 +59,22 @@ class ColonyRecord {
   /// (Etappe 4: Bilanz-Simulation).
   double pendingSeconds = 0;
 
+  // --- Wirtschaft (Etappe 6) ---
+
+  /// Waren, die der Kolonie-Markt verkauft bzw. einkauft.
+  final Set<Resource> exports = {};
+  final Set<Resource> imports = {};
+
+  /// Umsatz des letzten Handelstags am Markt.
+  int lastIncome = 0;
+  int lastCost = 0;
+
+  /// Kolonie-Transporter und ihre Handelsroute (Station im System).
+  int freighters = 0;
+  String? routeStationId;
+  double routeProgress = 0;
+  String? lastTrip;
+
   ColonyRecord({
     required this.bodyId,
     required this.systemId,
@@ -105,6 +121,13 @@ class ColonyRecord {
     'lost': lost,
     'pending': pendingSeconds,
     'power': [poweredSeconds, sampledSeconds],
+    'exports': [for (final r in exports) r.name],
+    'imports': [for (final r in imports) r.name],
+    'trade': [lastIncome, lastCost],
+    'freighters': freighters,
+    'route': routeStationId,
+    'routeProgress': routeProgress,
+    'lastTrip': lastTrip,
   };
 
   static ColonyRecord fromJson(Map<String, dynamic> json) => ColonyRecord(
@@ -136,7 +159,20 @@ class ColonyRecord {
   )
     ..pendingSeconds = (json['pending'] as num?)?.toDouble() ?? 0
     ..poweredSeconds = ((json['power'] as List?)?.first as num?)?.toDouble() ?? 0
-    ..sampledSeconds = ((json['power'] as List?)?.last as num?)?.toDouble() ?? 0;
+    ..sampledSeconds = ((json['power'] as List?)?.last as num?)?.toDouble() ?? 0
+    ..exports.addAll(_resources(json['exports']))
+    ..imports.addAll(_resources(json['imports']))
+    ..lastIncome = ((json['trade'] as List?)?.first as num?)?.toInt() ?? 0
+    ..lastCost = ((json['trade'] as List?)?.last as num?)?.toInt() ?? 0
+    ..freighters = (json['freighters'] as num?)?.toInt() ?? 0
+    ..routeStationId = json['route'] as String?
+    ..routeProgress = (json['routeProgress'] as num?)?.toDouble() ?? 0
+    ..lastTrip = json['lastTrip'] as String?;
+
+  static Iterable<Resource> _resources(Object? raw) => [
+    for (final name in (raw as List? ?? const []))
+      ?Resource.values.where((r) => r.name == name).firstOrNull,
+  ];
 }
 
 /// Zuweisung eines Planeten im Allianz-Raum (Kay 19.12.2026: genau eine
@@ -157,9 +193,21 @@ class AllianceContract {
   /// Genehmigung für Kernkraft auf dem Allianz-Planeten (Etappe 5).
   bool nuclearPermit;
 
-  AllianceContract({required this.systemId, required this.bodyId, this.debt = 0, this.leaseDay, this.nuclearPermit = false});
+  /// Spieltag der nächsten Lieferquote und Ergebnis der letzten (Etappe 6).
+  int? quotaDay;
+  String? lastQuota;
 
-  Map<String, Object?> toJson() => {'system': systemId, 'body': bodyId, 'debt': debt, 'leaseDay': leaseDay, 'nuclear': nuclearPermit};
+  AllianceContract({required this.systemId, required this.bodyId, this.debt = 0, this.leaseDay, this.nuclearPermit = false, this.quotaDay, this.lastQuota});
+
+  Map<String, Object?> toJson() => {
+    'system': systemId,
+    'body': bodyId,
+    'debt': debt,
+    'leaseDay': leaseDay,
+    'nuclear': nuclearPermit,
+    'quotaDay': quotaDay,
+    'lastQuota': lastQuota,
+  };
 
   static AllianceContract fromJson(Map<String, dynamic> json) => AllianceContract(
     systemId: json['system'] as String,
@@ -167,6 +215,8 @@ class AllianceContract {
     debt: (json['debt'] as num?)?.toInt() ?? 0,
     leaseDay: (json['leaseDay'] as num?)?.toInt(),
     nuclearPermit: json['nuclear'] == true,
+    quotaDay: (json['quotaDay'] as num?)?.toInt(),
+    lastQuota: json['lastQuota'] as String?,
   );
 }
 
@@ -430,7 +480,11 @@ extension VoidTraderColony on VoidTraderGame {
     settlements.remove(body.id);
     final day = currentDay;
     colonies[body.id] = ColonyRecord(bodyId: body.id, systemId: systemIdOf(body), name: body.name, foundedDay: day, alliance: alliance);
-    if (alliance) allianceContract!.leaseDay = day;
+    if (alliance) {
+      allianceContract!
+        ..leaseDay = day
+        ..quotaDay = day + ColonyBalance.quotaIntervalDays;
+    }
     ship.cargo.remove(Resource.colonyKit, 1);
     recordStat(StatId.coloniesFounded);
     final state = _ensureExpedition(body);
@@ -672,6 +726,7 @@ extension VoidTraderColony on VoidTraderGame {
       founded: contract != null && isColony(contract.bodyId),
       debt: contract?.debt ?? 0,
       nuclearPermit: contract?.nuclearPermit ?? false,
+      quota: contract != null && colonies[contract.bodyId] != null ? quotaLabel(colonies[contract.bodyId]!, contract) : null,
       colonies: [for (final record in colonies.values) '${record.name} (${galaxy.system(record.systemId)?.name ?? record.systemId}, ${record.totalPopulation} Siedler)'],
       recruitOffer: recruitOffer,
       berths: berths,
@@ -730,6 +785,9 @@ class ColonyServiceState {
   /// Kernkraft-Genehmigung für den Allianz-Planeten (Etappe 5).
   final bool nuclearPermit;
 
+  /// Nächste Lieferquote der Allianz-Kolonie (Etappe 6).
+  final String? quota;
+
   /// Alle eigenen Kolonien (Name und System).
   final List<String> colonies;
 
@@ -753,6 +811,7 @@ class ColonyServiceState {
     required this.founded,
     required this.debt,
     this.nuclearPermit = false,
+    this.quota,
     required this.colonies,
     this.recruitOffer = const {},
     this.berths = 0,

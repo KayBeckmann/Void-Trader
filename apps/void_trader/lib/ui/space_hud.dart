@@ -99,6 +99,21 @@ class SpaceHud extends StatelessWidget {
                             const SizedBox(height: 6),
                             _HudButton(icon: Icons.radar, label: 'Scan: ${body.name} [P]', action: _HudAction.scan),
                           ],
+                          // Orbitaldepot (Kolonie Etappe 6): Fracht tauschen ohne Landung.
+                          if (game.depotColony case final depot?) ...[
+                            const SizedBox(height: 6),
+                            HudPanel(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text('Orbitaldepot ${depot.name}', style: const TextStyle(color: VtColors.textPrimary, fontSize: 12, fontWeight: FontWeight.bold)),
+                                  TextButton(key: const ValueKey('depot-unload'), onPressed: game.depotUnload, child: const Text('Fracht abladen')),
+                                  TextButton(key: const ValueKey('depot-load'), onPressed: game.depotLoadExports, child: const Text('Exportware laden')),
+                                ],
+                              ),
+                            ),
+                          ],
                           if (game.colonies.isNotEmpty) ...[
                             const SizedBox(height: 6),
                             game.showColonyStatus.value

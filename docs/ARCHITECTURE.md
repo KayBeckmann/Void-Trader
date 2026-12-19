@@ -363,6 +363,23 @@ Roadmap_Kolonie_2026-12-19.
   Förderaufzug in Hub-Reichweite in den Ebenen unter dem Schacht
   (`droneWorkLevel`) und liefert ins Lager ihres Hubs. Medizin entsteht an
   der Werkbank aus Nahrung und Kristall.
+- **Wirtschaft** (Etappe 6, `parts/colony_economy.dart`): Spezialität je
+  Biom (`ColonyBalance.specialtyFor`): Bergbau bzw. auf gemäßigten Welten
+  die Agrar liefert täglich eine Einheit mehr je Siedler. Kolonie-Markt am
+  Marktkiosk einer Kolonie (ab Siedlung): Export- und Importliste je Ware;
+  die Siedler im Handel setzen 8 Einheiten je Tag um — erst Importe bis
+  zum Bedarf für 3 Tage, dann Exporte über der Reserve von 20; Preise aus
+  den Grundpreisen einer Handelsstation, Spezialität mit Aufschlag.
+  Lieferquote der Allianz-Kolonie (`AllianceContract.quotaDay`): alle 7
+  Tage die Spezialität aus den Lagern zu 60 % des Preises, Fehlmengen als
+  Strafe auf die Pacht. Orbitaldepot (ab Stufe Kolonie, Tech
+  Orbitallogistik): im Orbit Fracht in die Kolonie abladen oder
+  Exportware laden (`depotColony`). Kolonie-Transporter
+  (`ColonyRecord.freighters`) entstehen in der Werft einer Kolonie und
+  fahren eine Handelsroute zu einer Station im System
+  (`_tickColonyRoutes`, Fahrzeit nach Entfernung): verkaufen Exporte zu
+  deren Ankaufspreisen, kaufen Importe. Die Transporter aus Kepler-9
+  bleiben unverändert.
 - **Spielstand v5**: `colonies` (Kolonien und Zuweisung) wird vor den
   Siedlungen geladen, damit Kolonie-Körper ihren ganzen Planeten statt
   einer Landezone bekommen; v3/v4 laden weiter.

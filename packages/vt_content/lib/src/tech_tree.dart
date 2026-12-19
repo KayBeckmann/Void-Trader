@@ -54,6 +54,9 @@ enum TechId {
   medicine,
   fission,
   shaftDrones,
+
+  // Etappe 6: Anbindung ans All.
+  orbitalLogistics,
 }
 
 enum TechBranch {
@@ -659,6 +662,17 @@ const Map<TechId, TechDefinition> techTree = {
     prerequisites: [TechId.dispatcher, TechId.mineShaft],
     milestone: Milestone(StatId.droneDeliveries, 120, 'Einheiten angeliefert'),
     effects: [TechEffect.crossLevelDrones],
+  ),
+  TechId.orbitalLogistics: TechDefinition(
+    id: TechId.orbitalLogistics,
+    branch: TechBranch.frontier,
+    name: 'Orbitallogistik',
+    description: 'Ein Orbitaldepot tauscht Fracht zwischen Schiff und Kolonie, ohne dass das Schiff landen muss.',
+    act: 3,
+    researchCost: 8,
+    prerequisites: [TechId.lifeSupport, TechId.cargoGantry],
+    milestone: Milestone(StatId.colonyStage, 2, 'Stufe Kolonie erreicht'),
+    unlocksBuildings: [BuildingType.orbitalDepot],
   ),
 };
 

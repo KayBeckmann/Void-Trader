@@ -128,6 +128,10 @@ enum BuildingType {
   /// Kernkraftwerk (3×3): viel Strom aus Kristall; ab Stufe Kolonie, in
   /// der Allianz-Kolonie nur mit Genehmigung.
   reactor,
+
+  /// Orbitaldepot (2×2, Kolonie Etappe 6): Fracht zwischen Schiff und
+  /// Kolonie tauschen, ohne zu landen.
+  orbitalDepot,
 }
 
 /// Balancing-Daten für einen [BuildingType]: Name + Baukosten in
@@ -317,6 +321,11 @@ const Map<BuildingType, BuildingDefinition> buildingDefinitions = {
     name: 'Kernkraftwerk',
     buildCost: {Resource.stone: 20, Resource.ingot: 12, Resource.component: 8, Resource.circuit: 6, Resource.crystal: 6},
   ),
+  BuildingType.orbitalDepot: BuildingDefinition(
+    type: BuildingType.orbitalDepot,
+    name: 'Orbitaldepot',
+    buildCost: {Resource.stone: 12, Resource.ingot: 8, Resource.component: 6, Resource.circuit: 3},
+  ),
   BuildingType.shipyard: BuildingDefinition(
     type: BuildingType.shipyard,
     name: 'Werft',
@@ -393,6 +402,7 @@ extension BuildingFootprint on BuildingType {
       case BuildingType.waterPurifier:
       case BuildingType.hydroponics:
       case BuildingType.infirmary:
+      case BuildingType.orbitalDepot:
         return (width: 2, height: 2);
       case BuildingType.wall:
       case BuildingType.workbench:

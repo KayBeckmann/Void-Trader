@@ -161,6 +161,7 @@ class TileSpriteMapComponent extends PositionComponent {
     'buildings/hydroponics.png',
     'buildings/infirmary.png',
     'buildings/reactor.png',
+    'buildings/orbital_depot.png',
   ];
 
   /// Untergrund je Tile-Typ und Ebene. Unter Tage (z < 0) sind begehbare
@@ -324,6 +325,8 @@ class TileSpriteMapComponent extends PositionComponent {
         return 'buildings/infirmary.png';
       case BuildingType.reactor:
         return 'buildings/reactor.png';
+      case BuildingType.orbitalDepot:
+        return 'buildings/orbital_depot.png';
     }
   }
 

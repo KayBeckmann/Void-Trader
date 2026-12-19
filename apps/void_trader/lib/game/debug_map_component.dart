@@ -177,6 +177,8 @@ class DebugMapComponent extends PositionComponent {
         return const Color(0xFF80CBC4);
       case BuildingType.reactor:
         return const Color(0xFF76FF03);
+      case BuildingType.orbitalDepot:
+        return const Color(0xFF90A4AE);
     }
   }
 }

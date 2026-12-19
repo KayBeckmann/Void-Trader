@@ -160,6 +160,7 @@ extension VoidTraderSettlers on VoidTraderGame {
           final day = currentDay - days + 1 + i;
           if (record.totalPopulation > 0) _workColony(record, settlement, day);
           _colonyNeedsDay(record, settlement, day);
+          _checkAllianceQuota(record, day);
         }
       });
     }
@@ -210,9 +211,20 @@ extension VoidTraderSettlers on VoidTraderGame {
       store(entry.key, entry.value * miners);
     }
     store(secondary, (miners + day % 2) ~/ 2);
-    // Forschung und Handel.
+    // Spezialität des Planeten (Etappe 6): eine Einheit mehr je Siedler im
+    // Bergbau bzw. — auf gemäßigten Welten — je Siedler in der Agrar.
+    final specialty = ColonyBalance.specialtyFor(settlement.biome);
+    store(specialty, specialty == Resource.food ? workers[SettlerRole.farmer]! : miners);
+
+    // Forschung und Handel: mit Markt handeln die Händler (Etappe 6), ohne
+    // nur Kleinhandel.
     research.points += workers[SettlerRole.scientist]! * ColonyBalance.scientistPointsPerDay;
-    inventory.add(Resource.credits, workers[SettlerRole.trader]! * ColonyBalance.traderCreditsPerDay);
+    final traders = workers[SettlerRole.trader]!;
+    if (_hasMarket(settlement)) {
+      _tradeAtColonyMarket(record, settlement, traders);
+    } else {
+      inventory.add(Resource.credits, traders * ColonyBalance.traderCreditsPerDay);
+    }
   }
 
   /// Ob die Station bei [anchor] in einer Kolonie von Technik besetzt ist:

@@ -217,6 +217,8 @@ extension VoidTraderInteraction on VoidTraderGame {
             ),
           ],
         );
+      case BuildingType.market when colonyMarket != null:
+        return _colonyMarketPanel(colonyMarket!);
       case BuildingType.market:
         final sellValue = sellPrices.entries.fold<int>(
           0,
@@ -396,6 +398,14 @@ extension VoidTraderInteraction on VoidTraderGame {
         return _generatorPanel(anchor, z, title);
       case BuildingType.reactor:
         return _reactorPanel(anchor, z, title);
+      case BuildingType.orbitalDepot:
+        return BuildingPanelState(
+          title: title,
+          info: [
+            'Im Orbit über der Kolonie tauscht das Schiff Fracht mit den Lagern, ohne zu landen:',
+            'Fracht abladen geht in die Lager der Kolonie, Exportware über der Reserve kommt an Bord.',
+          ],
+        );
       case BuildingType.heater:
       case BuildingType.airFilter:
       case BuildingType.waterPurifier:
@@ -587,6 +597,38 @@ extension VoidTraderInteraction on VoidTraderGame {
           detail: state.burnFuel ? 'Bester Brennstoff — fehlt dann aber fürs Schiff' : 'Nur Kohle und Holz',
           run: () => state.burnFuel = !state.burnFuel,
         ),
+      ],
+    );
+  }
+
+  /// Kolonie-Markt (Etappe 6): Exporte und Importe der Händler,
+  /// Handelsroute der Kolonie-Transporter, Lieferquote.
+  BuildingPanelState _colonyMarketPanel(ColonyMarketState market) {
+    final percent = (market.routeProgress * 100).round();
+    return BuildingPanelState(
+      title: 'Kolonie-Markt ${market.name}',
+      info: [
+        'Spezialität: ${VoidTraderGame.resourceLabel(market.specialty)} (beste Preise) · ${market.traders} im Handel, ${market.capacity} Einheiten je Tag.',
+        'Letzter Handelstag: +${market.lastIncome} Cr Export, −${market.lastCost} Cr Import. Export lässt ${ColonyBalance.exportReserve} je Ware im Lager.',
+        if (market.freighters > 0)
+          'Kolonie-Transporter: ${market.freighters} · Route: ${market.routeStation ?? 'keine'}${market.routeStation == null ? '' : ' ($percent %)'}',
+        if (market.lastTrip != null) 'Letzte Fahrt: ${market.lastTrip}',
+        ?market.quota,
+      ],
+      actions: [
+        for (final row in market.exports)
+          BuildingAction(
+            label: 'Export ${VoidTraderGame.resourceLabel(row.resource)}: ${row.active ? 'an' : 'aus'}',
+            detail: '${row.price} Cr je Einheit · ${row.stock} im Lager',
+            run: () => toggleColonyExport(row.resource),
+          ),
+        for (final row in market.imports)
+          BuildingAction(
+            label: 'Import ${VoidTraderGame.resourceLabel(row.resource)}: ${row.active ? 'an' : 'aus'}',
+            detail: '${row.price} Cr je Einheit · ${row.stock} im Lager',
+            run: () => toggleColonyImport(row.resource),
+          ),
+        if (market.freighters > 0) BuildingAction(label: 'Handelsroute wechseln', detail: 'Station im System', run: cycleTradeRoute),
       ],
     );
   }

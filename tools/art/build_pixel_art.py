@@ -684,6 +684,19 @@ def build_buildings() -> None:
         dr.rectangle((x, 37, x + 2, 41), fill=YELLOW)
     save(outline(img), "buildings/reactor.png", "eigen")
 
+    # Orbitaldepot (2×2, Etappe 6): Plattform mit Containern und
+    # Startschiene nach oben.
+    img = new(2 * T, 2 * T)
+    dr = ImageDraw.Draw(img)
+    sci_panel(img, (1, 10, 30, 30), fill=STONE, shade=STONE_DARK)
+    for x, color in ((3, ORANGE), (10, BLUE), (17, RED_DARK)):
+        dr.rectangle((x, 18, x + 6, 27), fill=color)
+        dr.line((x, 22, x + 6, 22), fill=NAVY)
+    dr.rectangle((24, 0, 27, 27), fill=STONE_DARK)
+    dr.rectangle((25, 1, 26, 26), fill=YELLOW)
+    dr.polygon([(20, 4), (25, 0), (25, 8)], fill=STONE_LIGHT)
+    save(outline(img), "buildings/orbital_depot.png", "eigen")
+
     # Raumschiffe (3×3): Wrack beim Dorf und das fertige eigene Schiff.
     for name, damaged in (("wreck", True), ("ship", False)):
         img = new(3 * T, 3 * T)
