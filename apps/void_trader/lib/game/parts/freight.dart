@@ -121,6 +121,8 @@ extension VoidTraderFreight on VoidTraderGame {
 
   /// Baut in der Werft an [shipyard] einen Transporter.
   bool buildFreighter(({int x, int y}) shipyard) {
+    // In Kolonien: Kolonie-Transporter für die Handelsroute (Etappe 6).
+    if (colonies[_site.id] case final record?) return _buildColonyFreighter(record, shipyard);
     if (!research.hasEffect(TechEffect.shipAssembly)) {
       feedbackMessage.value = 'Noch nicht erforscht: „${techFor(TechId.launchClearance).name}“.';
       return false;

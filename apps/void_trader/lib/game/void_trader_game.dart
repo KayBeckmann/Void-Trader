@@ -33,6 +33,7 @@ import 'tutorial_marker_component.dart';
 
 part 'parts/colony.dart';
 part 'parts/colony_balance.dart';
+part 'parts/colony_economy.dart';
 part 'parts/colony_needs.dart';
 part 'parts/colony_settlers.dart';
 part 'parts/daily_life.dart';
@@ -671,6 +672,7 @@ class VoidTraderGame extends FlameGame
       _inSite(settlement, () => _tickSettlement(settlement, dt));
     }
     _tickFreighters(dt);
+    _tickColonyRoutes(dt);
 
     _forestGrowthTickAccumulator += dt;
     if (_forestGrowthTickAccumulator >= _forestGrowthTickInterval) {
@@ -908,6 +910,7 @@ class VoidTraderGame extends FlameGame
         case BuildingType.shipyard:
         case BuildingType.wreck:
         case BuildingType.charcoalKiln:
+        case BuildingType.orbitalDepot:
           break;
         case BuildingType.generator:
         case BuildingType.reactor:

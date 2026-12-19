@@ -228,6 +228,7 @@ class ColonyServiceView extends StatelessWidget {
             style: text,
           ),
           if (state.founded) Text('Pacht ${ColonyBalance.allianceLeasePerDay} Credits je Tag · offen: ${state.debt} Credits', style: text),
+          if (state.quota != null) Text(state.quota!, style: text),
           if (state.debt > 0) _Action(key: const ValueKey('pay-debt'), icon: Icons.payments_outlined, label: 'Offene Pacht bezahlen (${state.debt} Credits)', onTap: state.credits > 0 ? onPayDebt : null),
           if (state.nuclearPermit)
             const Text('Kernkraft-Genehmigung: erteilt.', style: text)
