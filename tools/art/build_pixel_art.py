@@ -712,6 +712,22 @@ def build_buildings() -> None:
     dr.rectangle((20, 40, 27, 46), fill=YELLOW)
     save(outline(img), "buildings/fusion_reactor.png", "eigen")
 
+    # Alte Ruine (3×3, Etappe 9): eingestürzte Säulen mit leuchtender Glyphe.
+    img = new(3 * T, 3 * T)
+    dr = ImageDraw.Draw(img)
+    dr.rectangle((2, 34, 45, 46), fill=STONE_DEEP)
+    for x, h in ((4, 28), (18, 14), (32, 24)):
+        dr.rectangle((x, 46 - h, x + 8, 46), fill=STONE)
+        dr.line((x, 46 - h, x + 8, 46 - h), fill=STONE_LIGHT)
+        dr.line((x + 8, 46 - h, x + 8, 46), fill=STONE_DARK)
+    dr.polygon([(12, 30), (20, 26), (22, 30), (14, 34)], fill=STONE_DARK)
+    dr.ellipse((20, 36, 28, 44), fill=PURPLE)
+    dr.line((24, 37, 24, 43), fill=BLUE_LIGHT)
+    dr.line((21, 40, 27, 40), fill=BLUE_LIGHT)
+    dr.point((7, 22), fill=GRASS_DARK)
+    dr.rectangle((35, 20, 37, 22), fill=GRASS_DARK)
+    save(outline(img), "buildings/ancient_ruin.png", "eigen")
+
     # Raumschiffe (3×3): Wrack beim Dorf und das fertige eigene Schiff.
     for name, damaged in (("wreck", True), ("ship", False)):
         img = new(3 * T, 3 * T)

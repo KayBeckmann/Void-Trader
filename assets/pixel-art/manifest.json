@@ -639,6 +639,13 @@
       ],
       "source": "eigen"
     },
+    "buildings/ancient_ruin.png": {
+      "size": [
+        48,
+        48
+      ],
+      "source": "eigen"
+    },
     "buildings/wreck.png": {
       "size": [
         48,
