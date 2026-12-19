@@ -136,6 +136,10 @@ enum BuildingType {
   /// Fusionskraftwerk (3×3, Kolonie Etappe 8): sehr viel Strom aus Gas; ab
   /// Stufe Stadt, auf Allianz-Land nur mit Genehmigung.
   fusionReactor,
+
+  /// Alte Ruine (3×3, Kolonie Etappe 9): auf manchen Planeten erzeugt; wer
+  /// sie erforscht, findet ein Fragment alter Forschung.
+  ancientRuin,
 }
 
 /// Balancing-Daten für einen [BuildingType]: Name + Baukosten in
@@ -335,6 +339,12 @@ const Map<BuildingType, BuildingDefinition> buildingDefinitions = {
     name: 'Fusionskraftwerk',
     buildCost: {Resource.stone: 30, Resource.ingot: 20, Resource.component: 12, Resource.circuit: 10, Resource.crystal: 10},
   ),
+  BuildingType.ancientRuin: BuildingDefinition(
+    type: BuildingType.ancientRuin,
+    name: 'Alte Ruine',
+    buildCost: {},
+    playerBuildable: false,
+  ),
   BuildingType.shipyard: BuildingDefinition(
     type: BuildingType.shipyard,
     name: 'Werft',
@@ -400,6 +410,7 @@ extension BuildingFootprint on BuildingType {
       case BuildingType.workshop:
       case BuildingType.reactor:
       case BuildingType.fusionReactor:
+      case BuildingType.ancientRuin:
         return (width: 3, height: 3);
       case BuildingType.hut:
       case BuildingType.market:

@@ -60,13 +60,19 @@ enum TechId {
 
   // Etappe 8: Ausbau zur Stadt.
   fusion,
+
+  // Etappe 9: alte Forschung aus Ruinen, nur über Fragmente.
+  ancientMasonry,
+  ancientHealing,
+  ancientMining,
 }
 
 enum TechBranch {
   colony('Landwirtschaft & Gebäude'),
   industry('Produktion'),
   space('Raumfahrt'),
-  frontier('Kolonie');
+  frontier('Kolonie'),
+  ancient('Altertum');
 
   const TechBranch(this.label);
   final String label;
@@ -97,6 +103,9 @@ enum StatId {
 
   /// Höchste erreichte Kolonie-Stufe (1 Siedlung, 2 Kolonie, 3 Stadt).
   colonyStage,
+
+  /// Fragmente alter Forschung aus erforschten Ruinen (Etappe 9).
+  ancientFragments,
 }
 
 /// Dauerhafte Spielwirkungen, die keine eigenen Gebäude/Rezepte sind.
@@ -127,6 +136,15 @@ enum TechEffect {
 
   /// Drohnen arbeiten über einen Förderaufzug auch in den Ebenen darunter.
   crossLevelDrones,
+
+  /// Alte Baukunst: eine Hütte bietet einem Siedler mehr Platz.
+  ancientHousing,
+
+  /// Alte Heilkunst: nur halb so viele neue Krankheitsfälle.
+  ancientHealing,
+
+  /// Alte Bergbautechnik: Siedler im Bergbau fördern je Tag einen Stein mehr.
+  ancientMining,
 }
 
 /// Eine Bedingung „Tu X so oft“.
@@ -687,6 +705,39 @@ const Map<TechId, TechDefinition> techTree = {
     prerequisites: [TechId.fission, TechId.orbitalLogistics],
     milestone: Milestone(StatId.colonyStage, 3, 'Stufe Stadt erreicht'),
     unlocksBuildings: [BuildingType.fusionReactor],
+  ),
+  TechId.ancientMasonry: TechDefinition(
+    id: TechId.ancientMasonry,
+    branch: TechBranch.ancient,
+    name: 'Alte Baukunst',
+    description: 'Aus den Ruinen adaptiert: Hütten bieten je einem Siedler mehr Platz.',
+    act: 3,
+    researchCost: 5,
+    prerequisites: [TechId.carpentry],
+    milestone: Milestone(StatId.ancientFragments, 1, 'Fragment gefunden'),
+    effects: [TechEffect.ancientHousing],
+  ),
+  TechId.ancientHealing: TechDefinition(
+    id: TechId.ancientHealing,
+    branch: TechBranch.ancient,
+    name: 'Alte Heilkunst',
+    description: 'Aus den Ruinen adaptiert: Nur halb so viele Siedler erkranken.',
+    act: 3,
+    researchCost: 6,
+    prerequisites: [TechId.medicine],
+    milestone: Milestone(StatId.ancientFragments, 2, 'Fragmente gefunden'),
+    effects: [TechEffect.ancientHealing],
+  ),
+  TechId.ancientMining: TechDefinition(
+    id: TechId.ancientMining,
+    branch: TechBranch.ancient,
+    name: 'Alte Bergbautechnik',
+    description: 'Aus den Ruinen adaptiert: Siedler im Bergbau fördern je Tag einen Stein mehr.',
+    act: 3,
+    researchCost: 7,
+    prerequisites: [TechId.mineShaft],
+    milestone: Milestone(StatId.ancientFragments, 3, 'Fragmente gefunden'),
+    effects: [TechEffect.ancientMining],
   ),
 };
 
