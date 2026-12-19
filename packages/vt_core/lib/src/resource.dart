@@ -72,4 +72,10 @@ enum Resource {
   /// Gas aus der Atmosphäre des Gasriesen (Gas-Sammler), wird in der
   /// Raffinerie zu Treibstoff.
   gas,
+
+  /// Kolonie-Kit (Roadmap Kolonie 19.12.2026, Etappe 1): Landekapsel,
+  /// Wohnmodul, Generator, Lager und Forschungsterminal samt Startvorrat in
+  /// einer Fracht. Gekauft an Allianz-Werften; beim Gründen einer Kolonie
+  /// wird es verbraucht.
+  colonyKit,
 }
