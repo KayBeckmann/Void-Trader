@@ -339,6 +339,16 @@ Roadmap_Kolonie_2026-12-19.
 - **Kolonie-Übersicht** (O bzw. Knopf links oben, `ColonyStatusPanel`):
   Stufe, Zufriedenheit, Berufe mit Arbeitsplätzen, Bedürfnisse mit
   Bedarf, Vorrat und Frist, Weg zur nächsten Stufe.
+- **Mehrere Kolonien** (Etappe 4, `parts/colony_balance.dart`): Nur die
+  Kolonie, in der der Spieler steht (Planetenszene), tickt jeden Frame.
+  Abwesende sammeln ihre Spielzeit in `pendingSeconds` und rechnen sie
+  beim Tageswechsel (vor Ernte und Abrechnung) und beim Landen in
+  1-s-Schritten nach (`_catchUpColony`): Produktion, Strom (ohne
+  Netz-Neuaufbau je Schritt, Solar nach `_virtualTimeOfDay`), Stromstatistik
+  und Drohnen. Ein Vergleichstest hält voll simulierte und nachgerechnete
+  Tage gleich. Kolonie-Kits entstehen auch in der Werft einer Kolonie;
+  Markt ab Siedlung, Werft ab Kolonie (`ColonyBalance.buildingStage`).
+  Übersicht aller Kolonien (`coloniesOverview`, `ColoniesOverviewPanel`).
 - **Spielstand v5**: `colonies` (Kolonien und Zuweisung) wird vor den
   Siedlungen geladen, damit Kolonie-Körper ihren ganzen Planeten statt
   einer Landezone bekommen; v3/v4 laden weiter.
@@ -413,7 +423,7 @@ Im Schiff: W/S Schub und Bremse · A/D drehen · Leertaste Werkzeug · F Feuer �
 R Rakete · T Raketentyp · G Drohnen ·
 E andocken, abdocken, landen, Reiseroute einsteigen bzw. am nächsten Ausstieg
 halten (zweimal: sofort aussteigen), Wrack durchsuchen ·
-M Systemkarte (Knopf Galaxie: Galaxiekarte, Tipp im Kreis = Sprungziel) · J Sprungantrieb laden · P Planetenscan · Klick/Tipp auf einen Ort setzt das Ziel · H Tutorial ·
+M Systemkarte (Knopf Galaxie: Galaxiekarte, Tipp im Kreis = Sprungziel) · J Sprungantrieb laden · P Planetenscan · O Kolonien · Klick/Tipp auf einen Ort setzt das Ziel · H Tutorial ·
 Esc schließen.
 
 In einer Landezone: WASD laufen · Leertaste abbauen · E Fundstück durchsuchen
