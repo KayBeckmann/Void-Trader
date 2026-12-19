@@ -74,7 +74,8 @@ extension VoidTraderSettlers on VoidTraderGame {
   int _countOwned(Settlement settlement, BuildingType type) => _ownedTypes(settlement).where((t) => t == type).length;
 
   /// Wohnraum einer Kolonie: Hütten (Wohnmodule).
-  int colonyHousing(Settlement settlement) => _countOwned(settlement, BuildingType.hut) * ColonyBalance.hutHousing;
+  int colonyHousing(Settlement settlement) =>
+      _countOwned(settlement, BuildingType.hut) * (ColonyBalance.hutHousing + (research.hasEffect(TechEffect.ancientHousing) ? 1 : 0));
 
   /// Ackerfelder einer Siedlung (selbst umgegraben).
   int _fieldCount(Settlement settlement) => settlement.world.tileTypeChanges.values.where((t) => t == vt_world.TileType.farmland).length;
@@ -210,6 +211,8 @@ extension VoidTraderSettlers on VoidTraderGame {
     for (final entry in ColonyBalance.minerDaily.entries) {
       store(entry.key, entry.value * miners);
     }
+    // Alte Bergbautechnik (Etappe 9).
+    if (research.hasEffect(TechEffect.ancientMining)) store(Resource.stone, miners);
     store(secondary, (miners + day % 2) ~/ 2);
     // Spezialität des Planeten (Etappe 6): eine Einheit mehr je Siedler im
     // Bergbau bzw. — auf gemäßigten Welten — je Siedler in der Agrar.

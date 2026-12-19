@@ -591,3 +591,22 @@ enum CityGoal {
   final String label;
   final String bonus;
 }
+
+// --- Ruinen (Etappe 9) ---------------------------------------------------------
+
+/// Alte, generierte Ruinen und Ruinen anderer Spieler. Alle Werte sind
+/// Vorschläge.
+abstract final class AncientRuins {
+  /// Anteil der Planeten und Monde in freien und unerkundeten Systemen mit
+  /// einer alten Ruine (in Prozent).
+  static const int chancePercent = 30;
+
+  /// Lage der Ruine relativ zum Landeplatz (linke obere Kachel).
+  static const ({int x, int y}) anchor = (x: 12, y: 8);
+
+  /// Was beim Erforschen gefunden wird (dazu ein Fragment).
+  static const Map<Resource, int> loot = {Resource.sample: 4, Resource.crystal: 3, Resource.component: 4};
+
+  /// Anteil des Lagerbestands einer fremden Ruine, der sich plündern lässt.
+  static const double plunderShare = 0.5;
+}

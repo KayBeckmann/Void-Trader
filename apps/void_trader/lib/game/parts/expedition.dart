@@ -156,6 +156,7 @@ extension VoidTraderExpedition on VoidTraderGame {
     }
     const ship = ExpeditionState.shipAnchor;
     world.placeBuildingAt(ship.x, ship.y, z, BuildingType.landingPad);
+    _placeAncientRuin(world, body);
     // Fundstück irgendwo im Gelände, wo ein 3×3-Wrack Platz hat.
     ({int x, int y})? cache;
     for (var attempt = 0; attempt < 60 && cache == null; attempt++) {

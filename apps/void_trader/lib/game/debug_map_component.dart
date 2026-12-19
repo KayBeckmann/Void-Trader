@@ -180,6 +180,8 @@ class DebugMapComponent extends PositionComponent {
         return const Color(0xFF76FF03);
       case BuildingType.orbitalDepot:
         return const Color(0xFF90A4AE);
+      case BuildingType.ancientRuin:
+        return const Color(0xFF9C27B0);
     }
   }
 }

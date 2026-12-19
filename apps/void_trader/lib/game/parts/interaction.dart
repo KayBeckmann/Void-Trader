@@ -399,6 +399,18 @@ extension VoidTraderInteraction on VoidTraderGame {
       case BuildingType.reactor:
       case BuildingType.fusionReactor:
         return _reactorPanel(anchor, z, title, type);
+      case BuildingType.ancientRuin:
+        final explored = expedition != null && exploredRuins.contains(expedition!.body.id);
+        return BuildingPanelState(
+          title: title,
+          info: [
+            explored
+                ? 'Erforscht. Die Fragmente adaptierst du am Terminal im Zweig „Altertum“.'
+                : 'Verfallene Bauten einer früheren Zivilisation — vielleicht steckt noch Wissen darin.',
+            'Gefundene Fragmente: ${research.stat(StatId.ancientFragments)}',
+          ],
+          actions: [if (!explored) BuildingAction(label: 'Erforschen', run: exploreAncientRuin)],
+        );
       case BuildingType.orbitalDepot:
         return BuildingPanelState(
           title: title,
