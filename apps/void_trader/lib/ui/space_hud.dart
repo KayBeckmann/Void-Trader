@@ -10,6 +10,7 @@ import 'widgets/galaxy_map_panel.dart';
 import 'widgets/hud_panel.dart';
 import 'widgets/missile_shop_view.dart';
 import 'widgets/outfitter_view.dart';
+import 'widgets/planet_scan_panel.dart';
 import 'widgets/radar_panel.dart';
 import 'widgets/space_build_panel.dart';
 import 'widgets/station_menu_panel.dart';
@@ -77,30 +78,44 @@ class SpaceHud extends StatelessWidget {
               builder: (context, constraints) => Stack(
                 children: [
                   Positioned(top: 0, left: 0, right: 0, child: IgnorePointer(child: Center(child: _SpaceStatusBar(state: state)))),
-                  if (state.stationMenu == null && !game.space.inLane && !game.inTutorialSystem)
+                  if (state.stationMenu == null && !game.space.inLane && game.planetScan.value == null)
                     Positioned(
                       top: 52,
                       left: 0,
-                      child: game.showSpaceBuild.value
-                          ? SpaceBuildPanel(
-                              options: game.spaceBuildOptions,
-                              inCargo: game.ship.cargo.count,
-                              onBuild: game.placeConstruction,
-                              onClose: game.toggleSpaceBuild,
-                            )
-                          : HudPanel(
-                              child: InkWell(
-                                onTap: game.toggleSpaceBuild,
-                                child: const Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(Icons.construction, color: VtColors.accentAmber, size: 16),
-                                    SizedBox(width: 6),
-                                    Text('Bauen [B]', style: TextStyle(color: VtColors.textPrimary, fontSize: 12, fontWeight: FontWeight.bold)),
-                                  ],
-                                ),
-                              ),
-                            ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (!game.inTutorialSystem)
+                            game.showSpaceBuild.value
+                                ? SpaceBuildPanel(
+                                    options: game.spaceBuildOptions,
+                                    inCargo: game.ship.cargo.count,
+                                    onBuild: game.placeConstruction,
+                                    onClose: game.toggleSpaceBuild,
+                                  )
+                                : const _HudButton(icon: Icons.construction, label: 'Bauen [B]', action: _HudAction.build),
+                          if (game.scannableBody case final body?) ...[
+                            const SizedBox(height: 6),
+                            _HudButton(icon: Icons.radar, label: 'Scan: ${body.name} [P]', action: _HudAction.scan),
+                          ],
+                        ],
+                      ),
+                    ),
+                  if (game.planetScan.value case final survey?)
+                    Positioned(
+                      left: 0,
+                      top: 52,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(maxHeight: constraints.maxHeight - 52 - (touch ? 124 : 44), maxWidth: constraints.maxWidth),
+                        child: SingleChildScrollView(
+                          child: PlanetScanPanel(
+                            survey: survey,
+                            foundingBlocker: game.foundingBlocker(survey.body),
+                            onFound: () => game.foundColony(survey.body),
+                            onClose: game.togglePlanetScan,
+                          ),
+                        ),
+                      ),
                     ),
                   if (state.stationMenu == null)
                   Positioned(
@@ -162,6 +177,13 @@ class SpaceHud extends StatelessWidget {
                                   onBuyHull: game.buyHull,
                                 ),
                               'Munition': MissileShopView(ammo: state.ammo, workshop: false, onGet: (id) => game.buyMissiles(id, 5)),
+                              if (game.colonyService case final colony?)
+                                'Kolonie': ColonyServiceView(
+                                  state: colony,
+                                  onAccept: game.acceptAllianceAssignment,
+                                  onPayDebt: game.payAllianceDebt,
+                                  onBuyKit: game.buyColonyKit,
+                                ),
                             },
                           ),
                         ),
@@ -337,7 +359,8 @@ class _Segment extends StatelessWidget {
       children: [
         Icon(icon, size: 15, color: color),
         const SizedBox(width: 4),
-        Text(label, style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w600)),
+        // Lange Ortsnamen kürzen statt auf schmalen Bildschirmen überzulaufen.
+        Flexible(child: Text(label, overflow: TextOverflow.ellipsis, style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w600))),
       ],
     );
   }
@@ -352,9 +375,42 @@ class _FlightLegend extends StatelessWidget {
       color: VtColors.panelBackgroundSubtle,
       bordered: false,
       child: Text(
-        'W/S Schub · A/D Drehen · Leertaste Werkzeug · F Feuer · R Rakete · T Raketentyp · G Drohnen · E Andocken/Landen/Route/Reparieren · M Karte · J Sprung · B Bauen · H Tutorial · Esc',
+        'W/S Schub · A/D Drehen · Leertaste Werkzeug · F Feuer · R Rakete · T Raketentyp · G Drohnen · E Andocken/Landen/Route/Reparieren · M Karte · J Sprung · B Bauen · P Scan · H Tutorial · Esc',
         style: TextStyle(color: VtColors.textSecondary, fontSize: 11),
         textAlign: TextAlign.center,
+      ),
+    );
+  }
+}
+
+enum _HudAction { build, scan }
+
+/// Kleiner Knopf links oben in der Flugszene (Bauen, Scan).
+class _HudButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final _HudAction action;
+
+  const _HudButton({required this.icon, required this.label, required this.action});
+
+  @override
+  Widget build(BuildContext context) {
+    final game = context.findAncestorWidgetOfExactType<SpaceHud>()!.game;
+    return HudPanel(
+      child: InkWell(
+        key: ValueKey('hud-${action.name}'),
+        onTap: switch (action) {
+          _HudAction.build => game.toggleSpaceBuild,
+          _HudAction.scan => game.togglePlanetScan,
+        },
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: VtColors.accentAmber, size: 16),
+            const SizedBox(width: 6),
+            Text(label, style: const TextStyle(color: VtColors.textPrimary, fontSize: 12, fontWeight: FontWeight.bold)),
+          ],
+        ),
       ),
     );
   }

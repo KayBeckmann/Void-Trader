@@ -126,7 +126,7 @@ class _StationMenuPanelState extends State<StationMenuPanel> {
                   width: 118,
                   child: row.buyPrice == null
                       ? const Text('—', style: TextStyle(color: VtColors.textMuted))
-                      : Row(
+                      : _PriceCell(
                           children: [
                             Text('${row.buyPrice}', style: const TextStyle(color: VtColors.accentAmber, fontSize: 12)),
                             const SizedBox(width: 4),
@@ -139,7 +139,7 @@ class _StationMenuPanelState extends State<StationMenuPanel> {
                   width: 118,
                   child: row.sellPrice == null
                       ? const Text('—', style: TextStyle(color: VtColors.textMuted))
-                      : Row(
+                      : _PriceCell(
                           children: [
                             Text('${row.sellPrice}', style: const TextStyle(color: VtColors.accentGreen, fontSize: 12)),
                             const SizedBox(width: 4),
@@ -172,6 +172,21 @@ class _StationMenuPanelState extends State<StationMenuPanel> {
   }
 
   static const _headerStyle = TextStyle(color: VtColors.textMuted, fontSize: 11);
+}
+
+/// Preis und Handelsknöpfe einer Marktspalte; bei dreistelligen Preisen
+/// oder schmalem Bildschirm verkleinert statt überzulaufen.
+class _PriceCell extends StatelessWidget {
+  final List<Widget> children;
+
+  const _PriceCell({required this.children});
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    alignment: Alignment.centerLeft,
+    child: Row(mainAxisSize: MainAxisSize.min, children: children),
+  );
 }
 
 class _TradeButton extends StatelessWidget {

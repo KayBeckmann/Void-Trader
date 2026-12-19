@@ -175,6 +175,8 @@ IconData resourceIcon(Resource resource) {
       return Icons.auto_awesome_outlined;
     case Resource.gas:
       return Icons.cloud_outlined;
+    case Resource.colonyKit:
+      return Icons.holiday_village_outlined;
   }
 }
 
@@ -211,5 +213,7 @@ Color resourceColor(Resource resource) {
       return VtColors.accentCyan;
     case Resource.gas:
       return VtColors.accentAmber;
+    case Resource.colonyKit:
+      return VtColors.accentGreen;
   }
 }

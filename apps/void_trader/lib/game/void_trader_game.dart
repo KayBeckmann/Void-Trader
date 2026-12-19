@@ -31,6 +31,7 @@ import 'tile_highlight_component.dart';
 import 'tile_sprite_map_component.dart';
 import 'tutorial_marker_component.dart';
 
+part 'parts/colony.dart';
 part 'parts/daily_life.dart';
 part 'parts/drones.dart';
 part 'parts/expedition.dart';
@@ -377,6 +378,15 @@ class VoidTraderGame extends FlameGame
 
   /// Besuchte Landezonen bleiben erhalten (abgebaute Kacheln).
   final Map<String, ExpeditionState> _expeditions = {};
+
+  /// Eigene Kolonien nach Körper-ID (Roadmap Kolonie 19.12.2026).
+  final Map<String, ColonyRecord> colonies = {};
+
+  /// Zuweisung eines Planeten im Allianz-Raum, höchstens eine je Spieler.
+  AllianceContract? allianceContract;
+
+  /// Offener Planetenscan (Taste P im All), sonst `null`.
+  final ValueNotifier<PlanetSurvey?> planetScan = ValueNotifier(null);
 
 
   /// Ausrüstung des Schiffs: Rumpf und Module (siehe [VoidTraderOutfitting]).
@@ -1744,7 +1754,11 @@ class VoidTraderGame extends FlameGame
   void enableDeveloperMode() {
     research.unlockAll();
     for (final resource in Resource.values) {
-      inventory.add(resource, resource == Resource.credits ? 500 : 50);
+      inventory.add(resource, switch (resource) {
+        Resource.credits => 500,
+        Resource.colonyKit => 1,
+        _ => 50,
+      });
     }
     stamina.refill();
     feedbackMessage.value = 'Entwicklermodus: alle Techs erforscht, Material aufgefüllt.';
@@ -1782,8 +1796,12 @@ class VoidTraderGame extends FlameGame
       startJump();
     } else if (key == LogicalKeyboardKey.keyB) {
       toggleSpaceBuild();
+    } else if (key == LogicalKeyboardKey.keyP) {
+      togglePlanetScan();
     } else if (key == LogicalKeyboardKey.escape) {
-      if (showSpaceBuild.value) {
+      if (planetScan.value != null) {
+        planetScan.value = null;
+      } else if (showSpaceBuild.value) {
         showSpaceBuild.value = false;
       } else if (showSystemMap.value) {
         showSystemMap.value = false;
@@ -1891,6 +1909,11 @@ class VoidTraderGame extends FlameGame
     final footprint = type.footprint;
     if (!_site.inBounds(tile.x, tile.y) || !_site.inBounds(tile.x + footprint.width - 1, tile.y + footprint.height - 1)) {
       feedbackMessage.value = 'So weit draußen kann nicht gebaut werden — die Landezone endet hier.';
+      return false;
+    }
+    final restriction = colonyBuildRestriction(tile, type);
+    if (restriction != null) {
+      feedbackMessage.value = restriction;
       return false;
     }
 
@@ -2232,6 +2255,8 @@ class VoidTraderGame extends FlameGame
         return 'Kristall';
       case Resource.gas:
         return 'Gas';
+      case Resource.colonyKit:
+        return 'Kolonie-Kit';
     }
   }
 
