@@ -146,6 +146,7 @@ class GameHud extends StatelessWidget {
                               grid: state.minimapGrid,
                               facingX: state.facingX,
                               facingY: state.facingY,
+                              biome: game.site.biome,
                             ),
                             const SizedBox(height: 6),
                             ObjectivePanel(

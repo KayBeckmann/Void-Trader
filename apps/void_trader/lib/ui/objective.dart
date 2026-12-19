@@ -35,13 +35,19 @@ JourneyObjectives buildJourneyObjectives({
   required bool shipAssembled,
   required bool launched,
   required List<TechId> readyToResearch,
+  int colonies = 0,
 }) {
   if (launched) {
-    return const JourneyObjectives(
+    return JourneyObjectives(
       title: 'Void Trader',
       objectives: [
-        ObjectiveStatus(description: 'Abgehoben — dein Schiff startet vom eigenen Landepad', isComplete: true),
-        ObjectiveStatus(description: 'Deine eigene Kolonie entsteht auf einer neuen Welt (kommt bald)', isComplete: false),
+        const ObjectiveStatus(description: 'Abgehoben — dein Schiff startet vom eigenen Landepad', isComplete: true),
+        // Roadmap Kolonie 19.12.2026: Kit an einer Allianz-Werft, Planet
+        // per Scan [P] wählen, dort gründen.
+        ObjectiveStatus(
+          description: colonies > 0 ? 'Eigene Kolonie gegründet' : 'Gründe eine Kolonie: Kit an einer Allianz-Werft, Planet scannen [P]',
+          isComplete: colonies > 0,
+        ),
       ],
     );
   }

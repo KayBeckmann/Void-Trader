@@ -28,7 +28,11 @@ class ExpeditionState {
   /// Abgebaute Einheiten in dieser Zone (für Anzeige und Tests).
   int mined = 0;
 
-  ExpeditionState({required this.body, required this.settlement, required this.cache});
+  /// Eine Kolonie auf dem ganzen Planeten statt einer begrenzten Zone
+  /// (Roadmap Kolonie 19.12.2026). Landeplatz und Schiff stehen gleich.
+  final bool colony;
+
+  ExpeditionState({required this.body, required this.settlement, required this.cache, this.colony = false});
 
   /// Halbe Kantenlänge der Zone: 64×64 Kacheln.
   static const int radius = 32;
@@ -59,6 +63,7 @@ extension VoidTraderExpedition on VoidTraderGame {
   };
 
   static String biomeLabelFor(String biome) => switch (biome) {
+    'terran' => 'Gemäßigt',
     'desert' => 'Wüste',
     'ice' => 'Eis',
     'volcanic' => 'Vulkan',
@@ -73,7 +78,7 @@ extension VoidTraderExpedition on VoidTraderGame {
     vt_world.TileType.stone || vt_world.TileType.rockWall => Resource.stone,
     vt_world.TileType.ore => Resource.ore,
     // Kohle-Kacheln sind auf Eis-, Wüsten- und Gesteinswelten Kristalladern.
-    vt_world.TileType.coal => biome == 'volcanic' ? Resource.coal : Resource.crystal,
+    vt_world.TileType.coal => biome == 'volcanic' || biome == 'terran' ? Resource.coal : Resource.crystal,
     vt_world.TileType.forest => switch (biome) {
       'volcanic' => Resource.coal,
       'rocky' => Resource.stone,
@@ -91,12 +96,15 @@ extension VoidTraderExpedition on VoidTraderGame {
     space.firing = false;
     _enterSettlement(state.settlement, ExpeditionState.spawn);
     _setMode(GameMode.planet);
-    feedbackMessage.value = 'Gelandet auf ${body.name} (${state.biomeLabel}). Erkunde, bau ab oder errichte einen Außenposten — E am Schiff hebt wieder ab.';
+    feedbackMessage.value = state.colony
+        ? 'Gelandet in deiner Kolonie ${body.name} (${state.biomeLabel}) — E am Schiff hebt wieder ab.'
+        : 'Gelandet auf ${body.name} (${state.biomeLabel}). Erkunde, bau ab oder errichte einen Außenposten — E am Schiff hebt wieder ab.';
     return true;
   }
 
   /// Landezone von [body], beim ersten Mal erzeugt.
-  ExpeditionState _ensureExpedition(CelestialBody body) => _expeditions.putIfAbsent(body.id, () => _createExpedition(body));
+  ExpeditionState _ensureExpedition(CelestialBody body) =>
+      _expeditions.putIfAbsent(body.id, () => isColony(body.id) ? _createColonySite(body) : _createExpedition(body));
 
   ExpeditionState _createExpedition(CelestialBody body) {
     final biome = biomeFor(body.kind);

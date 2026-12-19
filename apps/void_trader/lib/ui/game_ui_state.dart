@@ -167,6 +167,7 @@ class GameUiState {
       droneDeliveries: game.research.stat(StatId.droneDeliveries),
       shipAssembled: game.shipAssembled,
       launched: game.launched,
+      colonies: game.colonies.length,
       readyToResearch: [
         for (final id in TechId.values)
           if (game.research.status(id) == TechStatus.ready) id,
@@ -217,6 +218,8 @@ class GameUiState {
       },
       // In einer Landezone steht statt der Ebene der Ort.
       zLevelLabel: switch (game.expedition) {
+        // Kolonien haben wie die Heimatwelt Hügel und Höhlen.
+        final zone? when zone.colony => 'Kolonie ${zone.body.name} · ${VoidTraderGame.zLevelLabel(game.currentZLevel.value)}',
         final zone? => '${zone.body.name} · ${zone.biomeLabel}',
         null => VoidTraderGame.zLevelLabel(game.currentZLevel.value),
       },

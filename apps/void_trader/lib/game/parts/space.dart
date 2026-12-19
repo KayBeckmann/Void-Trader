@@ -604,9 +604,10 @@ extension VoidTraderSpace on VoidTraderGame {
   /// Setzt das Schiff neben [body] in den Weltraum, mit der Nase zur
   /// Handelsstation bzw. ([faceAway]) von der Sonne weg.
   void _enterSpaceNear(CelestialBody body, {bool faceAway = false}) {
-    final station = space.system.stations.first;
-    final dx = faceAway ? body.x : station.x - body.x;
-    final dy = faceAway ? body.y : station.y - body.y;
+    // Unerkundete Systeme haben keine Station — dann von der Sonne weg.
+    final station = faceAway ? null : space.system.stations.firstOrNull;
+    final dx = station == null ? body.x : station.x - body.x;
+    final dy = station == null ? body.y : station.y - body.y;
     final length = math.sqrt(dx * dx + dy * dy);
     final flight = space.flight
       ..x = body.x + dx / length * (body.radius + 70)
@@ -704,6 +705,7 @@ extension VoidTraderSpace on VoidTraderGame {
     mode.value = next;
     _modeSwitchFrame = _frame;
     showSystemMap.value = false;
+    planetScan.value = null;
     openBuilding.value = null;
     dialog.value = null;
     if (activeTool.value == ToolMode.build) closeBuildMenu();
@@ -832,7 +834,7 @@ extension VoidTraderSpace on VoidTraderGame {
     return switch (body.type) {
       CelestialBodyType.station => '[E] Andocken: ${body.name}',
       CelestialBodyType.homePlanet => '[E] Landen: ${body.name}',
-      CelestialBodyType.planet || CelestialBodyType.moon => '[E] Landen: ${body.name} (Landezone)',
+      CelestialBodyType.planet || CelestialBodyType.moon => '[E] Landen: ${body.name} (${isColony(body.id) ? 'Kolonie' : 'Landezone'})',
       CelestialBodyType.gasGiant => '${body.name} — Gas-Sammler nötig',
       CelestialBodyType.stargate =>
         body.leadsTo == null

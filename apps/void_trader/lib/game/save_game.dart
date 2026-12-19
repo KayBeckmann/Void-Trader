@@ -15,10 +15,12 @@ abstract final class SaveGame {
   /// 2: Lager mit Inhalt, fliegende Drohnen, Dauerbetrieb, Laborstufe.
   /// 3: Außenposten in Landezonen (`outposts`), Transporter.
   /// 4: Ebene am Ende jedes Eintrags in `jobs` und `autoProduction`.
-  static const int version = 4;
+  /// 5: Kolonien und Allianz-Zuweisung (`colonies`).
+  static const int version = 5;
 
-  /// Version 3 lässt sich beim Laden um die Produktionsebenen ergänzen.
-  static bool supportsVersion(Object? value) => value == 3 || value == version;
+  /// Version 3 lässt sich beim Laden um die Produktionsebenen ergänzen,
+  /// Versionen 3 und 4 haben noch keine Kolonien.
+  static bool supportsVersion(Object? value) => value == 3 || value == 4 || value == version;
 
   static Map<String, Object?> capture(VoidTraderGame game) => {
     'version': version,
@@ -39,6 +41,7 @@ abstract final class SaveGame {
     'stamina': game.stamina.value,
     'research': game.research.toJson(),
     'quests': game.quests.toJson(),
+    'colonies': game.coloniesToJson(),
     // Die Heimatwelt liegt aus Kompatibilitätsgründen auf oberster Ebene.
     ...game.inSettlement(game.home, () => _captureSettlement(game)),
     'outposts': {
@@ -112,6 +115,8 @@ abstract final class SaveGame {
   /// Überträgt einen gespeicherten Stand auf ein frisch geladenes Spiel mit
   /// demselben Seed.
   static void restore(VoidTraderGame game, Map<String, dynamic> json) {
+    // Vor den Siedlungen: Kolonie-Körper bekommen ihren ganzen Planeten.
+    game.restoreColoniesFromJson((json['colonies'] as Map?)?.cast<String, dynamic>());
     game.inSettlement(game.home, () => _restoreSettlement(game, json));
     final outposts = json['outposts'];
     if (outposts is Map) {
