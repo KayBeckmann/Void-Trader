@@ -113,6 +113,14 @@ const List<CraftingRecipe> craftingRecipes = [
     output: Resource.navCore,
     station: BuildingType.shipyard,
   ),
+  // Kolonie Etappe 4: weitere Kolonien aus eigener Produktion (Vorschlag).
+  CraftingRecipe(
+    id: 'colonyKit',
+    name: 'Kolonie-Kit',
+    input: {Resource.hullPlate: 2, Resource.ingot: 10, Resource.component: 8, Resource.circuit: 4, Resource.stone: 20, Resource.wood: 10},
+    output: Resource.colonyKit,
+    station: BuildingType.shipyard,
+  ),
 ];
 
 /// Rezept nach [id]; wirft bei unbekannter id.
