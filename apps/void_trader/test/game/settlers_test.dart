@@ -188,9 +188,10 @@ void main() {
     final food = central.count(Resource.food);
     nextDay(game);
     expect(game.crops.length, 6, reason: 'am ersten Tag bestellt');
-    expect(central.count(Resource.food), food);
+    // Die Siedlerin isst selbst eine Nahrung am Tag (Etappe 3).
+    expect(central.count(Resource.food), food - 1);
     nextDay(game);
-    expect(central.count(Resource.food), food + 6 * game.droneYield);
+    expect(central.count(Resource.food), food - 2 + 6 * game.droneYield);
     expect(game.crops.length, 6, reason: 'gleich neu bestellt');
   });
 

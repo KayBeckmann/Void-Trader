@@ -32,6 +32,7 @@ import 'tile_sprite_map_component.dart';
 import 'tutorial_marker_component.dart';
 
 part 'parts/colony.dart';
+part 'parts/colony_needs.dart';
 part 'parts/colony_settlers.dart';
 part 'parts/daily_life.dart';
 part 'parts/drones.dart';
@@ -398,6 +399,9 @@ class VoidTraderGame extends FlameGame
   /// Die Verwaltung je Kolonie als Figur (Körper-ID → Figur).
   final Map<String, NpcComponent> colonyFigures = {};
 
+  /// Kolonie-Übersicht offen (Taste O, Etappe 3).
+  final ValueNotifier<bool> showColonyStatus = ValueNotifier(false);
+
 
   /// Ausrüstung des Schiffs: Rumpf und Module (siehe [VoidTraderOutfitting]).
   ShipLoadout loadout = ShipLoadout.starter();
@@ -682,6 +686,7 @@ class VoidTraderGame extends FlameGame
     while (settlement.powerTickAccumulator >= VoidTraderPower.tickSeconds) {
       settlement.powerTickAccumulator -= VoidTraderPower.tickSeconds;
       _tickPower(VoidTraderPower.tickSeconds);
+      _sampleColonyPower(settlement, VoidTraderPower.tickSeconds);
     }
     _tickDrones(dt);
     settlement.pumpTickAccumulator += dt;
@@ -1666,6 +1671,8 @@ class VoidTraderGame extends FlameGame
       eat();
     } else if (key == LogicalKeyboardKey.keyK) {
       toggleTechTree();
+    } else if (key == LogicalKeyboardKey.keyO) {
+      toggleColonyStatus();
     } else if (key == LogicalKeyboardKey.keyH) {
       toggleTutorial();
     } else if (key == LogicalKeyboardKey.keyJ) {
@@ -2270,6 +2277,10 @@ class VoidTraderGame extends FlameGame
         return 'Gas';
       case Resource.colonyKit:
         return 'Kolonie-Kit';
+      case Resource.medicine:
+        return 'Medizin';
+      case Resource.luxury:
+        return 'Luxusgüter';
     }
   }
 

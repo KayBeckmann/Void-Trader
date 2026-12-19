@@ -320,6 +320,25 @@ Roadmap_Kolonie_2026-12-19.
   Wohnmodul (`colonyFigures`, nur in ihrer Kolonie sichtbar), meldet sich
   per Funk und vergibt Aufträge (`colonyTasks`: Wohnraum, Felder,
   Vorräte, zehn Siedler) mit Credits und FP als Belohnung.
+- **Bedürfnisse und Stufen** (Etappe 3, `parts/colony_needs.dart`,
+  `ColonyNeed`, `colonyStages`, `ColonyHardship`): Beim Tageswechsel
+  arbeiten die Siedler, dann wird je Kolonie abgerechnet. Waren
+  (Nahrung, ab Siedlung Medizin und Stein, ab Kolonie Bauteile und
+  Luxusgüter) kommen aus allen Lagern der Kolonie. Wasser: Landekapsel 4
+  plus Brunnen je Biom (nahe Wasser doppelt). Wohnraum: Hütten. Strom:
+  In Kolonien hängen Hütten als Verbraucher (1) am Netz
+  (`_isPowerNodeHere`); `_sampleColonyPower` misst je Netzschritt, wie
+  lange sie versorgt sind (mindestens 75 % des Tages).
+  Fehlt etwas: Funkmeldung mit Frist (3 Tage, `shortages`), Zufriedenheit
+  −12 je fehlendem Bedürfnis (sonst +8), Arbeitsleistung anteilig unter
+  50 %, Abwanderung unter 40 %, Krankheit ohne Medizin oder Wasser. Nach
+  der Frist Streik (`unrest`, niemand arbeitet), nach 4 Tagen Streik oder
+  wenn alle fort sind, ist die Kolonie verloren (`lost`). Bei hoher
+  Zufriedenheit und freiem Wohnraum wächst sie (1 Siedler je 2 Tage).
+  Aufstieg nach Siedlerzahl und Tagen am Stück ohne Mangel.
+- **Kolonie-Übersicht** (O bzw. Knopf links oben, `ColonyStatusPanel`):
+  Stufe, Zufriedenheit, Berufe mit Arbeitsplätzen, Bedürfnisse mit
+  Bedarf, Vorrat und Frist, Weg zur nächsten Stufe.
 - **Spielstand v5**: `colonies` (Kolonien und Zuweisung) wird vor den
   Siedlungen geladen, damit Kolonie-Körper ihren ganzen Planeten statt
   einer Landezone bekommen; v3/v4 laden weiter.
@@ -386,7 +405,7 @@ Linux-Fenster und `assets/app_icon.png` für den Startdialog.
 ## Tasten
 
 WASD laufen · E/Klick benutzen und reden · Leertaste abbauen · N Acker ·
-Q essen · Z schlafen (an der Hütte) · K Tech-Tree · H Tutorial · Esc schließen ·
+Q essen · Z schlafen (an der Hütte) · K Tech-Tree · O Kolonie-Übersicht · H Tutorial · Esc schließen ·
 +/−/Mausrad Zoom · F1 Debug-Karte · F2 drei Stunden vorspulen ·
 F3 Entwicklermodus (alles freigeschaltet).
 

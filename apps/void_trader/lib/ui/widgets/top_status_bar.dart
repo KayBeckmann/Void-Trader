@@ -53,62 +53,71 @@ class TopStatusBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Auf schmalen Bildschirmen verkleinert statt überzulaufen.
     return HudPanel(
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (day != null) ...[
-            _StatusSegment(icon: Icons.calendar_today_outlined, label: 'Tag $day', color: VtColors.accentAmber),
-            const _SegmentDivider(),
-          ],
-          _StatusSegment(
-            icon: isDay ? Icons.wb_sunny : Icons.nightlight_round,
-            label: timeLabel,
-            color: VtColors.accentAmber,
-          ),
-          if (stamina != null) ...[
-            const _SegmentDivider(),
-            _StaminaSegment(value: stamina!),
-          ],
-          const _SegmentDivider(),
-          _StatusSegment(
-            icon: _weatherIcon(weather),
-            label: _weatherLabel(weather),
-            color: VtColors.accentCyan,
-          ),
-          const _SegmentDivider(),
-          _StatusSegment(
-            icon: Icons.layers_outlined,
-            label: zLevelLabel,
-            color: VtColors.accentCyan,
-          ),
-          const _SegmentDivider(),
-          _StatusSegment(
-            icon: Icons.paid_outlined,
-            label: '$credits Cr',
-            color: VtColors.accentGreen,
-          ),
-          if (power != null) ...[
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (day != null) ...[
+              _StatusSegment(icon: Icons.calendar_today_outlined, label: 'Tag $day', color: VtColors.accentAmber),
+              const _SegmentDivider(),
+            ],
+            _StatusSegment(
+              icon: isDay ? Icons.wb_sunny : Icons.nightlight_round,
+              label: timeLabel,
+              color: VtColors.accentAmber,
+            ),
+            if (stamina != null) ...[
+              const _SegmentDivider(),
+              _StaminaSegment(value: stamina!),
+            ],
             const _SegmentDivider(),
             _StatusSegment(
-              icon: Icons.electrical_services,
-              label: power!,
-              color: powerShort ? VtColors.accentRed : VtColors.accentAmber,
+              icon: _weatherIcon(weather),
+              label: _weatherLabel(weather),
+              color: VtColors.accentCyan,
+            ),
+            const _SegmentDivider(),
+            // Ortsnamen (Landezone, Kolonie) werden gekürzt statt überzulaufen.
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 260),
+              child: _StatusSegment(
+                icon: Icons.layers_outlined,
+                label: zLevelLabel,
+                color: VtColors.accentCyan,
+                shrink: true,
+              ),
+            ),
+            const _SegmentDivider(),
+            _StatusSegment(
+              icon: Icons.paid_outlined,
+              label: '$credits Cr',
+              color: VtColors.accentGreen,
+            ),
+            if (power != null) ...[
+              const _SegmentDivider(),
+              _StatusSegment(
+                icon: Icons.electrical_services,
+                label: power!,
+                color: powerShort ? VtColors.accentRed : VtColors.accentAmber,
+              ),
+            ],
+            if (researchPoints != null) ...[
+              const _SegmentDivider(),
+              _StatusSegment(icon: Icons.science_outlined, label: '$researchPoints FP', color: VtColors.accentCyan),
+            ],
+            const _SegmentDivider(),
+            _StatusSegment(
+              icon: Icons.local_shipping_outlined,
+              label: shipCargoCapacity == null
+                  ? '$shipCargoCount Fracht'
+                  : '$shipCargoCount/$shipCargoCapacity Fracht',
+              color: VtColors.accentCyan,
             ),
           ],
-          if (researchPoints != null) ...[
-            const _SegmentDivider(),
-            _StatusSegment(icon: Icons.science_outlined, label: '$researchPoints FP', color: VtColors.accentCyan),
-          ],
-          const _SegmentDivider(),
-          _StatusSegment(
-            icon: Icons.local_shipping_outlined,
-            label: shipCargoCapacity == null
-                ? '$shipCargoCount Fracht'
-                : '$shipCargoCount/$shipCargoCapacity Fracht',
-            color: VtColors.accentCyan,
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -145,19 +154,25 @@ class _StatusSegment extends StatelessWidget {
   final String label;
   final Color color;
 
-  const _StatusSegment({required this.icon, required this.label, required this.color});
+  /// Text darf mit „…“ gekürzt werden.
+  final bool shrink;
+
+  const _StatusSegment({required this.icon, required this.label, required this.color, this.shrink = false});
 
   @override
   Widget build(BuildContext context) {
+    final text = Text(
+      label,
+      overflow: shrink ? TextOverflow.ellipsis : null,
+      softWrap: !shrink,
+      style: TextStyle(color: VtColors.textPrimary, fontSize: 13, fontWeight: FontWeight.w600),
+    );
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(icon, color: color, size: 16),
         const SizedBox(width: VtSpacing.xs),
-        Text(
-          label,
-          style: TextStyle(color: VtColors.textPrimary, fontSize: 13, fontWeight: FontWeight.w600),
-        ),
+        if (shrink) Flexible(child: text) else text,
       ],
     );
   }
