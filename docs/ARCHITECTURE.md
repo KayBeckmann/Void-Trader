@@ -335,7 +335,11 @@ Roadmap_Kolonie_2026-12-19.
   der Frist Streik (`unrest`, niemand arbeitet), nach 4 Tagen Streik oder
   wenn alle fort sind, ist die Kolonie verloren (`lost`). Bei hoher
   Zufriedenheit und freiem Wohnraum wächst sie (1 Siedler je 2 Tage).
-  Aufstieg nach Siedlerzahl und Tagen am Stück ohne Mangel.
+  Aufstieg nach Siedlerzahl und Tagen am Stück ohne Mangel (Siedlung 11
+  Siedler und 7 Tage, Kolonie 51 und 14, Stadt 200 und 10 plus Export).
+  Weil sich Siedler schnell anwerben lassen, tragen die Tage das Tempo:
+  bis zur Stufe Kolonie mindestens 21 Spieltage zu 15 Minuten, also mehr
+  als die von Kay gewünschten fünf Stunden (Test „Tempo“).
 - **Kolonie-Übersicht** (O bzw. Knopf links oben, `ColonyStatusPanel`):
   Stufe, Zufriedenheit, Berufe mit Arbeitsplätzen, Bedürfnisse mit
   Bedarf, Vorrat und Frist, Weg zur nächsten Stufe.

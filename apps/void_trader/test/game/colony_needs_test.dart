@@ -164,10 +164,18 @@ void main() {
     expect(game.feedbackMessage.value, contains('Nachwuchs'));
   });
 
-  test('Stufe Siedlung: ab 11 Siedlern und drei Tagen ohne Mangel, mit neuen Bedürfnissen', () async {
+  test('Tempo: von der Gründung bis zur Stufe Kolonie mehr als fünf Stunden (Kay 19.12.2026)', () async {
+    final game = await loadedGameAtOrigin();
+    // Schnellster Weg: Bevölkerung sofort da, nie ein Mangel — dann zählen
+    // nur die Tage am Stück je Stufe.
+    final days = colonyStages[1].daysSatisfied + colonyStages[2].daysSatisfied;
+    expect(days * game.dayNightCycle.dayLengthSeconds, greaterThan(5 * 3600));
+  });
+
+  test('Stufe Siedlung: ab 11 Siedlern und sieben Tagen ohne Mangel, mit neuen Bedürfnissen', () async {
     final (game, record) = await colonyWith({SettlerRole.farmer: 11});
     provide(game, housing: 2, wells: 3);
-    central(game).items.add(Resource.food, 60);
+    central(game).items.add(Resource.food, 11 * colonyStages[1].daysSatisfied + 10);
     expect(record.stageInfo.name, 'Lager');
     for (var i = 0; i < colonyStages[1].daysSatisfied; i++) {
       poweredDay(game, record);
