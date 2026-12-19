@@ -265,6 +265,48 @@ also weiter, während man fliegt.
   reihenfolgeunabhängig ab. Fremde Bauten tragen die Kennung ihres
   Besitzers im Namen.
 
+## Kolonien (Roadmap Kolonie 19.12.2026)
+
+Konzept und Entscheidungen: Vault-Notizen Konzept_Kolonie_2026-12-18 und
+Roadmap_Kolonie_2026-12-19.
+
+- **Planetenklima** (`vt_world/biome.dart`, `PlanetClimate`): Wasserlinie,
+  Felslinie und Feuchte-Verschiebung je Planetenart (gemäßigt wie die
+  Heimatwelt, Wüste, Eis, Vulkan, Gestein). `World.planet(seed, climate:)`;
+  Oberfläche, Höhleneingänge und Hügel nutzen dieselbe Biom-Regel.
+  `surfaceTypeAt` liefert den erzeugten Oberflächentyp ohne Chunk.
+- **Planetenscan** (`parts/colony.dart`, `PlanetSurvey`,
+  `ui/widgets/planet_scan_panel.dart`): P bzw. Knopf „Scan“, wenn ein
+  Planet oder Mond in Radarreichweite ist (Navigationsziel zuerst). Karte
+  über den ganzen Umfang (jede 10. Kachel, mit Polen), Biom, Raum, Gefahr
+  (nach Zone, Vulkan +1), Reichtum (fest je Körper, unerkundet reicher,
+  Allianz ärmer), Wasser/Wald/Fels und Status (`ColonySiteStatus`).
+- **Kolonie-Kit** (`Resource.colonyKit`, `vt_content/colony.dart`,
+  `ColonyBalance`): an Allianz-Werften (Rolle `shipyard` im Allianz-Raum)
+  im Reiter „Kolonie“ des Stationsmenüs.
+- **Allianz-Zuweisung** (`AllianceContract`): einmal je Spieler, an jeder
+  Allianz-Station; der Planet hängt von der Spieler-ID ab (gemäßigte
+  zuerst). Auflagen: Pacht je Spieltag ab Gründung (fehlt Geld, wächst
+  die Schuld; bezahlt wird an Allianz-Stationen), Bauradius ums Landepad
+  (`colonyBuildRestriction`). Lieferquoten und Kernkraft-Genehmigung
+  folgen mit Etappe 5/6.
+- **Gründung** (`foundColony`): aus dem Scan, Kit an Bord, in Landeweite.
+  Erlaubt in freien und unerkundeten Systemen und auf dem zugewiesenen
+  Allianz-Planeten; nicht in Kepler-9, nicht auf Gasriesen, nicht auf
+  Körpern mit eigenem Außenposten (eine unbebaute Landezone weicht).
+  Die Kolonie ist eine `ExpeditionState` mit `colony: true` und eine
+  `Settlement` auf einem ganzen Planeten (`colonyWorldFor`, ohne
+  `boundsRadius`); Landeplatz und Schiff stehen wie in Landezonen bei
+  `ExpeditionState.shipAnchor`, deshalb gelten Abheben, Laden und Bauen
+  unverändert. Das Kit setzt Hütte (Wohnmodul), Generator, Hauptlager mit
+  Startvorrat und Forschungsterminal als eigene Gebäude; Erz- und
+  Kohle-/Kristalladern liegen je nach Reichtum 16–60 Felder ums Lager.
+  Gemäßigte Kolonien (`terran`) sehen aus wie die Heimatwelt und liefern
+  Kohle statt Kristall.
+- **Spielstand v5**: `colonies` (Kolonien und Zuweisung) wird vor den
+  Siedlungen geladen, damit Kolonie-Körper ihren ganzen Planeten statt
+  einer Landezone bekommen; v3/v4 laden weiter.
+
 ## Planetenform und Zoom (29.11.2026)
 
 - **Umlaufende Welten** (`World.planet`, Kays Entscheidung „Variante 2 für
@@ -335,7 +377,7 @@ Im Schiff: W/S Schub und Bremse · A/D drehen · Leertaste Werkzeug · F Feuer �
 R Rakete · T Raketentyp · G Drohnen ·
 E andocken, abdocken, landen, Reiseroute einsteigen bzw. am nächsten Ausstieg
 halten (zweimal: sofort aussteigen), Wrack durchsuchen ·
-M Systemkarte (Knopf Galaxie: Galaxiekarte, Tipp im Kreis = Sprungziel) · J Sprungantrieb laden · Klick/Tipp auf einen Ort setzt das Ziel · H Tutorial ·
+M Systemkarte (Knopf Galaxie: Galaxiekarte, Tipp im Kreis = Sprungziel) · J Sprungantrieb laden · P Planetenscan · Klick/Tipp auf einen Ort setzt das Ziel · H Tutorial ·
 Esc schließen.
 
 In einer Landezone: WASD laufen · Leertaste abbauen · E Fundstück durchsuchen
