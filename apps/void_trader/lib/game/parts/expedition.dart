@@ -92,6 +92,10 @@ extension VoidTraderExpedition on VoidTraderGame {
   /// eines Spielstands nicht.
   bool landOnPlanet(CelestialBody body, {bool arrive = true}) {
     if (body.type != CelestialBodyType.planet && body.type != CelestialBodyType.moon) return false;
+    if (colonies[body.id]?.occupiedBy case final occupier?) {
+      feedbackMessage.value = '$occupier lassen dich nicht landen — Rückkauf über den Planetenscan [P].';
+      return false;
+    }
     final state = _ensureExpedition(body);
     space.input.clear();
     space.toolHeld = false;

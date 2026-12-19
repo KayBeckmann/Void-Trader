@@ -264,20 +264,6 @@ extension VoidTraderColonyNeeds on VoidTraderGame {
     );
   }
 
-  /// Die Kolonie ist verloren: alle gehen. Was mit den Gebäuden geschieht
-  /// (Ruine oder Übernahme), regelt Etappe 7.
-  void _loseColony(ColonyRecord record) {
-    final name = record.name;
-    record
-      ..lost = true
-      ..sick = 0
-      ..unrest = 0
-      ..shortages.clear();
-    record.population.clear();
-    colonyFigures.remove(record.bodyId)?.removeFromParent();
-    feedbackMessage.value = 'Die Siedler haben $name aufgegeben. Die Kolonie ist verloren.';
-  }
-
   /// Übersicht einer Kolonie für die Anzeige.
   List<ColonyNeedRow> colonyNeedRows(ColonyRecord record) {
     final settlement = settlements[record.bodyId];
@@ -318,7 +304,11 @@ class ColonyOverviewRow {
   /// Hier steht der Spieler gerade.
   final bool here;
 
+  /// Wer die Kolonie übernommen hat (Etappe 7).
+  final String? occupiedBy;
+
   const ColonyOverviewRow({
+    this.occupiedBy,
     required this.bodyId,
     required this.name,
     required this.system,
@@ -411,6 +401,7 @@ extension VoidTraderColonyStatus on VoidTraderGame {
     final rows = [
       for (final record in colonies.values)
         ColonyOverviewRow(
+          occupiedBy: record.occupiedBy,
           bodyId: record.bodyId,
           name: record.name,
           system: galaxy.system(record.systemId)?.name ?? record.systemId,

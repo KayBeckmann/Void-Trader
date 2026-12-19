@@ -141,6 +141,11 @@ class SpaceHud extends StatelessWidget {
                             foundingBlocker: game.foundingBlocker(survey.body),
                             onFound: () => game.foundColony(survey.body),
                             onClose: game.togglePlanetScan,
+                            occupation: switch (game.colonies[survey.body.id]) {
+                              final record? when record.occupiedBy != null => (occupier: record.occupiedBy!, ransom: record.ransom),
+                              _ => null,
+                            },
+                            onBuyBack: () => game.buyBackColony(survey.body),
                           ),
                         ),
                       ),

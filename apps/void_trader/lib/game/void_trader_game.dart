@@ -34,6 +34,7 @@ import 'tutorial_marker_component.dart';
 part 'parts/colony.dart';
 part 'parts/colony_balance.dart';
 part 'parts/colony_economy.dart';
+part 'parts/colony_loss.dart';
 part 'parts/colony_needs.dart';
 part 'parts/colony_settlers.dart';
 part 'parts/daily_life.dart';

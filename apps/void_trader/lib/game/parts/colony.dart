@@ -51,6 +51,11 @@ class ColonyRecord {
   /// Die Kolonie ist aufgegeben worden (Etappe 7: Ruine oder Übernahme).
   bool lost;
 
+  /// Wer die verlorene Kolonie übernommen hat, sonst `null` (dann Ruine),
+  /// und was der Rückkauf kostet (Etappe 7).
+  String? occupiedBy;
+  int ransom = 0;
+
   /// Stromstatistik des laufenden Tages: versorgte und gemessene Sekunden.
   double poweredSeconds = 0;
   double sampledSeconds = 0;
@@ -128,6 +133,8 @@ class ColonyRecord {
     'route': routeStationId,
     'routeProgress': routeProgress,
     'lastTrip': lastTrip,
+    'occupiedBy': occupiedBy,
+    'ransom': ransom,
   };
 
   static ColonyRecord fromJson(Map<String, dynamic> json) => ColonyRecord(
@@ -167,7 +174,9 @@ class ColonyRecord {
     ..freighters = (json['freighters'] as num?)?.toInt() ?? 0
     ..routeStationId = json['route'] as String?
     ..routeProgress = (json['routeProgress'] as num?)?.toDouble() ?? 0
-    ..lastTrip = json['lastTrip'] as String?;
+    ..lastTrip = json['lastTrip'] as String?
+    ..occupiedBy = json['occupiedBy'] as String?
+    ..ransom = (json['ransom'] as num?)?.toInt() ?? 0;
 
   static Iterable<Resource> _resources(Object? raw) => [
     for (final name in (raw as List? ?? const []))
@@ -234,6 +243,12 @@ enum ColonySiteStatus {
   /// Hier steht schon die eigene Kolonie.
   ownColony,
 
+  /// Die eigene, verfallene Kolonie: mit einem Kit neu gründen (Etappe 7).
+  ruin,
+
+  /// Die eigene Kolonie ist übernommen worden: Rückkauf (Etappe 7).
+  occupied,
+
   /// Hier steht ein eigener Außenposten (Landezone mit Bauten).
   outpost,
 
@@ -296,7 +311,7 @@ class PlanetSurvey {
   /// sonst Kristall.
   Resource get secondary => biome == 'volcanic' || biome == 'terran' ? Resource.coal : Resource.crystal;
 
-  bool get canFound => status == ColonySiteStatus.free || status == ColonySiteStatus.allianceAssigned;
+  bool get canFound => status == ColonySiteStatus.free || status == ColonySiteStatus.allianceAssigned || status == ColonySiteStatus.ruin;
 }
 
 /// Kolonien: Planetenscan, Allianz-Zuweisung, Kolonie-Kit, Gründung und
@@ -332,7 +347,10 @@ extension VoidTraderColony on VoidTraderGame {
 
   ColonySiteStatus colonySiteStatus(CelestialBody body) {
     if (!colonizable(body)) return ColonySiteStatus.unsuitable;
-    if (isColony(body.id)) return ColonySiteStatus.ownColony;
+    if (colonies[body.id] case final record?) {
+      if (!record.lost) return ColonySiteStatus.ownColony;
+      return record.occupiedBy == null ? ColonySiteStatus.ruin : ColonySiteStatus.occupied;
+    }
     final zone = zoneOf(body);
     if (zone == SystemZone.tutorial) return ColonySiteStatus.tutorial;
     final outpost = settlements[body.id];
@@ -348,6 +366,8 @@ extension VoidTraderColony on VoidTraderGame {
     ColonySiteStatus.allianceAssigned => 'Dir von der Allianz zugewiesen — Gründung mit Auflagen.',
     ColonySiteStatus.allianceRestricted => 'Allianz-Raum: Kolonien nur auf dem zugewiesenen Planeten (Zuweisung an einer Allianz-Station).',
     ColonySiteStatus.ownColony => 'Deine Kolonie.',
+    ColonySiteStatus.ruin => 'Ruine deiner Kolonie — mit einem Kolonie-Kit neu gründen; die übrigen Gebäude bleiben.',
+    ColonySiteStatus.occupied => 'Besetzt — Rückkauf über den Planetenscan.',
     ColonySiteStatus.outpost => 'Hier steht dein Außenposten — keine Kolonie auf demselben Körper.',
     ColonySiteStatus.tutorial => 'Im Kepler-9-System gibt es keine Kolonien.',
     ColonySiteStatus.unsuitable => 'Hier kann keine Kolonie entstehen.',
@@ -460,7 +480,7 @@ extension VoidTraderColony on VoidTraderGame {
   /// `null`, wenn es geht.
   String? foundingBlocker(CelestialBody body) {
     final status = colonySiteStatus(body);
-    if (status != ColonySiteStatus.free && status != ColonySiteStatus.allianceAssigned) return statusLabel(status);
+    if (status != ColonySiteStatus.free && status != ColonySiteStatus.allianceAssigned && status != ColonySiteStatus.ruin) return statusLabel(status);
     if (colonyKitsAboard <= 0) return 'Kein Kolonie-Kit an Bord — es gibt sie an Allianz-Werften.';
     if (!inSpace || space.nearbyBody?.id != body.id) return 'Flieg in Landeweite an ${body.name} heran.';
     return null;
@@ -474,12 +494,18 @@ extension VoidTraderColony on VoidTraderGame {
       feedbackMessage.value = blocker;
       return false;
     }
-    final alliance = colonySiteStatus(body) == ColonySiteStatus.allianceAssigned;
-    // Eine besuchte, unbebaute Landezone weicht der Kolonie.
-    _expeditions.remove(body.id);
-    settlements.remove(body.id);
+    final ruin = colonies[body.id];
+    final alliance = ruin?.alliance ?? colonySiteStatus(body) == ColonySiteStatus.allianceAssigned;
     final day = currentDay;
-    colonies[body.id] = ColonyRecord(bodyId: body.id, systemId: systemIdOf(body), name: body.name, foundedDay: day, alliance: alliance);
+    if (ruin != null) {
+      // Neugründung auf der Ruine (Etappe 7): was steht, bleibt stehen.
+      _reviveColony(ruin);
+    } else {
+      // Eine besuchte, unbebaute Landezone weicht der Kolonie.
+      _expeditions.remove(body.id);
+      settlements.remove(body.id);
+      colonies[body.id] = ColonyRecord(bodyId: body.id, systemId: systemIdOf(body), name: body.name, foundedDay: day, alliance: alliance);
+    }
     if (alliance) {
       allianceContract!
         ..leaseDay = day
@@ -504,16 +530,18 @@ extension VoidTraderColony on VoidTraderGame {
     const z = vt_world.ZLevel.surface;
     for (final module in ColonyBalance.modules) {
       final x = pad.x + module.dx, y = pad.y + module.dy;
+      // Auf einer Ruine steht das Modul womöglich noch.
+      if (simulationWorld.buildingAt(x, y, z) == module.type) continue;
       if (!simulationWorld.placeBuildingAt(x, y, z, module.type)) continue;
       ownedBuildings.add((x: x, y: y, z: z));
       builtBuildingTypes.add(module.type);
       registerBuilding(module.type, x, y, z, central: module.type == BuildingType.storage);
-      if (module.type == BuildingType.storage) {
-        final storage = storages[(x: x, y: y, z: z)]!;
-        for (final entry in ColonyBalance.starterSupplies.entries) {
-          storage.items.add(entry.key, entry.value);
-        }
-      }
+    }
+    // Der Startvorrat kommt ins Hauptlager (bei einer Neugründung auch, wenn
+    // das Lager die Ruine überstanden hat).
+    final central = storages.values.where((s) => s.central).firstOrNull ?? storages.values.firstOrNull;
+    for (final entry in ColonyBalance.starterSupplies.entries) {
+      central?.items.add(entry.key, entry.value);
     }
     _rebuildPowerNetworks();
   }

@@ -18,7 +18,19 @@ class PlanetScanPanel extends StatelessWidget {
   final VoidCallback onFound;
   final VoidCallback onClose;
 
-  const PlanetScanPanel({super.key, required this.survey, required this.foundingBlocker, required this.onFound, required this.onClose});
+  /// Rückkauf einer übernommenen Kolonie (Etappe 7), sonst `null`.
+  final ({String occupier, int ransom})? occupation;
+  final VoidCallback? onBuyBack;
+
+  const PlanetScanPanel({
+    super.key,
+    required this.survey,
+    required this.foundingBlocker,
+    required this.onFound,
+    required this.onClose,
+    this.occupation,
+    this.onBuyBack,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -78,6 +90,22 @@ class PlanetScanPanel extends StatelessWidget {
                 VoidTraderColony.statusLabel(survey.status),
                 style: TextStyle(color: survey.canFound ? VtColors.accentGreen : VtColors.textSecondary, fontSize: 12),
               ),
+              if (occupation case final occupied?) ...[
+                const SizedBox(height: 6),
+                InkWell(
+                  key: const ValueKey('buy-back'),
+                  onTap: onBuyBack,
+                  borderRadius: BorderRadius.circular(VtRadii.button),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(color: const Color(0x33E0A030), borderRadius: BorderRadius.circular(VtRadii.button)),
+                    child: Text(
+                      'Zurückkaufen von ${occupied.occupier}: ${occupied.ransom} Credits',
+                      style: const TextStyle(color: VtColors.textPrimary, fontSize: 13),
+                    ),
+                  ),
+                ),
+              ],
               if (survey.canFound) ...[
                 const SizedBox(height: 6),
                 InkWell(
@@ -96,7 +124,9 @@ class PlanetScanPanel extends StatelessWidget {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            canFound ? 'Kolonie gründen (verbraucht ein Kolonie-Kit)' : 'Kolonie gründen — ${foundingBlocker!}',
+                            canFound
+                                ? (survey.status == ColonySiteStatus.ruin ? 'Neu gründen (verbraucht ein Kolonie-Kit)' : 'Kolonie gründen (verbraucht ein Kolonie-Kit)')
+                                : 'Kolonie gründen — ${foundingBlocker!}',
                             style: TextStyle(color: canFound ? VtColors.textPrimary : VtColors.textMuted, fontSize: 13),
                           ),
                         ),

@@ -380,6 +380,14 @@ Roadmap_Kolonie_2026-12-19.
   (`_tickColonyRoutes`, Fahrzeit nach Entfernung): verkaufen Exporte zu
   deren Ankaufspreisen, kaufen Importe. Die Transporter aus Kepler-9
   bleiben unverändert.
+- **Verlust** (Etappe 7, `parts/colony_loss.dart`, `ColonyLoss`): Geht
+  eine Kolonie verloren, entscheiden Bedrohung (bis zur Gegner-Linie nach
+  Zone: Allianz 0, frei 1 = Fraktionen, unerkundet 2 = Piraten) und
+  Attraktivität (Stufe, Gebäude, Lager). Ab Bedrohung × Attraktivität ≥ 4
+  wird sie übernommen (`occupiedBy`, `ransom`): kein Landen, Rückkauf im
+  Planetenscan. Sonst Ruine: Lager behalten 40 %, 30 % der Gebäude
+  stürzen ein, Drohnen und Produktion enden; mit einem Kit neu gründen
+  (`_reviveColony`, gleicher Eintrag, Gebäude bleiben).
 - **Spielstand v5**: `colonies` (Kolonien und Zuweisung) wird vor den
   Siedlungen geladen, damit Kolonie-Körper ihren ganzen Planeten statt
   einer Landezone bekommen; v3/v4 laden weiter.
