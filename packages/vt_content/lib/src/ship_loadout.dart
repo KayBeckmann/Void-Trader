@@ -8,6 +8,9 @@ class ShipStats {
   final double acceleration;
   final double turnRate;
   final int cargoCapacity;
+
+  /// Kojen für Siedler aus Passagiermodulen.
+  final int berths;
   final double radarRange;
   final int radarDetail;
 
@@ -31,6 +34,7 @@ class ShipStats {
     required this.acceleration,
     required this.turnRate,
     required this.cargoCapacity,
+    this.berths = 0,
     required this.radarRange,
     required this.radarDetail,
     required this.miningLaser,
@@ -80,7 +84,7 @@ class ShipLoadout {
     bool spectral = false,
     double regenFactor = 1,
   }) {
-    var supply = 0, draw = 0, cargo = 0, drones = 0;
+    var supply = 0, draw = 0, cargo = 0, drones = 0, berths = 0;
     double radarRange = baseRadarRange, shield = 0, regen = 0, armor = 0;
     var radarDetail = 1;
     var hasRadar = false;
@@ -100,6 +104,8 @@ class ShipLoadout {
           if (engine == null || module.maxSpeed > engine.maxSpeed) engine = module;
         case ModuleKind.cargoHold:
           cargo += module.cargo;
+        case ModuleKind.passengerCabin:
+          berths += module.berths;
         case ModuleKind.radar:
           hasRadar = true;
           if (module.radarRange > radarRange) radarRange = module.radarRange;
@@ -131,6 +137,7 @@ class ShipLoadout {
       acceleration: (engine?.acceleration ?? 150) * agility,
       turnRate: (engine?.turnRate ?? 2) * agility,
       cargoCapacity: cargo,
+      berths: berths,
       radarRange: hasRadar && wideScan ? radarRange * 1.25 : radarRange,
       radarDetail: hasRadar && spectral && radarDetail < 3 ? radarDetail + 1 : radarDetail,
       miningLaser: mining,

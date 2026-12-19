@@ -92,8 +92,12 @@ extension VoidTraderOutfitting on VoidTraderGame {
   }
 
   /// Prüft, ob nach einer Änderung noch alle Fracht passt.
-  String? _cargoBlocker(ShipStats after) =>
-      after.cargoCapacity < ship.cargoUsed ? 'Erst Fracht loswerden: ${ship.cargoUsed} an Bord, danach nur ${after.cargoCapacity} Platz.' : null;
+  String? _cargoBlocker(ShipStats after) {
+    if (after.cargoCapacity < ship.cargoUsed) return 'Erst Fracht loswerden: ${ship.cargoUsed} an Bord, danach nur ${after.cargoCapacity} Platz.';
+    // Siedler bleiben nicht ohne Koje an Bord (Kolonie Etappe 2).
+    if (after.berths < passengersAboard) return 'Erst Siedler absetzen: $passengersAboard an Bord, danach nur ${after.berths} Kojen.';
+    return null;
+  }
 
   /// Baut das Modul aus Slot [index] aus ins Modullager.
   bool unequipModule(int index) {

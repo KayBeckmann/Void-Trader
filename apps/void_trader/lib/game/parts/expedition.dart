@@ -87,8 +87,10 @@ extension VoidTraderExpedition on VoidTraderGame {
     _ => null,
   };
 
-  /// Landet auf [body] (Planet oder Mond, nicht die Heimatwelt).
-  bool landOnPlanet(CelestialBody body) {
+  /// Landet auf [body] (Planet oder Mond, nicht die Heimatwelt). Mit
+  /// [arrive] steigen in einer Kolonie die Siedler an Bord aus; beim Laden
+  /// eines Spielstands nicht.
+  bool landOnPlanet(CelestialBody body, {bool arrive = true}) {
     if (body.type != CelestialBodyType.planet && body.type != CelestialBodyType.moon) return false;
     final state = _ensureExpedition(body);
     space.input.clear();
@@ -99,6 +101,7 @@ extension VoidTraderExpedition on VoidTraderGame {
     feedbackMessage.value = state.colony
         ? 'Gelandet in deiner Kolonie ${body.name} (${state.biomeLabel}) — E am Schiff hebt wieder ab.'
         : 'Gelandet auf ${body.name} (${state.biomeLabel}). Erkunde, bau ab oder errichte einen Außenposten — E am Schiff hebt wieder ab.';
+    if (state.colony && arrive) _disembarkSettlers(state);
     return true;
   }
 

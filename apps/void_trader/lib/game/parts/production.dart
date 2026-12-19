@@ -134,7 +134,7 @@ extension VoidTraderProduction on VoidTraderGame {
       final station = job.recipe.station;
       final speed = 1 + (powerDemand.containsKey(station) ? powerFactor(entry.key, z: z, type: station) : 0);
       final recovered = research.isResearched(TechId.heatRecovery) && auto[entry.key] == job.recipe.id;
-      job.remaining -= dt * speed * (recovered ? 1.25 : 1);
+      job.remaining -= dt * speed * (recovered ? 1.25 : 1) * _staffFactor(entry.key, z);
       if (job.remaining > 0) continue;
       final recipe = job.recipe;
       _recordCrafted(recipe.output, recipe.outputAmount);

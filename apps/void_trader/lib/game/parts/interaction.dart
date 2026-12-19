@@ -40,6 +40,15 @@ extension VoidTraderInteraction on VoidTraderGame {
   bool interactAt(Vector2 worldPosition) {
     final tile = _worldTileFor(worldPosition);
     final here = _worldTileFor(player.position);
+    if (_isAdminTile(tile)) {
+      final admin = adminNearPlayer;
+      if (admin == null) {
+        feedbackMessage.value = 'Zu weit weg — geh näher heran.';
+        return false;
+      }
+      talkToColonyAdmin(admin);
+      return true;
+    }
     final villager = npcComponentAt(tile.x, tile.y);
     if (villager != null) {
       if (math.max((tile.x - here.x).abs(), (tile.y - here.y).abs()) > 2) {
@@ -65,6 +74,11 @@ extension VoidTraderInteraction on VoidTraderGame {
   /// Taste E: Bewohner in der Nähe ansprechen, sonst das Gebäude vor oder
   /// neben dem Spieler öffnen. `false`, wenn nichts in Reichweite ist.
   bool interactNearby() {
+    final admin = adminNearPlayer;
+    if (admin != null) {
+      talkToColonyAdmin(admin);
+      return true;
+    }
     final villager = villagerNearPlayer();
     if (villager != null) {
       talkTo(villager);

@@ -32,6 +32,7 @@ import 'tile_sprite_map_component.dart';
 import 'tutorial_marker_component.dart';
 
 part 'parts/colony.dart';
+part 'parts/colony_settlers.dart';
 part 'parts/daily_life.dart';
 part 'parts/drones.dart';
 part 'parts/expedition.dart';
@@ -388,6 +389,15 @@ class VoidTraderGame extends FlameGame
   /// Offener Planetenscan (Taste P im All), sonst `null`.
   final ValueNotifier<PlanetSurvey?> planetScan = ValueNotifier(null);
 
+  /// Angeworbene Siedler an Bord je Beruf (Kolonie Etappe 2).
+  final Map<SettlerRole, int> passengers = {};
+
+  /// Heute an einer Station Angeworbene (Station → Tag und Anzahl je Beruf).
+  final Map<String, ({int day, Map<SettlerRole, int> counts})> recruited = {};
+
+  /// Die Verwaltung je Kolonie als Figur (Körper-ID → Figur).
+  final Map<String, NpcComponent> colonyFigures = {};
+
 
   /// Ausrüstung des Schiffs: Rumpf und Module (siehe [VoidTraderOutfitting]).
   ShipLoadout loadout = ShipLoadout.starter();
@@ -598,6 +608,7 @@ class VoidTraderGame extends FlameGame
     _checkPassOut();
     final away = !_site.isHome;
     _inSite(home, () => _tickVillagers(dt, away: away));
+    _updateColonyFigures();
     _tickDialog(dt);
     _tickTutorial();
     _advanceOrbits(dt);
@@ -1075,6 +1086,8 @@ class VoidTraderGame extends FlameGame
   /// interagieren können" heißt auch: er muss sehen, *womit* gerade.
   /// `null`, wenn hier nichts Interaktives ist.
   String? currentInteractionHint() {
+    final admin = adminNearPlayer;
+    if (admin != null) return '[E] ${admin.adminName} (Verwaltung) ansprechen';
     final special = _expeditionHint;
     if (special != null) return special;
     final tile = _worldTileFor(player.position);

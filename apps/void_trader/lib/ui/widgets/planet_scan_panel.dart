@@ -186,8 +186,16 @@ class ColonyServiceView extends StatelessWidget {
   final VoidCallback onAccept;
   final VoidCallback onPayDebt;
   final VoidCallback onBuyKit;
+  final void Function(SettlerRole role) onRecruit;
 
-  const ColonyServiceView({super.key, required this.state, required this.onAccept, required this.onPayDebt, required this.onBuyKit});
+  const ColonyServiceView({
+    super.key,
+    required this.state,
+    required this.onAccept,
+    required this.onPayDebt,
+    required this.onBuyKit,
+    required this.onRecruit,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -231,6 +239,41 @@ class ColonyServiceView extends StatelessWidget {
           ),
         ] else
           const Text('Kolonie-Kits verkaufen die Allianz-Werften.', style: TextStyle(color: VtColors.textMuted, fontSize: 12)),
+        const SizedBox(height: 8),
+        const Text('Siedler anwerben', style: TextStyle(color: VtColors.textPrimary, fontSize: 13, fontWeight: FontWeight.bold)),
+        Text(
+          state.berths == 0
+              ? 'Für Siedler braucht das Schiff ein Passagiermodul im Frachtslot (Ausrüster).'
+              : 'Handgeld ${ColonyBalance.recruitPrice} Credits · Kojen ${state.passengersAboard}/${state.berths} belegt. Sie steigen in deiner Kolonie aus, so weit Wohnraum da ist.',
+          style: text,
+        ),
+        for (final role in SettlerRole.values)
+          if ((state.recruitOffer[role] ?? 0) > 0 || (state.passengers[role] ?? 0) > 0)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${settlerRoleLabel(role)}: ${state.recruitOffer[role] ?? 0} verfügbar · ${state.passengers[role] ?? 0} an Bord',
+                      style: text,
+                    ),
+                  ),
+                  InkWell(
+                    key: ValueKey('recruit-${role.name}'),
+                    onTap: (state.recruitOffer[role] ?? 0) > 0 && state.passengersAboard < state.berths && state.credits >= ColonyBalance.recruitPrice
+                        ? () => onRecruit(role)
+                        : null,
+                    borderRadius: BorderRadius.circular(VtRadii.chip),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(color: const Color(0x335FD1FF), borderRadius: BorderRadius.circular(VtRadii.chip)),
+                      child: const Text('+1', style: TextStyle(color: VtColors.textPrimary, fontSize: 12)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
         if (state.colonies.isNotEmpty) ...[
           const SizedBox(height: 6),
           Text('Deine Kolonien: ${state.colonies.join(', ')}', style: text),

@@ -83,6 +83,17 @@ void main() {
       expect(game.allianceContract, isNotNull);
       await tester.pumpWidget(MaterialApp(home: Scaffold(backgroundColor: Colors.black, body: SpaceHud(game: game))));
       expect(find.textContaining('Dein zugewiesener Planet'), findsOneWidget);
+      expect(find.textContaining('Passagiermodul'), findsWidgets);
+
+      // Mit Passagiermodul lassen sich Siedler anwerben.
+      final index = game.loadout.slots.indexOf('cargo_s1');
+      game.loadout.slots[index] = 'cabin_s1';
+      game.applyLoadout();
+      await tester.pumpWidget(MaterialApp(home: Scaffold(backgroundColor: Colors.black, body: SpaceHud(game: game))));
+      final engineer = find.byKey(const ValueKey('recruit-engineer'));
+      await tester.ensureVisible(engineer);
+      await tester.tap(engineer);
+      expect(game.passengers[SettlerRole.engineer], 1);
       expect(tester.takeException(), isNull);
     });
   }

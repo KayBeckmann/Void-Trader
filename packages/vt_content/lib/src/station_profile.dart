@@ -63,7 +63,7 @@ class StationProfile {
     StationRole.trade =>
       module.tier == 1 &&
           module.size == ModuleSize.s &&
-          const {ModuleKind.cargoHold, ModuleKind.radar, ModuleKind.energyCore, ModuleKind.engine, ModuleKind.miningLaser}.contains(module.kind),
+          const {ModuleKind.cargoHold, ModuleKind.passengerCabin, ModuleKind.radar, ModuleKind.energyCore, ModuleKind.engine, ModuleKind.miningLaser}.contains(module.kind),
     StationRole.shipyard => module.tier <= 2 && !(_weapons.contains(module.kind) && module.tier > 1),
     StationRole.military =>
       _weapons.contains(module.kind) ||
@@ -72,7 +72,7 @@ class StationProfile {
     StationRole.research =>
       const {ModuleKind.radar, ModuleKind.gasCollector, ModuleKind.miningLaser, ModuleKind.jumpDrive}.contains(module.kind) || module.kind == ModuleKind.energyCore,
     StationRole.mining => module.tier <= 2 && const {ModuleKind.miningLaser, ModuleKind.cargoHold, ModuleKind.gasCollector}.contains(module.kind),
-    StationRole.agri => module.kind == ModuleKind.cargoHold && module.tier == 1,
+    StationRole.agri => (module.kind == ModuleKind.cargoHold || module.kind == ModuleKind.passengerCabin) && module.tier == 1,
     StationRole.derelict =>
       module.tier == 1 &&
           module.size == ModuleSize.s &&

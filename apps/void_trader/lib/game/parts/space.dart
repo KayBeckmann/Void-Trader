@@ -1087,7 +1087,7 @@ extension VoidTraderSpace on VoidTraderGame {
     if (zoneBody != null && launched) {
       // Die Figur bleibt, wo sie beim Speichern stand.
       final position = player.position.clone();
-      landOnPlanet(zoneBody);
+      landOnPlanet(zoneBody, arrive: false);
       player.position = position;
       _updateFieldOfView();
       return;

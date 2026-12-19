@@ -13,9 +13,38 @@ class ColonyRecord {
   /// Die eine Kolonie per Allianz-Zuweisung (mit Auflagen).
   final bool alliance;
 
-  const ColonyRecord({required this.bodyId, required this.systemId, required this.name, required this.foundedDay, this.alliance = false});
+  /// Siedler je Beruf (Etappe 2).
+  final Map<SettlerRole, int> population;
 
-  Map<String, Object?> toJson() => {'body': bodyId, 'system': systemId, 'name': name, 'founded': foundedDay, 'alliance': alliance};
+  /// Name der Verwaltung, sobald die ersten Siedler da sind.
+  String? adminName;
+
+  /// Nächster Auftrag der Verwaltung (Index in [colonyTasks]).
+  int taskIndex;
+
+  ColonyRecord({
+    required this.bodyId,
+    required this.systemId,
+    required this.name,
+    required this.foundedDay,
+    this.alliance = false,
+    Map<SettlerRole, int>? population,
+    this.adminName,
+    this.taskIndex = 0,
+  }) : population = population ?? {};
+
+  int get totalPopulation => population.values.fold(0, (sum, n) => sum + n);
+
+  Map<String, Object?> toJson() => {
+    'body': bodyId,
+    'system': systemId,
+    'name': name,
+    'founded': foundedDay,
+    'alliance': alliance,
+    'population': {for (final e in population.entries) e.key.name: e.value},
+    'admin': adminName,
+    'task': taskIndex,
+  };
 
   static ColonyRecord fromJson(Map<String, dynamic> json) => ColonyRecord(
     bodyId: json['body'] as String,
@@ -23,6 +52,12 @@ class ColonyRecord {
     name: json['name'] as String? ?? json['body'] as String,
     foundedDay: (json['founded'] as num?)?.toInt() ?? 1,
     alliance: json['alliance'] == true,
+    population: {
+      for (final e in (json['population'] as Map? ?? const {}).entries)
+        ?SettlerRole.values.where((r) => r.name == e.key).firstOrNull: (e.value as num).toInt(),
+    },
+    adminName: json['admin'] as String?,
+    taskIndex: (json['task'] as num?)?.toInt() ?? 0,
   );
 }
 
@@ -518,7 +553,10 @@ extension VoidTraderColony on VoidTraderGame {
       assignedSystem: contract == null ? null : galaxy.system(contract.systemId)?.name,
       founded: contract != null && isColony(contract.bodyId),
       debt: contract?.debt ?? 0,
-      colonies: [for (final record in colonies.values) '${record.name} (${galaxy.system(record.systemId)?.name ?? record.systemId})'],
+      colonies: [for (final record in colonies.values) '${record.name} (${galaxy.system(record.systemId)?.name ?? record.systemId}, ${record.totalPopulation} Siedler)'],
+      recruitOffer: recruitOffer,
+      berths: berths,
+      passengers: Map.of(passengers),
     );
   }
 
@@ -527,6 +565,7 @@ extension VoidTraderColony on VoidTraderGame {
   Map<String, Object?> coloniesToJson() => {
     'colonies': [for (final record in colonies.values) record.toJson()],
     'alliance': allianceContract?.toJson(),
+    ...settlersToJson(),
   };
 
   /// Muss vor den Siedlungen geladen werden: Kolonie-Körper bekommen dann
@@ -534,6 +573,12 @@ extension VoidTraderColony on VoidTraderGame {
   void restoreColoniesFromJson(Map<String, dynamic>? json) {
     colonies.clear();
     allianceContract = null;
+    for (final figure in colonyFigures.values) {
+      figure.removeFromParent();
+    }
+    colonyFigures.clear();
+    passengers.clear();
+    recruited.clear();
     if (json == null) return;
     for (final raw in (json['colonies'] as List? ?? const [])) {
       final record = ColonyRecord.fromJson((raw as Map).cast<String, dynamic>());
@@ -541,6 +586,7 @@ extension VoidTraderColony on VoidTraderGame {
     }
     final alliance = json['alliance'];
     if (alliance is Map) allianceContract = AllianceContract.fromJson(alliance.cast<String, dynamic>());
+    restoreSettlersFromJson(json);
   }
 }
 
@@ -565,6 +611,15 @@ class ColonyServiceState {
   /// Alle eigenen Kolonien (Name und System).
   final List<String> colonies;
 
+  /// Wer hier heute anheuern würde (Etappe 2).
+  final Map<SettlerRole, int> recruitOffer;
+
+  /// Kojen aus Passagiermodulen und Siedler an Bord.
+  final int berths;
+  final Map<SettlerRole, int> passengers;
+
+  int get passengersAboard => passengers.values.fold(0, (sum, n) => sum + n);
+
   const ColonyServiceState({
     required this.credits,
     required this.kitPrice,
@@ -576,5 +631,8 @@ class ColonyServiceState {
     required this.founded,
     required this.debt,
     required this.colonies,
+    this.recruitOffer = const {},
+    this.berths = 0,
+    this.passengers = const {},
   });
 }
