@@ -194,8 +194,10 @@ class ColonyOverviewLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final alarm = row.lost || row.unrest > 0 || row.shortages.isNotEmpty;
     final color = row.lost ? VtColors.textMuted : (alarm ? VtColors.accentRed : VtColors.accentGreen);
-    final state = row.lost
-        ? 'aufgegeben'
+    final state = row.occupiedBy != null
+        ? 'besetzt von ${row.occupiedBy}'
+        : row.lost
+        ? 'Ruine'
         : row.unrest > 0
         ? 'STREIK (${row.unrest}. Tag)'
         : row.shortages.isNotEmpty

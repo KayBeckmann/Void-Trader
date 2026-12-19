@@ -834,7 +834,11 @@ extension VoidTraderSpace on VoidTraderGame {
     return switch (body.type) {
       CelestialBodyType.station => '[E] Andocken: ${body.name}',
       CelestialBodyType.homePlanet => '[E] Landen: ${body.name}',
-      CelestialBodyType.planet || CelestialBodyType.moon => '[E] Landen: ${body.name} (${isColony(body.id) ? 'Kolonie' : 'Landezone'})',
+      CelestialBodyType.planet || CelestialBodyType.moon => switch (colonies[body.id]) {
+        final record? when record.occupiedBy != null => '${body.name}: besetzt von ${record.occupiedBy}',
+        final record? when record.lost => '[E] Landen: ${body.name} (Ruine)',
+        _ => '[E] Landen: ${body.name} (${isColony(body.id) ? 'Kolonie' : 'Landezone'})',
+      },
       CelestialBodyType.gasGiant => '${body.name} — Gas-Sammler nötig',
       CelestialBodyType.stargate =>
         body.leadsTo == null
