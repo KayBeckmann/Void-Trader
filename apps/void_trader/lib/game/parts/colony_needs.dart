@@ -272,6 +272,35 @@ extension VoidTraderColonyNeeds on VoidTraderGame {
   }
 }
 
+/// Eine Zeile der Übersicht aller Kolonien (Etappe 4).
+class ColonyOverviewRow {
+  final String bodyId;
+  final String name;
+  final String system;
+  final String stage;
+  final int population;
+  final double satisfaction;
+  final List<ColonyNeed> shortages;
+  final int unrest;
+  final bool lost;
+
+  /// Hier steht der Spieler gerade.
+  final bool here;
+
+  const ColonyOverviewRow({
+    required this.bodyId,
+    required this.name,
+    required this.system,
+    required this.stage,
+    required this.population,
+    required this.satisfaction,
+    required this.shortages,
+    required this.unrest,
+    required this.lost,
+    required this.here,
+  });
+}
+
 /// Alles für die Kolonie-Übersicht (Taste O) der Kolonie, in der man steht.
 class ColonyStatusState {
   final String name;
@@ -335,12 +364,35 @@ extension VoidTraderColonyStatus on VoidTraderGame {
     );
   }
 
-  /// Taste O: Kolonie-Übersicht ein- oder ausblenden.
+  /// Taste O: Kolonie-Übersicht ein- oder ausblenden — in einer Kolonie
+  /// ihr Stand, sonst die Liste aller Kolonien.
   void toggleColonyStatus() {
-    if (colonies[_site.id] == null) {
-      feedbackMessage.value = 'Die Kolonie-Übersicht gibt es in deinen Kolonien.';
+    if (colonies.isEmpty) {
+      feedbackMessage.value = 'Noch keine Kolonie — gründe eine mit einem Kolonie-Kit (Scan [P] im All).';
       return;
     }
     showColonyStatus.value = !showColonyStatus.value;
+  }
+
+  /// Alle Kolonien, die aktuelle zuerst (Etappe 4).
+  List<ColonyOverviewRow> get coloniesOverview {
+    final hereId = mode.value == GameMode.planet ? _site.id : null;
+    final rows = [
+      for (final record in colonies.values)
+        ColonyOverviewRow(
+          bodyId: record.bodyId,
+          name: record.name,
+          system: galaxy.system(record.systemId)?.name ?? record.systemId,
+          stage: record.stageInfo.name,
+          population: record.totalPopulation,
+          satisfaction: record.satisfaction,
+          shortages: record.shortages.keys.toList(),
+          unrest: record.unrest,
+          lost: record.lost,
+          here: record.bodyId == hereId,
+        ),
+    ];
+    rows.sort((a, b) => a.here == b.here ? 0 : (a.here ? -1 : 1));
+    return rows;
   }
 }

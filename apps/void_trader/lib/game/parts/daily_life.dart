@@ -84,6 +84,8 @@ extension VoidTraderDailyLife on VoidTraderGame {
     if (day == _lastDayNumber) return;
     final days = day - _lastDayNumber;
     _lastDayNumber = day;
+    // Erst den vergangenen Tag der abwesenden Kolonien nachrechnen.
+    _catchUpAbsentColonies();
     for (final settlement in settlements.values) {
       for (final crop in settlement.crops.values) {
         crop.growOvernight(days);

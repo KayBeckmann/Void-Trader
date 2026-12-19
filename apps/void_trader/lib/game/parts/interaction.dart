@@ -594,6 +594,8 @@ extension VoidTraderInteraction on VoidTraderGame {
 
   List<BuildingAction> _recipeActions(BuildingType station, Vector2 position) => [
     for (final recipe in recipesFor(station))
+      // Kolonie-Kits entstehen nur in den Werften der Kolonien (Etappe 4).
+      if (recipe.output != Resource.colonyKit || isColony(_site.id))
       BuildingAction(
         label: recipe.name,
         detail:

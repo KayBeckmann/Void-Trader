@@ -42,6 +42,10 @@ extension VoidTraderProduction on VoidTraderGame {
           : '${recipe.name} entsteht nur in: ${buildingDefinitionFor(recipe.station).name}.';
       return false;
     }
+    if (recipe.output == Resource.colonyKit && !isColony(_site.id)) {
+      feedbackMessage.value = 'Kolonie-Kits baut man in der Werft einer Kolonie.';
+      return false;
+    }
     if (!research.isRecipeUnlocked(recipeId)) {
       final tech = techUnlockingRecipe(recipeId)!;
       feedbackMessage.value = 'Noch nicht erforscht: „${techFor(tech).name}“.';

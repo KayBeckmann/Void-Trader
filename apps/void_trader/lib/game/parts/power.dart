@@ -177,13 +177,20 @@ extension VoidTraderPower on VoidTraderGame {
     powerNetworks = networks;
   }
 
+  /// Tag oder Nacht — beim Nachrechnen abwesender Kolonien zur Uhrzeit des
+  /// jeweiligen Schritts.
+  bool get _isDaylight {
+    final virtual = _virtualTimeOfDay;
+    return virtual == null ? dayNightCycle.isDay : virtual >= 0.25 && virtual < 0.75;
+  }
+
   /// Was ein Kraftwerk ohne Brennstoff gerade liefert: Sonne nur bei Tag
   /// und an der Oberfläche, Wind je nach Wetter, Wasser nur am Wasser.
   double renewableOutput(BuildingType type, ({int x, int y}) anchor, int z) {
     final base = powerOutput[type] ?? 0;
     switch (type) {
       case BuildingType.solarPanel:
-        return z >= vt_world.ZLevel.surface && dayNightCycle.isDay ? base : 0;
+        return z >= vt_world.ZLevel.surface && _isDaylight ? base : 0;
       case BuildingType.windTurbine:
         if (z < vt_world.ZLevel.surface) return 0;
         return switch (weather.current) {
@@ -233,8 +240,8 @@ extension VoidTraderPower on VoidTraderGame {
   /// Ein Netzschritt: Netze bilden, je Netz Bedarf zählen, Sonne/Wind/
   /// Wasser, Generatoren nach Bedarf (Brennstoff aus Lagern in Reichweite),
   /// Akkus laden oder leeren — dann Förderaufzüge heben lassen.
-  void _tickPower(double dt) {
-    _rebuildPowerNetworks();
+  void _tickPower(double dt, {bool rebuild = true}) {
+    if (rebuild) _rebuildPowerNetworks();
     for (final network in powerNetworks) {
       var demand = 0.0;
       var renewable = 0.0;

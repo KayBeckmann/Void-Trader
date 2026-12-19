@@ -96,6 +96,8 @@ extension VoidTraderExpedition on VoidTraderGame {
     space.input.clear();
     space.toolHeld = false;
     space.firing = false;
+    // Kolonien: die Zeit seit dem Abflug nachrechnen, dann läuft sie voll.
+    if (colonies[body.id] case final record?) _catchUpColony(record);
     _enterSettlement(state.settlement, ExpeditionState.spawn);
     _setMode(GameMode.planet);
     feedbackMessage.value = state.colony

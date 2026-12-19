@@ -55,6 +55,10 @@ class ColonyRecord {
   double poweredSeconds = 0;
   double sampledSeconds = 0;
 
+  /// Spielzeit (Sekunden), die die abwesende Kolonie noch nachrechnen muss
+  /// (Etappe 4: Bilanz-Simulation).
+  double pendingSeconds = 0;
+
   ColonyRecord({
     required this.bodyId,
     required this.systemId,
@@ -99,6 +103,8 @@ class ColonyRecord {
     'unrest': unrest,
     'growth': growthDays,
     'lost': lost,
+    'pending': pendingSeconds,
+    'power': [poweredSeconds, sampledSeconds],
   };
 
   static ColonyRecord fromJson(Map<String, dynamic> json) => ColonyRecord(
@@ -127,7 +133,10 @@ class ColonyRecord {
     unrest: (json['unrest'] as num?)?.toInt() ?? 0,
     growthDays: (json['growth'] as num?)?.toInt() ?? 0,
     lost: json['lost'] == true,
-  );
+  )
+    ..pendingSeconds = (json['pending'] as num?)?.toDouble() ?? 0
+    ..poweredSeconds = ((json['power'] as List?)?.first as num?)?.toDouble() ?? 0
+    ..sampledSeconds = ((json['power'] as List?)?.last as num?)?.toDouble() ?? 0;
 }
 
 /// Zuweisung eines Planeten im Allianz-Raum (Kay 19.12.2026: genau eine
@@ -579,6 +588,15 @@ extension VoidTraderColony on VoidTraderGame {
       if (math.max(dx, dy) > radius) return 'Bauauflage der Allianz: gebaut wird nur im Umkreis von $radius Feldern um das Landepad.';
     }
     return null;
+  }
+
+  /// Gebäude, die eine Kolonie erst ab einer Stufe bauen darf (Etappe 4),
+  /// oder `null`, wenn es geht.
+  String? colonyStageRestriction(BuildingType type) {
+    final record = colonies[_site.id];
+    final needed = ColonyBalance.buildingStage[type];
+    if (record == null || needed == null || record.stage >= needed) return null;
+    return '${buildingDefinitionFor(type).name} baut die Kolonie erst ab der Stufe ${colonyStages[needed].name}.';
   }
 
   // --- Kolonie-Kit ---------------------------------------------------------
