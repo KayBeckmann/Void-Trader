@@ -159,7 +159,47 @@ class _GameDroneWorld implements DroneWorld {
         }
       }
     }
-    return best;
+    game.droneWorkLevel.remove(drone.id);
+    if (best != null || drone.job == DroneJob.farm) return best;
+    return _targetBelow(drone, claimed);
+  }
+
+  /// Schachtdrohnen (Kolonie Etappe 5): Findet eine Drohne auf ihrer Ebene
+  /// nichts, arbeitet sie über einen Förderaufzug in Hub-Reichweite in den
+  /// Ebenen unter seinem Schacht — im Umkreis des Schachts.
+  DroneTile? _targetBelow(Drone drone, Set<DroneTile> claimed) {
+    if (!game.research.hasEffect(TechEffect.crossLevelDrones)) return null;
+    final hub = drone.hub;
+    for (final entry in game.elevators.entries) {
+      final elevator = entry.key;
+      if (elevator.z != hub.z) continue;
+      final gap = game._footprintGap((x: hub.x, y: hub.y), BuildingType.droneHub, (x: elevator.x, y: elevator.y), BuildingType.elevator);
+      if (gap > droneHubRange) continue;
+      final shaft = entry.value;
+      for (final z in VoidTraderGame._caveShaftLevels) {
+        if (z >= hub.z) continue;
+        DroneTile? best;
+        var bestScore = double.infinity;
+        for (var y = shaft.y - droneHubRange; y <= shaft.y + droneHubRange; y++) {
+          for (var x = shaft.x - droneHubRange; x <= shaft.x + droneHubRange; x++) {
+            final tile = (x: x, y: y);
+            if (claimed.contains(tile)) continue;
+            final penalty = _penalty(drone, tile, z);
+            if (penalty == null) continue;
+            final score = ((x - shaft.x) * (x - shaft.x) + (y - shaft.y) * (y - shaft.y)) + penalty;
+            if (score < bestScore) {
+              bestScore = score;
+              best = tile;
+            }
+          }
+        }
+        if (best != null) {
+          game.droneWorkLevel[drone.id] = z;
+          return best;
+        }
+      }
+    }
+    return null;
   }
 
   /// `null`, wenn [tile] kein Ziel für [drone] ist; sonst ein Aufschlag auf
@@ -186,7 +226,7 @@ class _GameDroneWorld implements DroneWorld {
 
   @override
   Map<Resource, int> work(Drone drone, DroneTile target) {
-    final z = drone.hub.z;
+    final z = game.droneWorkLevel[drone.id] ?? drone.hub.z;
     switch (drone.job) {
       case DroneJob.mine:
       case DroneJob.lumber:

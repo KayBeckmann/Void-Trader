@@ -10,6 +10,8 @@ import 'building.dart';
 /// schwanken mit dem Wetter, Generatoren brauchen Brennstoff.
 const Map<BuildingType, double> powerOutput = {
   BuildingType.generator: 10,
+  // Kolonie Etappe 5: Kernkraft aus Kristall.
+  BuildingType.reactor: 40,
   BuildingType.solarPanel: 3,
   BuildingType.windTurbine: 3,
   BuildingType.waterWheel: 6,
@@ -21,6 +23,11 @@ const Map<BuildingType, double> powerDemand = {
   BuildingType.smelter: 3,
   BuildingType.refinery: 3,
   BuildingType.shipyard: 2,
+  BuildingType.heater: 2,
+  BuildingType.airFilter: 1,
+  BuildingType.waterPurifier: 2,
+  BuildingType.hydroponics: 2,
+  BuildingType.infirmary: 1,
   BuildingType.droneHub: 2,
   BuildingType.terminal: 3,
   BuildingType.elevator: 3,
@@ -39,7 +46,19 @@ const Map<Resource, double> fuelBurnSeconds = {
   Resource.wood: 20,
   Resource.coal: 60,
   Resource.fuel: 120,
+  // Brennstab des Kernkraftwerks (Kolonie Etappe 5).
+  Resource.crystal: 600,
 };
+
+/// Brennstoffe je Kraftwerk mit Brennstoff, bester zuerst; Treibstoff nur,
+/// wenn ein Generator ihn verbrennen darf.
+List<Resource> fuelsFor(BuildingType type, {bool burnFuel = false}) => switch (type) {
+  BuildingType.reactor => const [Resource.crystal],
+  _ => [if (burnFuel) Resource.fuel, Resource.coal, Resource.wood],
+};
+
+/// Kraftwerke, die Brennstoff aus Lagern in Reichweite verbrennen.
+const Set<BuildingType> fueledPlants = {BuildingType.generator, BuildingType.reactor};
 
 /// Ergebnis einer Netzberechnung.
 class PowerBalance {

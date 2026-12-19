@@ -46,6 +46,31 @@ abstract final class ColonyBalance {
   static const Map<BuildingType, int> buildingStage = {
     BuildingType.market: 1,
     BuildingType.shipyard: 2,
+    BuildingType.reactor: 2,
+  };
+
+  // --- Kolonie-Forschung (Etappe 5) -----------------------------------------
+
+  /// So viele Siedler versorgt eine Heizung bzw. ein Luftfilter.
+  static const int lifeSupportPerBuilding = 8;
+
+  /// Wasser einer Wasseraufbereitung (Siedler).
+  static const int purifierWater = 10;
+
+  /// Nahrung einer Hydroponik je Tag.
+  static const int hydroponicsFood = 5;
+
+  /// So viele Siedler betreut eine Krankenstation.
+  static const int infirmaryCapacity = 15;
+
+  /// Preis der Kernkraft-Genehmigung der Allianz.
+  static const int nuclearPermitPrice = 2000;
+
+  /// Welche Lebenserhaltung ein Biom ab Stufe Siedlung braucht, oder `null`.
+  static BuildingType? lifeSupportFor(String? biome) => switch (biome) {
+    'ice' => BuildingType.heater,
+    'volcanic' => BuildingType.airFilter,
+    _ => null,
   };
 
   // --- Siedler (Etappe 2) ---------------------------------------------------
@@ -252,6 +277,10 @@ enum ColonyNeed {
 
   /// Ab Kolonie: Luxusgüter je 20 Siedler (Stadt: je 10) und Tag.
   luxury,
+
+  /// Ab Siedlung auf Eis- und Vulkanwelten: Heizung bzw. Luftfilter für
+  /// alle Siedler (Etappe 5).
+  lifeSupport,
 }
 
 String colonyNeedLabel(ColonyNeed need) => switch (need) {
@@ -263,6 +292,7 @@ String colonyNeedLabel(ColonyNeed need) => switch (need) {
   ColonyNeed.buildingMaterial => 'Baumaterial',
   ColonyNeed.spareParts => 'Ersatzteile',
   ColonyNeed.luxury => 'Luxusgüter',
+  ColonyNeed.lifeSupport => 'Lebenserhaltung',
 };
 
 /// Ware, die ein Bedürfnis verbraucht, oder `null` (Versorgung).
@@ -310,7 +340,15 @@ const List<ColonyStage> colonyStages = [
     name: 'Siedlung',
     minPopulation: 11,
     daysSatisfied: 3,
-    needs: [ColonyNeed.food, ColonyNeed.water, ColonyNeed.power, ColonyNeed.housing, ColonyNeed.medicine, ColonyNeed.buildingMaterial],
+    needs: [
+      ColonyNeed.food,
+      ColonyNeed.water,
+      ColonyNeed.power,
+      ColonyNeed.housing,
+      ColonyNeed.lifeSupport,
+      ColonyNeed.medicine,
+      ColonyNeed.buildingMaterial,
+    ],
     unlocks: 'Markt, Labor, eigene Händler',
   ),
   ColonyStage(
@@ -322,6 +360,7 @@ const List<ColonyStage> colonyStages = [
       ColonyNeed.water,
       ColonyNeed.power,
       ColonyNeed.housing,
+      ColonyNeed.lifeSupport,
       ColonyNeed.medicine,
       ColonyNeed.buildingMaterial,
       ColonyNeed.spareParts,
@@ -338,6 +377,7 @@ const List<ColonyStage> colonyStages = [
       ColonyNeed.water,
       ColonyNeed.power,
       ColonyNeed.housing,
+      ColonyNeed.lifeSupport,
       ColonyNeed.medicine,
       ColonyNeed.buildingMaterial,
       ColonyNeed.spareParts,

@@ -583,6 +583,48 @@
       ],
       "source": "eigen"
     },
+    "buildings/heater.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "eigen"
+    },
+    "buildings/air_filter.png": {
+      "size": [
+        16,
+        16
+      ],
+      "source": "eigen"
+    },
+    "buildings/water_purifier.png": {
+      "size": [
+        32,
+        32
+      ],
+      "source": "eigen"
+    },
+    "buildings/hydroponics.png": {
+      "size": [
+        32,
+        32
+      ],
+      "source": "eigen"
+    },
+    "buildings/infirmary.png": {
+      "size": [
+        32,
+        32
+      ],
+      "source": "eigen"
+    },
+    "buildings/reactor.png": {
+      "size": [
+        48,
+        48
+      ],
+      "source": "eigen"
+    },
     "buildings/wreck.png": {
       "size": [
         48,

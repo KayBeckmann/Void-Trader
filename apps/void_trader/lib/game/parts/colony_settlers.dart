@@ -128,6 +128,7 @@ extension VoidTraderSettlers on VoidTraderGame {
       moved += take;
     }
     passengers.removeWhere((_, n) => n <= 0);
+    recordStat(StatId.settlersArrived, moved);
     final first = record.adminName == null;
     if (first) record.adminName = colonyAdminNames[_bodyHash(colony.body.id, 0xad) % colonyAdminNames.length];
     _showColonyFigure(record);
@@ -198,6 +199,9 @@ extension VoidTraderSettlers on VoidTraderGame {
         crops[key] = Crop();
       }
     }
+
+    // Hydroponik mit Strom (Etappe 5).
+    store(Resource.food, _poweredCount(settlement, BuildingType.hydroponics) * ColonyBalance.hydroponicsFood);
 
     // Bergbau.
     final secondary = settlement.biome == 'volcanic' || settlement.biome == 'terran' || settlement.biome == null ? Resource.coal : Resource.crystal;

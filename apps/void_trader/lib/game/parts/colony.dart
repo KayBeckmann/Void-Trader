@@ -154,15 +154,19 @@ class AllianceContract {
   /// gegründet).
   int? leaseDay;
 
-  AllianceContract({required this.systemId, required this.bodyId, this.debt = 0, this.leaseDay});
+  /// Genehmigung für Kernkraft auf dem Allianz-Planeten (Etappe 5).
+  bool nuclearPermit;
 
-  Map<String, Object?> toJson() => {'system': systemId, 'body': bodyId, 'debt': debt, 'leaseDay': leaseDay};
+  AllianceContract({required this.systemId, required this.bodyId, this.debt = 0, this.leaseDay, this.nuclearPermit = false});
+
+  Map<String, Object?> toJson() => {'system': systemId, 'body': bodyId, 'debt': debt, 'leaseDay': leaseDay, 'nuclear': nuclearPermit};
 
   static AllianceContract fromJson(Map<String, dynamic> json) => AllianceContract(
     systemId: json['system'] as String,
     bodyId: json['body'] as String,
     debt: (json['debt'] as num?)?.toInt() ?? 0,
     leaseDay: (json['leaseDay'] as num?)?.toInt(),
+    nuclearPermit: json['nuclear'] == true,
   );
 }
 
@@ -428,6 +432,7 @@ extension VoidTraderColony on VoidTraderGame {
     colonies[body.id] = ColonyRecord(bodyId: body.id, systemId: systemIdOf(body), name: body.name, foundedDay: day, alliance: alliance);
     if (alliance) allianceContract!.leaseDay = day;
     ship.cargo.remove(Resource.colonyKit, 1);
+    recordStat(StatId.coloniesFounded);
     final state = _ensureExpedition(body);
     _inSite(state.settlement, () => _placeColonyModules(state));
     planetScan.value = null;
@@ -595,8 +600,34 @@ extension VoidTraderColony on VoidTraderGame {
   String? colonyStageRestriction(BuildingType type) {
     final record = colonies[_site.id];
     final needed = ColonyBalance.buildingStage[type];
-    if (record == null || needed == null || record.stage >= needed) return null;
-    return '${buildingDefinitionFor(type).name} baut die Kolonie erst ab der Stufe ${colonyStages[needed].name}.';
+    if (record == null || needed == null) return null;
+    if (record.stage < needed) return '${buildingDefinitionFor(type).name} baut die Kolonie erst ab der Stufe ${colonyStages[needed].name}.';
+    // Bauauflage der Allianz: Kernkraft nur mit Genehmigung (Etappe 5).
+    if (type == BuildingType.reactor && record.alliance && !(allianceContract?.nuclearPermit ?? false)) {
+      return 'Bauauflage der Allianz: Kernkraft nur mit Genehmigung — zu kaufen an einer Allianz-Station.';
+    }
+    return null;
+  }
+
+  /// Kauft die Kernkraft-Genehmigung für den Allianz-Planeten.
+  bool buyNuclearPermit() {
+    final contract = allianceContract;
+    if (!dockedAtAlliance || contract == null) {
+      feedbackMessage.value = 'Genehmigungen gibt es an Allianz-Stationen für den zugewiesenen Planeten.';
+      return false;
+    }
+    if (contract.nuclearPermit) {
+      feedbackMessage.value = 'Die Genehmigung liegt schon vor.';
+      return false;
+    }
+    if (!inventory.has(Resource.credits, ColonyBalance.nuclearPermitPrice)) {
+      feedbackMessage.value = 'Die Genehmigung kostet ${ColonyBalance.nuclearPermitPrice} Credits.';
+      return false;
+    }
+    inventory.remove(Resource.credits, ColonyBalance.nuclearPermitPrice);
+    contract.nuclearPermit = true;
+    feedbackMessage.value = 'Kernkraft-Genehmigung erteilt.';
+    return true;
   }
 
   // --- Kolonie-Kit ---------------------------------------------------------
@@ -640,6 +671,7 @@ extension VoidTraderColony on VoidTraderGame {
       assignedSystem: contract == null ? null : galaxy.system(contract.systemId)?.name,
       founded: contract != null && isColony(contract.bodyId),
       debt: contract?.debt ?? 0,
+      nuclearPermit: contract?.nuclearPermit ?? false,
       colonies: [for (final record in colonies.values) '${record.name} (${galaxy.system(record.systemId)?.name ?? record.systemId}, ${record.totalPopulation} Siedler)'],
       recruitOffer: recruitOffer,
       berths: berths,
@@ -695,6 +727,9 @@ class ColonyServiceState {
   final bool founded;
   final int debt;
 
+  /// Kernkraft-Genehmigung für den Allianz-Planeten (Etappe 5).
+  final bool nuclearPermit;
+
   /// Alle eigenen Kolonien (Name und System).
   final List<String> colonies;
 
@@ -717,6 +752,7 @@ class ColonyServiceState {
     required this.assignedSystem,
     required this.founded,
     required this.debt,
+    this.nuclearPermit = false,
     required this.colonies,
     this.recruitOffer = const {},
     this.berths = 0,

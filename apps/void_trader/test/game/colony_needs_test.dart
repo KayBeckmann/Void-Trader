@@ -177,6 +177,17 @@ void main() {
     expect(game.feedbackMessage.value, contains('Siedlung'));
     expect(record.stageInfo.needs, containsAll([ColonyNeed.medicine, ColonyNeed.buildingMaterial]));
 
+    // Die Kolonie liegt auf einer Vulkanwelt: ab Siedlung braucht es
+    // Luftfilter (Etappe 5).
+    for (var i = 0; i < 2; i++) {
+      game.simulationWorld.placeBuildingAt(6 + i, 4, z, BuildingType.airFilter);
+      game.site.ownedBuildings.add((x: 6 + i, y: 4, z: z));
+    }
+    for (var i = 0; i < 4; i++) {
+      game.update(0.5);
+    }
+    expect(game.colonyLifeSupport(game.site), greaterThanOrEqualTo(11));
+
     // Ohne Medizin: Mangel und Krankheit.
     poweredDay(game, record);
     expect(record.lastNeeds[ColonyNeed.medicine], isFalse);

@@ -107,6 +107,27 @@ enum BuildingType {
   /// Wrack des abgestürzten Shuttles (3×3) — Kulisse am Dorfrand und
   /// erzählerischer Startpunkt („gestrandet“).
   wreck,
+
+  // --- Kolonie-Forschung (Roadmap Kolonie 19.12.2026, Etappe 5) ---
+
+  /// Heizung (1×1): Lebenserhaltung auf Eiswelten, braucht Strom.
+  heater,
+
+  /// Luftfilter (1×1): Lebenserhaltung auf Vulkanwelten, braucht Strom.
+  airFilter,
+
+  /// Wasseraufbereitung (2×2): Wasser für weitere Siedler, braucht Strom.
+  waterPurifier,
+
+  /// Hydroponik (2×2): Nahrung ohne Felder, braucht Strom.
+  hydroponics,
+
+  /// Krankenstation (2×2): weniger Krankheit, schnellere Genesung.
+  infirmary,
+
+  /// Kernkraftwerk (3×3): viel Strom aus Kristall; ab Stufe Kolonie, in
+  /// der Allianz-Kolonie nur mit Genehmigung.
+  reactor,
 }
 
 /// Balancing-Daten für einen [BuildingType]: Name + Baukosten in
@@ -266,6 +287,36 @@ const Map<BuildingType, BuildingDefinition> buildingDefinitions = {
     name: 'Stromkabel',
     buildCost: {Resource.ore: 1},
   ),
+  BuildingType.heater: BuildingDefinition(
+    type: BuildingType.heater,
+    name: 'Heizung',
+    buildCost: {Resource.ingot: 2, Resource.component: 1},
+  ),
+  BuildingType.airFilter: BuildingDefinition(
+    type: BuildingType.airFilter,
+    name: 'Luftfilter',
+    buildCost: {Resource.ingot: 2, Resource.component: 1, Resource.circuit: 1},
+  ),
+  BuildingType.waterPurifier: BuildingDefinition(
+    type: BuildingType.waterPurifier,
+    name: 'Wasseraufbereitung',
+    buildCost: {Resource.stone: 4, Resource.ingot: 4, Resource.component: 3, Resource.circuit: 1},
+  ),
+  BuildingType.hydroponics: BuildingDefinition(
+    type: BuildingType.hydroponics,
+    name: 'Hydroponik',
+    buildCost: {Resource.stone: 4, Resource.ingot: 3, Resource.component: 2, Resource.crystal: 1},
+  ),
+  BuildingType.infirmary: BuildingDefinition(
+    type: BuildingType.infirmary,
+    name: 'Krankenstation',
+    buildCost: {Resource.stone: 8, Resource.wood: 4, Resource.ingot: 2, Resource.component: 2},
+  ),
+  BuildingType.reactor: BuildingDefinition(
+    type: BuildingType.reactor,
+    name: 'Kernkraftwerk',
+    buildCost: {Resource.stone: 20, Resource.ingot: 12, Resource.component: 8, Resource.circuit: 6, Resource.crystal: 6},
+  ),
   BuildingType.shipyard: BuildingDefinition(
     type: BuildingType.shipyard,
     name: 'Werft',
@@ -299,6 +350,7 @@ const int droneHubRange = 12;
 /// [storageRange] um den Schacht.
 int? rangeOf(BuildingType type) => switch (type) {
   BuildingType.storage || BuildingType.elevator => storageRange,
+  BuildingType.reactor ||
   BuildingType.generator ||
   BuildingType.solarPanel ||
   BuildingType.windTurbine ||
@@ -327,6 +379,7 @@ extension BuildingFootprint on BuildingType {
       case BuildingType.shipyard:
       case BuildingType.wreck:
       case BuildingType.workshop:
+      case BuildingType.reactor:
         return (width: 3, height: 3);
       case BuildingType.hut:
       case BuildingType.market:
@@ -337,6 +390,9 @@ extension BuildingFootprint on BuildingType {
       case BuildingType.droneHub:
       case BuildingType.charcoalKiln:
       case BuildingType.waterWheel:
+      case BuildingType.waterPurifier:
+      case BuildingType.hydroponics:
+      case BuildingType.infirmary:
         return (width: 2, height: 2);
       case BuildingType.wall:
       case BuildingType.workbench:
@@ -351,6 +407,8 @@ extension BuildingFootprint on BuildingType {
       case BuildingType.cable:
       case BuildingType.well:
       case BuildingType.noticeBoard:
+      case BuildingType.heater:
+      case BuildingType.airFilter:
         return (width: 1, height: 1);
     }
   }

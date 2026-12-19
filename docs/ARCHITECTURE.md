@@ -34,7 +34,7 @@ docs/
 ## Spielablauf (Konzept-Neustart 28.11.2026)
 
 „Vom gestrandeten Siedler zum Void Trader“: Startdorf mit acht Bewohnern und
-Aufträgen, Tech-Tree mit 37 Techs in drei Akten (Forschungspunkte aus Proben
+Aufträgen, Tech-Tree mit 42 Techs in drei Akten, seit Etappe 5 mit Kolonie-Zweig (Forschungspunkte aus Proben
 plus Meilensteine), Harvest-Moon-Tage mit Ausdauer und Schlaf, Produktion
 (Schmelzofen, Generator, Raffinerie, Werft). Akt 3 endet mit dem Start des
 eigenen Schiffs vom eigenen Landepad; erst danach ist die Systemkarte frei.
@@ -54,7 +54,7 @@ später auf einem anderen Planeten.
 - **Labor**: Das Forschungsterminal hat drei Stufen (`labStages`); eine Tech
   braucht die Stufe ihres Akts. Ausbau kostet Material und Strom.
 - **Wahlzweige** (`vt_content/tech_tree.dart`): Die 21 Grundtechnologien
-  bleiben auf dem bisherigen Startpfad. Weitere 16 sind optional. Ein Akt
+  bleiben auf dem bisherigen Startpfad. Weitere 21 sind optional (5 davon im Kolonie-Zweig). Ein Akt
   ist eine Laborstufe, ein Zweig eine Fachrichtung. `prerequisites` ist ein
   UND über die Zweiggrenzen hinweg. Im K-Menü zeigen ✓ und ○ den Stand.
   Beispiel: Greifer + Werkhöfe → Förderbänder; zusammen mit Logistik →
@@ -349,6 +349,20 @@ Roadmap_Kolonie_2026-12-19.
   Tage gleich. Kolonie-Kits entstehen auch in der Werft einer Kolonie;
   Markt ab Siedlung, Werft ab Kolonie (`ColonyBalance.buildingStage`).
   Übersicht aller Kolonien (`coloniesOverview`, `ColoniesOverviewPanel`).
+- **Kolonie-Forschung** (Etappe 5): Zweig „Kolonie“ (`TechBranch.frontier`)
+  mit Lebenserhaltung (Meilenstein erste Gründung), Hydroponik, Medizin,
+  Kernkraft (Stufe Kolonie) und Schachtdrohnen. Neue Gebäude: Heizung und
+  Luftfilter (Bedürfnis `lifeSupport` ab Siedlung auf Eis- bzw.
+  Vulkanwelten, je 8 Siedler), Wasseraufbereitung (+10 Wasser), Hydroponik
+  (+5 Nahrung je Tag), Krankenstation (15 Siedler: halbiert neue Fälle,
+  heilt bei voller Betreuung alle) — alle nur mit Strom. Das
+  Kernkraftwerk ist wie der Generator ein Kraftwerk mit Brennstoff
+  (`fueledPlants`, `fuelsFor`: Kristall, 600 s); in der Allianz-Kolonie
+  nur mit Genehmigung. Schachtdrohnen (`TechEffect.crossLevelDrones`):
+  findet eine Drohne auf ihrer Ebene nichts, sucht sie über einen
+  Förderaufzug in Hub-Reichweite in den Ebenen unter dem Schacht
+  (`droneWorkLevel`) und liefert ins Lager ihres Hubs. Medizin entsteht an
+  der Werkbank aus Nahrung und Kristall.
 - **Spielstand v5**: `colonies` (Kolonien und Zuweisung) wird vor den
   Siedlungen geladen, damit Kolonie-Körper ihren ganzen Planeten statt
   einer Landezone bekommen; v3/v4 laden weiter.
