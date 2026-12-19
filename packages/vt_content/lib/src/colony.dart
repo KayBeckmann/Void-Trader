@@ -494,3 +494,32 @@ abstract final class ColonyHardship {
   /// Anteil des Tages, den die Hütten Strom haben müssen.
   static const double powerShare = 0.75;
 }
+
+// --- Verlust (Etappe 7) --------------------------------------------------------
+
+/// Was mit einer verlorenen Kolonie geschieht (Kay 19.12.2026: je nachdem,
+/// ob Fraktionen oder Piraten in der Gegend sind und wie attraktiv die
+/// Siedlung ist — Ruine oder Übernahme). Alle Werte sind Vorschläge.
+abstract final class ColonyLoss {
+  /// Ab diesem Wert (Bedrohung × Attraktivität) wird übernommen statt
+  /// aufgegeben.
+  static const double takeoverThreshold = 4;
+
+  /// Attraktivität: Stufe, Gebäude und Lagerbestand.
+  static double attractiveness({required int stage, required int buildings, required int stored}) =>
+      stage * 2 + buildings / 5 + stored / 100;
+
+  /// Was in den Lagern einer Ruine übrig bleibt.
+  static const double ruinKeepShare = 0.4;
+
+  /// Anteil der Gebäude, die beim Verfall einstürzen.
+  static const double ruinCollapseShare = 0.3;
+
+  /// Rückkauf einer übernommenen Kolonie.
+  static int ransom({required int buildings, required int stage}) => 500 + 40 * buildings + 400 * stage;
+
+  /// Wer übernimmt: Fraktionen in freien Systemen, Piraten im unerkundeten
+  /// Raum.
+  static const List<String> factions = ['Freie Händlergilde', 'Bund von Dunmore', 'Kesselsyndikat'];
+  static const List<String> pirates = ['Rostbande', 'Leere Klinge', 'Schwarzmond-Piraten'];
+}
