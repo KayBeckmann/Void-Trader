@@ -378,6 +378,9 @@ class TileSpriteMapComponent extends PositionComponent {
   static bool _isThemed(String file) => file.startsWith('tiles/') || file.startsWith('overlays/') || file.startsWith('objects/');
 
   Future<void> _loadBiome(String name) async {
+    // Gemäßigte Kolonien (`terran`) sehen aus wie die Heimatwelt — dafür
+    // gibt es keinen eigenen Kachelsatz.
+    if (!biomes.contains(name)) return;
     if (_biomeImages.containsKey(name) || !_loadingBiomes.add(name)) return;
     final images = <String, Image>{};
     for (final file in spriteFiles.where(_isThemed)) {
