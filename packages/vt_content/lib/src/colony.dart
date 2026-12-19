@@ -47,6 +47,7 @@ abstract final class ColonyBalance {
     BuildingType.market: 1,
     BuildingType.shipyard: 2,
     BuildingType.reactor: 2,
+    BuildingType.orbitalDepot: 2,
   };
 
   // --- Kolonie-Forschung (Etappe 5) -----------------------------------------
@@ -65,6 +66,63 @@ abstract final class ColonyBalance {
 
   /// Preis der Kernkraft-Genehmigung der Allianz.
   static const int nuclearPermitPrice = 2000;
+
+  // --- Wirtschaft (Etappe 6) -------------------------------------------------
+
+  /// Was ein Planet gut kann (Konzept: Erz auf Gestein, Kristalle auf Eis,
+  /// Kohle auf Vulkan, Nahrung in fruchtbaren Biomen; Wüste: Erz).
+  static Resource specialtyFor(String? biome) => switch (biome) {
+    'rocky' || 'desert' => Resource.ore,
+    'ice' => Resource.crystal,
+    'volcanic' => Resource.coal,
+    _ => Resource.food,
+  };
+
+  /// So viele Einheiten setzt ein Siedler im Handel am Kolonie-Markt je Tag um.
+  static const int traderUnitsPerDay = 8;
+
+  /// Aufschlag auf den Ankaufspreis für die Spezialität des Planeten.
+  static const double specialtyPremium = 1.25;
+
+  /// Aufschlag der Händler auf Importe.
+  static const double importMarkup = 1.25;
+
+  /// So viel bleibt beim Export im Lager (je Ware).
+  static const int exportReserve = 20;
+
+  /// Importe füllen bis zum Bedarf von so vielen Tagen auf.
+  static const int importDays = 3;
+
+  /// Was der Kolonie-Markt für eine Ware zahlt bzw. verlangt (Credits je
+  /// Einheit), `null`, wenn sie dort nicht gehandelt wird.
+  static int? exportPrice(Resource resource, {required bool specialty}) {
+    final base = baseTradeMarket.buys[resource];
+    if (base == null) return null;
+    return (base * (specialty ? specialtyPremium : 1)).round();
+  }
+
+  static int? importPrice(Resource resource) {
+    final base = baseTradeMarket.sells[resource];
+    return base == null ? null : (base * importMarkup).round();
+  }
+
+  /// Lieferquote der Allianz-Kolonie: alle so vielen Tage.
+  static const int quotaIntervalDays = 7;
+
+  /// Menge der Quote (Spezialität des Planeten) nach Siedlerzahl.
+  static int quotaAmount(int population) => population < 10 ? 10 : population;
+
+  /// Die Allianz zahlt diesen Anteil des Marktpreises.
+  static const double quotaPriceFactor = 0.6;
+
+  /// Strafe je fehlender Einheit (wird zur Schuld).
+  static const int quotaPenaltyPerUnit = 10;
+
+  /// Laderaum eines Kolonie-Transporters auf der Handelsroute.
+  static const int freighterCapacity = 40;
+
+  /// Fahrzeit einer Handelsroute: fester Anteil plus Hin- und Rückweg.
+  static double tripSeconds(double distance) => 60 + 2 * distance / 300;
 
   /// Welche Lebenserhaltung ein Biom ab Stufe Siedlung braucht, oder `null`.
   static BuildingType? lifeSupportFor(String? biome) => switch (biome) {
