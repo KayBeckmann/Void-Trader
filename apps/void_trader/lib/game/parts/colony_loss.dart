@@ -33,7 +33,7 @@ extension VoidTraderColonyLoss on VoidTraderGame {
       ..shortages.clear()
       ..routeStationId = null;
     record.population.clear();
-    colonyFigures.remove(record.bodyId)?.removeFromParent();
+    _removeColonyFigures(record.bodyId);
     final threat = colonyThreat(record);
     if (threat > 0 && threat * colonyAttractiveness(record) >= ColonyLoss.takeoverThreshold) {
       final names = threat >= 2 ? ColonyLoss.pirates : ColonyLoss.factions;

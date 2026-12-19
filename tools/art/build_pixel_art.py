@@ -697,6 +697,21 @@ def build_buildings() -> None:
     dr.polygon([(20, 4), (25, 0), (25, 8)], fill=STONE_LIGHT)
     save(outline(img), "buildings/orbital_depot.png", "eigen")
 
+    # Fusionskraftwerk (3×3, Etappe 8): Torus mit Plasmaring und
+    # Kühlrippen.
+    img = new(3 * T, 3 * T)
+    dr = ImageDraw.Draw(img)
+    dr.rectangle((1, 26, 46, 46), fill=STONE_DARK)
+    dr.ellipse((4, 6, 44, 40), fill=STONE_LIGHT)
+    dr.ellipse((10, 12, 38, 34), fill=NAVY)
+    dr.ellipse((14, 16, 34, 30), fill=PURPLE)
+    dr.ellipse((18, 19, 30, 27), fill=BLUE_LIGHT)
+    for x in (4, 40):
+        for y in range(28, 44, 3):
+            dr.line((x, y, x + 3, y), fill=STONE)
+    dr.rectangle((20, 40, 27, 46), fill=YELLOW)
+    save(outline(img), "buildings/fusion_reactor.png", "eigen")
+
     # Raumschiffe (3×3): Wrack beim Dorf und das fertige eigene Schiff.
     for name, damaged in (("wreck", True), ("ship", False)):
         img = new(3 * T, 3 * T)

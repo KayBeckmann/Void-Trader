@@ -253,49 +253,141 @@ extension VoidTraderSettlers on VoidTraderGame {
   // --- Verwaltung ---------------------------------------------------------
 
   /// Wo die Verwaltung steht: neben dem Wohnmodul des Kits.
-  static ({int x, int y}) get adminSpot => (x: ExpeditionState.shipAnchor.x + 5, y: ExpeditionState.shipAnchor.y + 2);
+  static ({int x, int y}) get adminSpot => spotOf(ColonyFigureRole.admin);
 
-  void _showColonyFigure(ColonyRecord record) {
-    if (record.adminName == null || colonyFigures.containsKey(record.bodyId)) return;
-    final villager = vt_world.Villager(
-      id: 'admin-${record.bodyId}',
-      name: record.adminName!,
-      role: 'Verwaltung',
-      sprite: _bodyHash(record.bodyId, 0x5) % 2 == 0 ? 'villager_4' : 'villager_5',
-      home: vt_world.VillageSpot.houseA,
-      work: vt_world.VillageSpot.noticeBoard,
-      greeting: '',
-    );
-    final spot = adminSpot;
-    final component = NpcComponent(npc: Npc(id: villager.id, type: NpcType.colonist), villager: villager, position: _pixelForWorldTile(spot.x, spot.y))
-      ..hidden = _site.id != record.bodyId;
-    colonyFigures[record.bodyId] = component;
-    world.add(component);
+  /// Standort einer Hauptfigur (relativ zum Landepad).
+  static ({int x, int y}) spotOf(ColonyFigureRole role) =>
+      (x: ExpeditionState.shipAnchor.x + role.dx, y: ExpeditionState.shipAnchor.y + role.dy);
+
+  /// Schlüssel einer Figur in [colonyFigures]: die Verwaltung unter der
+  /// Körper-ID, die übrigen mit Rolle (Etappe 8).
+  static String figureKey(String bodyId, ColonyFigureRole role) => role == ColonyFigureRole.admin ? bodyId : '$bodyId/${role.name}';
+
+  /// Name einer Hauptfigur: die Verwaltung steht im Eintrag, die übrigen
+  /// sind fest je Kolonie.
+  String figureName(ColonyRecord record, ColonyFigureRole role) {
+    if (role == ColonyFigureRole.admin) return record.adminName ?? '';
+    final names = colonyAdminNames.where((n) => n != record.adminName).toList();
+    return names[_bodyHash(record.bodyId, 0x1f + role.index * 7) % names.length];
   }
 
-  /// Nur die Verwaltung der Kolonie, in der man steht, ist zu sehen.
+  /// Zeigt die Hauptfiguren, die die Kolonie auf ihrer Stufe hat.
+  void _showColonyFigure(ColonyRecord record) {
+    if (record.adminName == null || record.lost) return;
+    for (final role in ColonyFigureRole.values) {
+      if (record.stage < role.fromStage) continue;
+      final key = figureKey(record.bodyId, role);
+      if (colonyFigures.containsKey(key)) continue;
+      final villager = vt_world.Villager(
+        id: 'figure-$key',
+        name: figureName(record, role),
+        role: role.label,
+        sprite: switch (role) {
+          ColonyFigureRole.admin => _bodyHash(record.bodyId, 0x5) % 2 == 0 ? 'villager_4' : 'villager_5',
+          ColonyFigureRole.medic => 'scholar',
+          ColonyFigureRole.engineer => 'villager_3',
+        },
+        home: vt_world.VillageSpot.houseA,
+        work: vt_world.VillageSpot.noticeBoard,
+        greeting: '',
+      );
+      final spot = spotOf(role);
+      final component = NpcComponent(npc: Npc(id: villager.id, type: NpcType.colonist), villager: villager, position: _pixelForWorldTile(spot.x, spot.y))
+        ..hidden = _site.id != record.bodyId;
+      colonyFigures[key] = component;
+      world.add(component);
+    }
+  }
+
+  /// Entfernt alle Figuren einer Kolonie (Verlust).
+  void _removeColonyFigures(String bodyId) {
+    for (final key in colonyFigures.keys.where((k) => k == bodyId || k.startsWith('$bodyId/')).toList()) {
+      colonyFigures.remove(key)!.removeFromParent();
+    }
+  }
+
+  /// Nur die Figuren der Kolonie, in der man steht, sind zu sehen.
   void _updateColonyFigures() {
     for (final entry in colonyFigures.entries) {
-      entry.value.hidden = mode.value != GameMode.planet || _site.id != entry.key || currentZLevel.value != vt_world.ZLevel.surface;
+      final bodyId = entry.key.split('/').first;
+      entry.value.hidden = mode.value != GameMode.planet || _site.id != bodyId || currentZLevel.value != vt_world.ZLevel.surface;
     }
+  }
+
+  /// Hauptfigur in Reichweite des Spielers (eine Kachel), oder `null`.
+  ({ColonyRecord record, ColonyFigureRole role})? get colonyFigureNearPlayer {
+    final record = colonies[_site.id];
+    if (record == null) return null;
+    final here = _worldTileFor(player.position);
+    for (final role in ColonyFigureRole.values) {
+      final figure = colonyFigures[figureKey(record.bodyId, role)];
+      if (figure == null || figure.hidden) continue;
+      final there = _worldTileFor(figure.position);
+      // Eine Kachel Abstand: so kommt man sich mit dem Schiff daneben nicht in die Quere.
+      if (math.max(simulationWorld.deltaX(here.x, there.x).abs(), (here.y - there.y).abs()) <= 1) return (record: record, role: role);
+    }
+    return null;
   }
 
   /// Verwaltung in Reichweite des Spielers, oder `null`.
   ColonyRecord? get adminNearPlayer {
-    final figure = colonyFigures[_site.id];
-    if (figure == null || figure.hidden) return null;
-    final here = _worldTileFor(player.position);
-    final there = _worldTileFor(figure.position);
-    // Eine Kachel Abstand: so kommt man sich mit dem Schiff daneben nicht in die Quere.
-    if (math.max(simulationWorld.deltaX(here.x, there.x).abs(), (here.y - there.y).abs()) > 1) return null;
-    return colonies[_site.id];
+    final near = colonyFigureNearPlayer;
+    return near != null && near.role == ColonyFigureRole.admin ? near.record : null;
   }
 
-  /// Ob [tile] die Kachel der Verwaltung ist.
-  bool _isAdminTile(({int x, int y}) tile) {
-    final figure = colonyFigures[_site.id];
-    if (figure == null || figure.hidden) return false;
-    return _worldTileFor(figure.position) == tile;
+  /// Rolle der Figur auf [tile], oder `null`.
+  ColonyFigureRole? _figureAt(({int x, int y}) tile) {
+    final record = colonies[_site.id];
+    if (record == null) return null;
+    for (final role in ColonyFigureRole.values) {
+      final figure = colonyFigures[figureKey(record.bodyId, role)];
+      if (figure != null && !figure.hidden && _worldTileFor(figure.position) == tile) return role;
+    }
+    return null;
+  }
+
+  /// Ob [tile] die Kachel einer Hauptfigur ist.
+  bool _isAdminTile(({int x, int y}) tile) => _figureAt(tile) != null;
+
+  /// Spricht die Hauptfigur in Reichweite an.
+  void talkToColonyFigure(ColonyRecord record, ColonyFigureRole role) {
+    if (role == ColonyFigureRole.admin && record.taskIndex < colonyTasks.length) {
+      talkToColonyAdmin(record);
+      return;
+    }
+    final settlement = settlements[record.bodyId]!;
+    final speaker = '${figureName(record, role)} · ${role.label} ${record.name}';
+    final day = currentDay;
+    if (record.wishDays[role] == day) {
+      say(DialogLine(speaker: speaker, text: 'Danke noch mal! Für heute ist alles gut.', hint: colonyStatusLine(record, settlement)));
+      return;
+    }
+    final wishes = colonyWishes[role]!;
+    final wish = wishes[_bodyHash('${record.bodyId}/${role.name}', day) % wishes.length];
+    final supply = _colonySupply();
+    if (supply.count(wish.resource) >= wish.amount) {
+      supply.take({wish.resource: wish.amount});
+      record
+        ..wishDays[role] = day
+        ..satisfaction = math.min(100, record.satisfaction + ColonyWishReward.satisfaction);
+      inventory.add(Resource.credits, ColonyWishReward.credits);
+      say(
+        DialogLine(
+          speaker: speaker,
+          text: 'Wunderbar, genau das habe ich gebraucht!',
+          hint: 'Wunsch erfüllt: +${ColonyWishReward.satisfaction.round()} % Zufriedenheit, ${ColonyWishReward.credits} Credits',
+        ),
+      );
+      feedbackMessage.value = 'Wunsch von ${figureName(record, role)} erfüllt.';
+      return;
+    }
+    say(
+      DialogLine(
+        speaker: speaker,
+        text: wish.text,
+        hint: 'Gesucht: ${wish.amount} ${VoidTraderGame.resourceLabel(wish.resource)} (Rucksack und Lager der Kolonie) · Belohnung: Zufriedenheit, Credits',
+      ),
+    );
   }
 
   /// Fortschritt eines Auftrags als Text, z. B. „1/2 Hütten“.
@@ -321,7 +413,7 @@ extension VoidTraderSettlers on VoidTraderGame {
     final speaker = '${record.adminName} · Verwaltung ${record.name}';
     final status = colonyStatusLine(record, settlement);
     if (record.taskIndex >= colonyTasks.length) {
-      say(DialogLine(speaker: speaker, text: 'Alles läuft. Wir melden uns, wenn wir etwas brauchen.', hint: status));
+      talkToColonyFigure(record, ColonyFigureRole.admin);
       return;
     }
     final task = colonyTasks[record.taskIndex];

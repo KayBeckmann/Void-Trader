@@ -253,6 +253,8 @@ extension VoidTraderColonyNeeds on VoidTraderGame {
     if (record.stage + 1 >= colonyStages.length) return;
     final next = colonyStages[record.stage + 1];
     if (record.totalPopulation < next.minPopulation || record.satisfiedStreak < next.daysSatisfied) return;
+    // Zur Stadt gehört laufender Export (Konzept: „alles erfüllt, Export läuft“).
+    if (record.stage + 1 >= 3 && currentDay - record.lastExportDay > 2) return;
     record.stage++;
     record.satisfiedStreak = 0;
     final best = research.stat(StatId.colonyStage);
@@ -262,6 +264,8 @@ extension VoidTraderColonyNeeds on VoidTraderGame {
       record,
       '${record.name} ist jetzt eine ${next.name}! Neu gebraucht: ${newNeeds.map(colonyNeedLabel).join(', ')}. Freigeschaltet: ${next.unlocks}.',
     );
+    // Neue Hauptfiguren kommen mit der Stufe (Etappe 8).
+    _showColonyFigure(record);
   }
 
   /// Übersicht einer Kolonie für die Anzeige.
@@ -340,6 +344,9 @@ class ColonyStatusState {
   /// Was zur nächsten Stufe fehlt, `null` auf der höchsten.
   final String? nextStage;
 
+  /// Ausbauziele ab Stufe Kolonie (Etappe 8), sonst leer.
+  final List<({CityGoal goal, bool done})> goals;
+
   const ColonyStatusState({
     required this.name,
     required this.stage,
@@ -352,6 +359,7 @@ class ColonyStatusState {
     required this.roles,
     required this.needs,
     required this.nextStage,
+    this.goals = const [],
   });
 }
 
@@ -381,7 +389,9 @@ extension VoidTraderColonyStatus on VoidTraderGame {
       nextStage: next == null
           ? null
           : '${next.name}: ab ${next.minPopulation} Siedlern und ${next.daysSatisfied} Tagen am Stück ohne Mangel '
-                '(jetzt ${record.totalPopulation} Siedler, ${record.satisfiedStreak} Tage).',
+                '(jetzt ${record.totalPopulation} Siedler, ${record.satisfiedStreak} Tage)'
+                '${record.stage + 1 >= 3 ? ', dazu laufender Export' : ''}.',
+      goals: record.stage < 2 ? const [] : [for (final goal in CityGoal.values) (goal: goal, done: cityGoalReached(record, goal))],
     );
   }
 

@@ -90,6 +90,18 @@ class ColonyStatusPanel extends StatelessWidget {
                 const SizedBox(height: 6),
                 Text('Nächste Stufe — ${state.nextStage}', style: const TextStyle(color: VtColors.textMuted, fontSize: 11)),
               ],
+              if (state.goals.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                const Text('Ausbauziele', style: header),
+                for (final row in state.goals)
+                  Row(
+                    children: [
+                      Icon(row.done ? Icons.check_circle_outline : Icons.radio_button_unchecked, size: 14, color: row.done ? VtColors.accentGreen : VtColors.textMuted),
+                      const SizedBox(width: 4),
+                      Expanded(child: Text('${row.goal.label} — ${row.goal.bonus}', style: text)),
+                    ],
+                  ),
+              ],
               if (others.isNotEmpty) ...[
                 const SizedBox(height: 6),
                 const Text('Weitere Kolonien', style: header),

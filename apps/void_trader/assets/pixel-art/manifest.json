@@ -632,6 +632,13 @@
       ],
       "source": "eigen"
     },
+    "buildings/fusion_reactor.png": {
+      "size": [
+        48,
+        48
+      ],
+      "source": "eigen"
+    },
     "buildings/wreck.png": {
       "size": [
         48,

@@ -162,6 +162,7 @@ class TileSpriteMapComponent extends PositionComponent {
     'buildings/infirmary.png',
     'buildings/reactor.png',
     'buildings/orbital_depot.png',
+    'buildings/fusion_reactor.png',
   ];
 
   /// Untergrund je Tile-Typ und Ebene. Unter Tage (z < 0) sind begehbare
@@ -327,6 +328,8 @@ class TileSpriteMapComponent extends PositionComponent {
         return 'buildings/reactor.png';
       case BuildingType.orbitalDepot:
         return 'buildings/orbital_depot.png';
+      case BuildingType.fusionReactor:
+        return 'buildings/fusion_reactor.png';
     }
   }
 

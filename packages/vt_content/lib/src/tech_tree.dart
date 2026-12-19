@@ -57,6 +57,9 @@ enum TechId {
 
   // Etappe 6: Anbindung ans All.
   orbitalLogistics,
+
+  // Etappe 8: Ausbau zur Stadt.
+  fusion,
 }
 
 enum TechBranch {
@@ -673,6 +676,17 @@ const Map<TechId, TechDefinition> techTree = {
     prerequisites: [TechId.lifeSupport, TechId.cargoGantry],
     milestone: Milestone(StatId.colonyStage, 2, 'Stufe Kolonie erreicht'),
     unlocksBuildings: [BuildingType.orbitalDepot],
+  ),
+  TechId.fusion: TechDefinition(
+    id: TechId.fusion,
+    branch: TechBranch.frontier,
+    name: 'Fusionskraft',
+    description: 'Ein Fusionskraftwerk liefert aus Gas dreimal so viel Strom wie ein Kernkraftwerk — ab Stufe Stadt.',
+    act: 3,
+    researchCost: 12,
+    prerequisites: [TechId.fission, TechId.orbitalLogistics],
+    milestone: Milestone(StatId.colonyStage, 3, 'Stufe Stadt erreicht'),
+    unlocksBuildings: [BuildingType.fusionReactor],
   ),
 };
 

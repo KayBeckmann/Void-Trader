@@ -79,6 +79,7 @@ extension VoidTraderLogistics on VoidTraderGame {
         pumps.add(key);
       case BuildingType.generator:
       case BuildingType.reactor:
+      case BuildingType.fusionReactor:
         generators.putIfAbsent(key, GeneratorState.new);
       case BuildingType.battery:
         batteries.putIfAbsent(key, () => 0);

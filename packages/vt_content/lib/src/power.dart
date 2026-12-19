@@ -12,6 +12,8 @@ const Map<BuildingType, double> powerOutput = {
   BuildingType.generator: 10,
   // Kolonie Etappe 5: Kernkraft aus Kristall.
   BuildingType.reactor: 40,
+  // Kolonie Etappe 8: Fusion aus Gas.
+  BuildingType.fusionReactor: 120,
   BuildingType.solarPanel: 3,
   BuildingType.windTurbine: 3,
   BuildingType.waterWheel: 6,
@@ -48,17 +50,20 @@ const Map<Resource, double> fuelBurnSeconds = {
   Resource.fuel: 120,
   // Brennstab des Kernkraftwerks (Kolonie Etappe 5).
   Resource.crystal: 600,
+  // Brennstoff des Fusionskraftwerks (Kolonie Etappe 8).
+  Resource.gas: 900,
 };
 
 /// Brennstoffe je Kraftwerk mit Brennstoff, bester zuerst; Treibstoff nur,
 /// wenn ein Generator ihn verbrennen darf.
 List<Resource> fuelsFor(BuildingType type, {bool burnFuel = false}) => switch (type) {
   BuildingType.reactor => const [Resource.crystal],
+  BuildingType.fusionReactor => const [Resource.gas],
   _ => [if (burnFuel) Resource.fuel, Resource.coal, Resource.wood],
 };
 
 /// Kraftwerke, die Brennstoff aus Lagern in Reichweite verbrennen.
-const Set<BuildingType> fueledPlants = {BuildingType.generator, BuildingType.reactor};
+const Set<BuildingType> fueledPlants = {BuildingType.generator, BuildingType.reactor, BuildingType.fusionReactor};
 
 /// Ergebnis einer Netzberechnung.
 class PowerBalance {
