@@ -46,12 +46,21 @@ enum TechId {
   cargoGantry,
   orbitalFarming,
   cooledWeapons,
+
+  // Kolonie-Zweig (Roadmap Kolonie 19.12.2026, Etappe 5): freigeschaltet
+  // durch die erste eigene Kolonie.
+  lifeSupport,
+  hydroponics,
+  medicine,
+  fission,
+  shaftDrones,
 }
 
 enum TechBranch {
   colony('Landwirtschaft & Gebäude'),
   industry('Produktion'),
-  space('Raumfahrt');
+  space('Raumfahrt'),
+  frontier('Kolonie');
 
   const TechBranch(this.label);
   final String label;
@@ -73,6 +82,15 @@ enum StatId {
 
   /// Rohstoffe, die Drohnen in ein Lager gebracht haben.
   droneDeliveries,
+
+  /// Gegründete Kolonien (Kolonie Etappe 5).
+  coloniesFounded,
+
+  /// In Kolonien angekommene Siedler.
+  settlersArrived,
+
+  /// Höchste erreichte Kolonie-Stufe (1 Siedlung, 2 Kolonie, 3 Stadt).
+  colonyStage,
 }
 
 /// Dauerhafte Spielwirkungen, die keine eigenen Gebäude/Rezepte sind.
@@ -100,6 +118,9 @@ enum TechEffect {
 
   /// Das eigene Schiff kann in der Werft montiert werden.
   shipAssembly,
+
+  /// Drohnen arbeiten über einen Förderaufzug auch in den Ebenen darunter.
+  crossLevelDrones,
 }
 
 /// Eine Bedingung „Tu X so oft“.
@@ -582,6 +603,62 @@ const Map<TechId, TechDefinition> techTree = {
     researchCost: 7,
     prerequisites: [TechId.fireControl, TechId.heatRecovery],
     milestone: Milestone(StatId.ingotsMade, 32, 'Barren hergestellt'),
+  ),
+  TechId.lifeSupport: TechDefinition(
+    id: TechId.lifeSupport,
+    branch: TechBranch.frontier,
+    name: 'Lebenserhaltung',
+    description: 'Heizung für Eiswelten, Luftfilter für Vulkanwelten und Wasseraufbereitung für trockene Kolonien.',
+    act: 3,
+    researchCost: 6,
+    prerequisites: [TechId.renewables],
+    milestone: Milestone(StatId.coloniesFounded, 1, 'Kolonie gegründet'),
+    unlocksBuildings: [BuildingType.heater, BuildingType.airFilter, BuildingType.waterPurifier],
+  ),
+  TechId.hydroponics: TechDefinition(
+    id: TechId.hydroponics,
+    branch: TechBranch.frontier,
+    name: 'Hydroponik',
+    description: 'Nährlösung statt Acker: eine Hydroponik liefert mit Strom täglich Nahrung.',
+    act: 3,
+    researchCost: 6,
+    prerequisites: [TechId.lifeSupport, TechId.greenhouse],
+    milestone: Milestone(StatId.settlersArrived, 8, 'Siedler angekommen'),
+    unlocksBuildings: [BuildingType.hydroponics],
+  ),
+  TechId.medicine: TechDefinition(
+    id: TechId.medicine,
+    branch: TechBranch.frontier,
+    name: 'Medizin',
+    description: 'Krankenstation gegen Krankheit und Medizin aus Nahrung und Kristall an der Werkbank.',
+    act: 3,
+    researchCost: 6,
+    prerequisites: [TechId.lifeSupport, TechId.bioRefinery],
+    milestone: Milestone(StatId.settlersArrived, 10, 'Siedler angekommen'),
+    unlocksBuildings: [BuildingType.infirmary],
+    unlocksRecipes: ['medicine'],
+  ),
+  TechId.fission: TechDefinition(
+    id: TechId.fission,
+    branch: TechBranch.frontier,
+    name: 'Kernkraft',
+    description: 'Ein Kernkraftwerk liefert viel Strom aus Kristall — ab Stufe Kolonie, auf Allianz-Land nur mit Genehmigung.',
+    act: 3,
+    researchCost: 9,
+    prerequisites: [TechId.lifeSupport, TechId.batteries],
+    milestone: Milestone(StatId.colonyStage, 2, 'Stufe Kolonie erreicht'),
+    unlocksBuildings: [BuildingType.reactor],
+  ),
+  TechId.shaftDrones: TechDefinition(
+    id: TechId.shaftDrones,
+    branch: TechBranch.frontier,
+    name: 'Schachtdrohnen',
+    description: 'Steht ein Förderaufzug in Reichweite, arbeiten Drohnen auch in den Ebenen unter seinem Schacht.',
+    act: 3,
+    researchCost: 7,
+    prerequisites: [TechId.dispatcher, TechId.mineShaft],
+    milestone: Milestone(StatId.droneDeliveries, 120, 'Einheiten angeliefert'),
+    effects: [TechEffect.crossLevelDrones],
   ),
 };
 

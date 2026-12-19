@@ -113,6 +113,14 @@ const List<CraftingRecipe> craftingRecipes = [
     output: Resource.navCore,
     station: BuildingType.shipyard,
   ),
+  // Kolonie Etappe 5: Medizin an der Werkbank (Tech „Medizin“).
+  CraftingRecipe(
+    id: 'medicine',
+    name: 'Medizin',
+    input: {Resource.food: 2, Resource.crystal: 1},
+    output: Resource.medicine,
+    outputAmount: 2,
+  ),
   // Kolonie Etappe 4: weitere Kolonien aus eigener Produktion (Vorschlag).
   CraftingRecipe(
     id: 'colonyKit',
