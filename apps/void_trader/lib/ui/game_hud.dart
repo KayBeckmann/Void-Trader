@@ -190,7 +190,13 @@ class GameHud extends StatelessWidget {
                         child: game.showColonyStatus.value
                             ? ConstrainedBox(
                                 constraints: BoxConstraints(maxHeight: panelMaxHeight, maxWidth: constraints.maxWidth),
-                                child: SingleChildScrollView(child: ColonyStatusPanel(state: colony, onClose: game.toggleColonyStatus)),
+                                child: SingleChildScrollView(
+                                  child: ColonyStatusPanel(
+                                    state: colony,
+                                    onClose: game.toggleColonyStatus,
+                                    others: [for (final row in game.coloniesOverview) if (!row.here) row],
+                                  ),
+                                ),
                               )
                             : HudPanel(
                                 child: InkWell(
@@ -213,6 +219,16 @@ class GameHud extends StatelessWidget {
                                   ),
                                 ),
                               ),
+                      ),
+                    // Außerhalb der Kolonien: die Liste aller (Etappe 4).
+                    if (game.colonyStatus == null && game.showColonyStatus.value && game.colonies.isNotEmpty)
+                      Positioned(
+                        top: HudLayout.leftColumnTop,
+                        left: 0,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(maxHeight: panelMaxHeight, maxWidth: constraints.maxWidth),
+                          child: SingleChildScrollView(child: ColoniesOverviewPanel(rows: game.coloniesOverview, onClose: game.toggleColonyStatus)),
+                        ),
                       ),
                     if (state.tutorialStep != null)
                       Positioned(

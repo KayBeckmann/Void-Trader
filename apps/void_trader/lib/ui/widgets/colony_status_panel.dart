@@ -11,7 +11,10 @@ class ColonyStatusPanel extends StatelessWidget {
   final ColonyStatusState state;
   final VoidCallback onClose;
 
-  const ColonyStatusPanel({super.key, required this.state, required this.onClose});
+  /// Die übrigen Kolonien (Etappe 4).
+  final List<ColonyOverviewRow> others;
+
+  const ColonyStatusPanel({super.key, required this.state, required this.onClose, this.others = const []});
 
   @override
   Widget build(BuildContext context) {
@@ -87,6 +90,11 @@ class ColonyStatusPanel extends StatelessWidget {
                 const SizedBox(height: 6),
                 Text('Nächste Stufe — ${state.nextStage}', style: const TextStyle(color: VtColors.textMuted, fontSize: 11)),
               ],
+              if (others.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                const Text('Weitere Kolonien', style: header),
+                for (final row in others) ColonyOverviewLine(row: row),
+              ],
             ],
           ),
         ),
@@ -125,6 +133,99 @@ class _NeedLine extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Übersicht aller Kolonien (Etappe 4): Stufe, Siedler, Zufriedenheit,
+/// Mangel und Streik auf einen Blick. Ein Tipp auf eine Kolonie im selben
+/// System setzt das Navigationsziel.
+class ColoniesOverviewPanel extends StatelessWidget {
+  final List<ColonyOverviewRow> rows;
+  final VoidCallback onClose;
+  final void Function(String bodyId)? onSelect;
+
+  const ColoniesOverviewPanel({super.key, required this.rows, required this.onClose, this.onSelect});
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 380),
+      child: HudPanel(
+        child: Material(
+          type: MaterialType.transparency,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.public, color: VtColors.accentCyan, size: 18),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text('Deine Kolonien (${rows.length})', style: const TextStyle(color: VtColors.textPrimary, fontSize: 14, fontWeight: FontWeight.bold)),
+                  ),
+                  IconButton(
+                    key: const ValueKey('colonies-overview-close'),
+                    onPressed: onClose,
+                    tooltip: 'Schließen [O]',
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.close, color: VtColors.textSecondary, size: 16),
+                  ),
+                ],
+              ),
+              for (final row in rows) ColonyOverviewLine(row: row, onTap: onSelect == null ? null : () => onSelect!(row.bodyId)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class ColonyOverviewLine extends StatelessWidget {
+  final ColonyOverviewRow row;
+  final VoidCallback? onTap;
+
+  const ColonyOverviewLine({super.key, required this.row, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final alarm = row.lost || row.unrest > 0 || row.shortages.isNotEmpty;
+    final color = row.lost ? VtColors.textMuted : (alarm ? VtColors.accentRed : VtColors.accentGreen);
+    final state = row.lost
+        ? 'aufgegeben'
+        : row.unrest > 0
+        ? 'STREIK (${row.unrest}. Tag)'
+        : row.shortages.isNotEmpty
+        ? 'Mangel: ${row.shortages.map(colonyNeedLabel).join(', ')}'
+        : 'alles versorgt';
+    return InkWell(
+      key: ValueKey('colony-row-${row.bodyId}'),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Row(
+          children: [
+            Icon(row.here ? Icons.my_location : Icons.holiday_village_outlined, size: 14, color: color),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(text: '${row.name} ', style: const TextStyle(color: VtColors.textPrimary, fontSize: 12, fontWeight: FontWeight.bold)),
+                    TextSpan(
+                      text: '(${row.system}) · ${row.stage} · ${row.population} Siedler · ${row.satisfaction.round()} % · ',
+                      style: const TextStyle(color: VtColors.textSecondary, fontSize: 12),
+                    ),
+                    TextSpan(text: state, style: TextStyle(color: color, fontSize: 12)),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

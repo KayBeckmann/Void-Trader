@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../game/void_trader_game.dart';
 import 'design_tokens.dart';
 import 'space_ui_state.dart';
+import 'widgets/colony_status_panel.dart';
 import 'widgets/feedback_toast.dart';
 import 'widgets/galaxy_map_panel.dart';
 import 'widgets/hud_panel.dart';
@@ -97,6 +98,18 @@ class SpaceHud extends StatelessWidget {
                           if (game.scannableBody case final body?) ...[
                             const SizedBox(height: 6),
                             _HudButton(icon: Icons.radar, label: 'Scan: ${body.name} [P]', action: _HudAction.scan),
+                          ],
+                          if (game.colonies.isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            game.showColonyStatus.value
+                                ? ColoniesOverviewPanel(
+                                    rows: game.coloniesOverview,
+                                    onClose: game.toggleColonyStatus,
+                                    onSelect: (id) {
+                                      if (game.space.system.body(id) != null) game.setNavTarget(id);
+                                    },
+                                  )
+                                : _HudButton(icon: Icons.public, label: 'Kolonien (${game.colonies.length}) [O]', action: _HudAction.colonies),
                           ],
                         ],
                       ),
@@ -376,7 +389,7 @@ class _FlightLegend extends StatelessWidget {
       color: VtColors.panelBackgroundSubtle,
       bordered: false,
       child: Text(
-        'W/S Schub · A/D Drehen · Leertaste Werkzeug · F Feuer · R Rakete · T Raketentyp · G Drohnen · E Andocken/Landen/Route/Reparieren · M Karte · J Sprung · B Bauen · P Scan · H Tutorial · Esc',
+        'W/S Schub · A/D Drehen · Leertaste Werkzeug · F Feuer · R Rakete · T Raketentyp · G Drohnen · E Andocken/Landen/Route/Reparieren · M Karte · J Sprung · B Bauen · P Scan · O Kolonien · H Tutorial · Esc',
         style: TextStyle(color: VtColors.textSecondary, fontSize: 11),
         textAlign: TextAlign.center,
       ),
@@ -384,7 +397,7 @@ class _FlightLegend extends StatelessWidget {
   }
 }
 
-enum _HudAction { build, scan }
+enum _HudAction { build, scan, colonies }
 
 /// Kleiner Knopf links oben in der Flugszene (Bauen, Scan).
 class _HudButton extends StatelessWidget {
@@ -403,6 +416,7 @@ class _HudButton extends StatelessWidget {
         onTap: switch (action) {
           _HudAction.build => game.toggleSpaceBuild,
           _HudAction.scan => game.togglePlanetScan,
+          _HudAction.colonies => game.toggleColonyStatus,
         },
         child: Row(
           mainAxisSize: MainAxisSize.min,

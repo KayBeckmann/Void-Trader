@@ -41,6 +41,13 @@ abstract final class ColonyBalance {
   /// ob die Station im Allianz-Raum liegt, prüft die Spielschicht).
   static bool sellsKit(StationRole? role) => role == StationRole.shipyard;
 
+  /// Gebäude, die eine Kolonie erst ab einer Stufe bauen darf (Index in
+  /// [colonyStages]): Markt ab Siedlung, Werft ab Kolonie (Etappe 4).
+  static const Map<BuildingType, int> buildingStage = {
+    BuildingType.market: 1,
+    BuildingType.shipyard: 2,
+  };
+
   // --- Siedler (Etappe 2) ---------------------------------------------------
 
   /// Handgeld je angeworbenem Siedler.

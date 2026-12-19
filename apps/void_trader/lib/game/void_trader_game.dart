@@ -32,6 +32,7 @@ import 'tile_sprite_map_component.dart';
 import 'tutorial_marker_component.dart';
 
 part 'parts/colony.dart';
+part 'parts/colony_balance.dart';
 part 'parts/colony_needs.dart';
 part 'parts/colony_settlers.dart';
 part 'parts/daily_life.dart';
@@ -402,6 +403,9 @@ class VoidTraderGame extends FlameGame
   /// Kolonie-Übersicht offen (Taste O, Etappe 3).
   final ValueNotifier<bool> showColonyStatus = ValueNotifier(false);
 
+  /// Uhrzeit (0 … 1) beim Nachrechnen abwesender Kolonien, sonst `null`.
+  double? _virtualTimeOfDay;
+
 
   /// Ausrüstung des Schiffs: Rumpf und Module (siehe [VoidTraderOutfitting]).
   ShipLoadout loadout = ShipLoadout.starter();
@@ -653,6 +657,13 @@ class VoidTraderGame extends FlameGame
     }
 
     for (final settlement in settlements.values.toList()) {
+      // Abwesende Kolonien laufen nicht mit, sie werden nachgerechnet
+      // (Kolonie Etappe 4: Bilanz-Simulation).
+      final absent = _absentColony(settlement);
+      if (absent != null) {
+        absent.pendingSeconds += dt;
+        continue;
+      }
       _inSite(settlement, () => _tickSettlement(settlement, dt));
     }
     _tickFreighters(dt);
@@ -1818,6 +1829,8 @@ class VoidTraderGame extends FlameGame
       toggleSpaceBuild();
     } else if (key == LogicalKeyboardKey.keyP) {
       togglePlanetScan();
+    } else if (key == LogicalKeyboardKey.keyO) {
+      toggleColonyStatus();
     } else if (key == LogicalKeyboardKey.escape) {
       if (planetScan.value != null) {
         planetScan.value = null;
@@ -1931,7 +1944,7 @@ class VoidTraderGame extends FlameGame
       feedbackMessage.value = 'So weit draußen kann nicht gebaut werden — die Landezone endet hier.';
       return false;
     }
-    final restriction = colonyBuildRestriction(tile, type);
+    final restriction = colonyBuildRestriction(tile, type) ?? colonyStageRestriction(type);
     if (restriction != null) {
       feedbackMessage.value = restriction;
       return false;
