@@ -35,6 +35,11 @@ class World {
   /// Kolonie-Welten bekommen das Klima ihrer Planetenart.
   final PlanetClimate climate;
 
+  /// Wo auf dem Planeten die Kachel (0, 0) liegt (Standortwahl einer
+  /// Kolonie, 19.12.2026): Gelände und Pole sind um [origin] verschoben,
+  /// Startzone und Landeplatz bleiben bei (0, 0).
+  final ({int x, int y}) origin;
+
   final Map<ChunkCoord, Chunk> _chunks = {};
 
   /// Platzierte Gebäude (Roadmap Phase 4), sparse statt chunk-gebunden —
@@ -146,25 +151,27 @@ class World {
   /// Breite des bewohnbaren Gürtels einer Standard-Planetenwelt (|y| darunter).
   static const int planetPolarLatitude = 300;
 
-  World(this.seed, {this.wrapWidth, this.polarLatitude, this.climate = PlanetClimate.temperate}) {
+  World(this.seed, {this.wrapWidth, this.polarLatitude, this.climate = PlanetClimate.temperate, this.origin = (x: 0, y: 0)}) {
     final period = wrapWidth;
-    _heightNoise = NoiseField(seed: seed ^ _heightChannel, scale: 40, periodX: period);
-    _moistureNoise = NoiseField(seed: seed ^ _moistureChannel, scale: 28, periodX: period);
-    _temperatureNoise = NoiseField(seed: seed ^ _temperatureChannel, scale: 60, periodX: period);
-    _caveEntranceNoise = NoiseField(seed: seed ^ _caveEntranceChannel, scale: 8, periodX: period);
-    _caveOpennessNoise = NoiseField(seed: seed ^ _caveOpennessChannel, scale: 10, periodX: period);
-    _oreNoise = NoiseField(seed: seed ^ _oreChannel, scale: 6, periodX: period);
-    _coalNoise = NoiseField(seed: seed ^ _coalChannel, scale: 7, periodX: period);
+    NoiseField field(int channel, double scale) =>
+        NoiseField(seed: seed ^ channel, scale: scale, periodX: period, offsetX: origin.x, offsetY: origin.y);
+    _heightNoise = field(_heightChannel, 40);
+    _moistureNoise = field(_moistureChannel, 28);
+    _temperatureNoise = field(_temperatureChannel, 60);
+    _caveEntranceNoise = field(_caveEntranceChannel, 8);
+    _caveOpennessNoise = field(_caveOpennessChannel, 10);
+    _oreNoise = field(_oreChannel, 6);
+    _coalNoise = field(_coalChannel, 7);
     // scale klein (2): Wachstums-Chancen sollen sich zwischen benachbarten
     // Kandidat-Tiles UND zwischen aufeinanderfolgenden Ticks (siehe
     // zOffset in stepForestGrowth) deutlich unterscheiden, statt großer
     // glatter Flächen wie bei den Biom-Karten.
-    _forestGrowthNoise = NoiseField(seed: seed ^ _forestGrowthChannel, scale: 2, periodX: period);
+    _forestGrowthNoise = field(_forestGrowthChannel, 2);
   }
 
   /// Eine Standard-Planetenwelt: umlaufend in Ost-West-Richtung, mit Polen.
-  factory World.planet(int seed, {PlanetClimate climate = PlanetClimate.temperate}) =>
-      World(seed, wrapWidth: planetCircumference, polarLatitude: planetPolarLatitude, climate: climate);
+  factory World.planet(int seed, {PlanetClimate climate = PlanetClimate.temperate, ({int x, int y}) origin = (x: 0, y: 0)}) =>
+      World(seed, wrapWidth: planetCircumference, polarLatitude: planetPolarLatitude, climate: climate, origin: origin);
 
   /// Kacheltyp der Oberfläche, wie ihn die Generierung anlegt — ohne einen
   /// Chunk zu erzeugen und ohne spätere Änderungen (Abbau, Bauten). Für die
@@ -187,8 +194,11 @@ class World {
   /// Ob (|y|) im Polareis liegt.
   bool isPolar(int worldY) {
     final latitude = polarLatitude;
-    return latitude != null && worldY.abs() >= latitude;
+    return latitude != null && latitudeOf(worldY).abs() >= latitude;
   }
+
+  /// Abstand der Zeile [worldY] vom Äquator (mit Vorzeichen, samt [origin]).
+  int latitudeOf(int worldY) => worldY + origin.y;
 
   static const Tile _polarIce = Tile(TileType.rockWall);
 
