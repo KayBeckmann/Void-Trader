@@ -520,7 +520,7 @@ class TileSpriteMapComponent extends PositionComponent {
   /// nur Eis und Eisbrocken. `true`, wenn die Kachel damit fertig ist.
   bool _renderPolar(Canvas canvas, int x, int y, int z) {
     final latitude = gameWorld.polarLatitude;
-    if (latitude == null || z != vt_world.ZLevel.surface || y.abs() < latitude - polarSnowBand) return false;
+    if (latitude == null || z != vt_world.ZLevel.surface || gameWorld.latitudeOf(y).abs() < latitude - polarSnowBand) return false;
     final px = x * tileSize;
     final py = y * tileSize;
     final variant = variantFor(gameWorld.wrapX(x), y);

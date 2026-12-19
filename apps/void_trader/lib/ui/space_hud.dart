@@ -146,6 +146,8 @@ class SpaceHud extends StatelessWidget {
                               _ => null,
                             },
                             onBuyBack: () => game.buyBackColony(survey.body),
+                            onSelectSite: game.selectColonySite,
+                            onNextSite: game.nextColonySite,
                             onPlunder: switch (game.foreignRuins[survey.body.id]) {
                               final ruin? when !ruin.plundered => () => game.plunderForeignRuin(survey.body),
                               _ => null,

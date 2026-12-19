@@ -15,7 +15,18 @@ class ForeignRuin {
   /// Schon geplündert (von diesem Spieler).
   bool plundered;
 
-  ForeignRuin({required this.ownerId, required this.bodyId, required this.systemId, required this.name, required this.loot, this.plundered = false});
+  /// Standort auf dem Planeten (wie [ColonyRecord.site]).
+  final ({int x, int y}) site;
+
+  ForeignRuin({
+    required this.ownerId,
+    required this.bodyId,
+    required this.systemId,
+    required this.name,
+    required this.loot,
+    this.plundered = false,
+    this.site = (x: 0, y: 0),
+  });
 
   Map<String, Object?> toJson() => {
     'owner': ownerId,
@@ -24,6 +35,7 @@ class ForeignRuin {
     'name': name,
     'loot': {for (final e in loot.entries) e.key.name: e.value},
     'plundered': plundered,
+    'site': [site.x, site.y],
   };
 
   static ForeignRuin fromJson(Map<String, dynamic> json) => ForeignRuin(
@@ -36,6 +48,10 @@ class ForeignRuin {
         ?Resource.values.where((r) => r.name == e.key).firstOrNull: (e.value as num).toInt(),
     },
     plundered: json['plundered'] == true,
+    site: switch (json['site']) {
+      [final num x, final num y] => (x: x.toInt(), y: y.toInt()),
+      _ => (x: 0, y: 0),
+    },
   );
 }
 
@@ -100,6 +116,7 @@ extension VoidTraderColonyRuins on VoidTraderGame {
           systemId: record.systemId,
           name: record.name,
           loot: _ruinLoot(record),
+          site: record.site,
         ).toJson(),
   ];
 

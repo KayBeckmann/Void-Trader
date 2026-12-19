@@ -58,8 +58,23 @@ void main() {
 
       game.ship.cargo.add(Resource.colonyKit, 1);
       await tester.pumpWidget(MaterialApp(home: Scaffold(backgroundColor: Colors.black, body: SpaceHud(game: game))));
+      // Standortwahl: Tipp auf die Karte, dann der erste Vorschlag.
+      expect(find.textContaining('Gewählter Standort'), findsOneWidget);
+      final map = find.byKey(const ValueKey('planet-map'));
+      await tester.tapAt(tester.getTopLeft(map) + Offset(tester.getSize(map).width * 0.25, tester.getSize(map).height * 0.6));
+      await tester.pump();
+      final tapped = game.planetScan.value!.site;
+      expect(tapped.x, lessThan(0));
+      expect(tapped.y, greaterThan(0));
+      await tester.tap(find.byKey(const ValueKey('next-site')));
+      await tester.pump();
+      final chosen = game.planetScan.value!.site;
+      expect(chosen, game.planetScan.value!.suggestions.first);
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.byKey(const ValueKey('found-colony')));
       await tester.tap(find.byKey(const ValueKey('found-colony')));
       expect(game.isColony(body.id), isTrue);
+      expect(game.colonies[body.id]!.site, chosen);
       expect(tester.takeException(), isNull);
     });
 

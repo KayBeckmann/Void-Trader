@@ -25,6 +25,10 @@ class PlanetScanPanel extends StatelessWidget {
   final ({String occupier, int ransom})? occupation;
   final VoidCallback? onBuyBack;
 
+  /// Standortwahl (19.12.2026): Tipp auf die Karte bzw. nächster Vorschlag.
+  final void Function(({int x, int y}) site)? onSelectSite;
+  final VoidCallback? onNextSite;
+
   const PlanetScanPanel({
     super.key,
     required this.survey,
@@ -34,12 +38,15 @@ class PlanetScanPanel extends StatelessWidget {
     this.occupation,
     this.onBuyBack,
     this.onPlunder,
+    this.onSelectSite,
+    this.onNextSite,
   });
 
   @override
   Widget build(BuildContext context) {
     final body = survey.body;
     final canFound = survey.canFound && foundingBlocker == null;
+    final choosable = survey.canFound && !survey.siteFixed && onSelectSite != null;
     String percent(double value) => '${(value * 100).round()} %';
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 560),
@@ -69,10 +76,45 @@ class PlanetScanPanel extends StatelessWidget {
               const SizedBox(height: 6),
               AspectRatio(
                 aspectRatio: survey.mapWidth / survey.mapHeight,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(VtRadii.chip),
-                  child: CustomPaint(painter: PlanetMapPainter(survey)),
+                child: LayoutBuilder(
+                  builder: (context, box) => GestureDetector(
+                    key: const ValueKey('planet-map'),
+                    onTapDown: choosable
+                        ? (details) {
+                            final col = (details.localPosition.dx / box.maxWidth * survey.mapWidth).floor().clamp(0, survey.mapWidth - 1);
+                            final row = (details.localPosition.dy / box.maxHeight * survey.mapHeight).floor().clamp(0, survey.mapHeight - 1);
+                            onSelectSite!(PlanetSurvey.siteAt(col, row));
+                          }
+                        : null,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(VtRadii.chip),
+                      child: CustomPaint(painter: PlanetMapPainter(survey), size: Size(box.maxWidth, box.maxHeight)),
+                    ),
+                  ),
                 ),
+              ),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${survey.siteFixed ? 'Standort' : 'Gewählter Standort'} ${PlanetSurvey.coordinatesLabel(survey.site)}: ${survey.siteReport.label(survey.biome)}'
+                      '${choosable ? ' — Tipp auf die Karte wählt einen anderen.' : ''}',
+                      style: const TextStyle(color: VtColors.textSecondary, fontSize: 12),
+                    ),
+                  ),
+                  if (choosable && survey.suggestions.isNotEmpty && onNextSite != null)
+                    InkWell(
+                      key: const ValueKey('next-site'),
+                      onTap: onNextSite,
+                      borderRadius: BorderRadius.circular(VtRadii.chip),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(color: const Color(0x335FD1FF), borderRadius: BorderRadius.circular(VtRadii.chip)),
+                        child: const Text('Vorschlag [N]', style: TextStyle(color: VtColors.textPrimary, fontSize: 12)),
+                      ),
+                    ),
+                ],
               ),
               const SizedBox(height: 6),
               Wrap(
@@ -186,7 +228,7 @@ class _Fact extends StatelessWidget {
 }
 
 /// Zeichnet die Planetenkarte: eine Zelle je abgetasteter Kachel, Farben je
-/// Biom, ein Kreuz in der Mitte für den Landeplatz.
+/// Biom, Ringe für vorgeschlagene Standorte, ein Kreuz für den gewählten.
 class PlanetMapPainter extends CustomPainter {
   final PlanetSurvey survey;
 
@@ -217,8 +259,20 @@ class PlanetMapPainter extends CustomPainter {
         canvas.drawRect(Rect.fromLTWH(col * cellW, row * cellH, cellW + 0.5, cellH + 0.5), paint);
       }
     }
-    // Landeplatz der Kolonie: Mitte der Karte (Äquator, Länge 0).
-    final center = Offset(size.width / 2, size.height / 2);
+    Offset centerOf(({int x, int y}) site) {
+      final cell = survey.cellOf(site);
+      return Offset((cell.col + 0.5) * cellW, (cell.row + 0.5) * cellH);
+    }
+
+    final hint = Paint()
+      ..color = VtColors.accentCyan
+      ..strokeWidth = 1.5
+      ..style = PaintingStyle.stroke;
+    for (final site in survey.suggestions) {
+      if (site != survey.site) canvas.drawCircle(centerOf(site), 5, hint);
+    }
+    // Landeplatz der Kolonie am gewählten Standort.
+    final center = centerOf(survey.site);
     final marker = Paint()
       ..color = VtColors.accentAmber
       ..strokeWidth = 2
