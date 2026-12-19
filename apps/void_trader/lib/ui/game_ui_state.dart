@@ -167,6 +167,7 @@ class GameUiState {
       droneDeliveries: game.research.stat(StatId.droneDeliveries),
       shipAssembled: game.shipAssembled,
       launched: game.launched,
+      colonies: game.colonies.length,
       readyToResearch: [
         for (final id in TechId.values)
           if (game.research.status(id) == TechStatus.ready) id,

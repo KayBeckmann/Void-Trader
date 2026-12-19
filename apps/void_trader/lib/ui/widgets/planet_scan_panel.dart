@@ -3,6 +3,7 @@ import 'package:vt_content/vt_content.dart';
 import 'package:vt_world/vt_world.dart' as vt_world;
 
 import '../../game/void_trader_game.dart';
+import '../biome_palette.dart';
 import '../design_tokens.dart';
 import 'hud_panel.dart';
 
@@ -68,7 +69,7 @@ class PlanetScanPanel extends StatelessWidget {
                   _Fact(label: 'Erz', value: PlanetSurvey.richnessLabel(survey.richness)),
                   _Fact(label: VoidTraderGame.resourceLabel(survey.secondary), value: PlanetSurvey.richnessLabel(survey.richness)),
                   _Fact(label: 'Wasser', value: percent(survey.water)),
-                  _Fact(label: survey.biome == 'desert' ? 'Bewuchs' : 'Wald', value: percent(survey.forest)),
+                  _Fact(label: survey.biome == 'terran' ? 'Wald' : 'Bewuchs', value: percent(survey.forest)),
                   _Fact(label: 'Fels', value: percent(survey.rock)),
                 ],
               ),
@@ -140,24 +141,12 @@ class PlanetMapPainter extends CustomPainter {
   PlanetMapPainter(this.survey);
 
   static Color colorFor(String biome, vt_world.TileType type) {
-    final ground = switch (biome) {
-      'desert' => const Color(0xFFD8B26A),
-      'ice' => const Color(0xFFDCEBF2),
-      'volcanic' => const Color(0xFF4A3F3C),
-      'rocky' => const Color(0xFF8C7F70),
-      _ => const Color(0xFF5E9E4A),
-    };
+    final ground = BiomePalette.ground(biome);
     return switch (type) {
-      vt_world.TileType.water => biome == 'ice' ? const Color(0xFF9FD3E8) : (biome == 'volcanic' ? const Color(0xFFE0602A) : const Color(0xFF3B6FB0)),
-      vt_world.TileType.forest => switch (biome) {
-        'desert' => const Color(0xFF8E9A4E),
-        'ice' => const Color(0xFF7FA5A0),
-        'volcanic' => const Color(0xFF2B2624),
-        'rocky' => const Color(0xFF6E6A62),
-        _ => const Color(0xFF2F6B32),
-      },
+      vt_world.TileType.water => BiomePalette.water(biome),
+      vt_world.TileType.forest => BiomePalette.growth(biome),
       vt_world.TileType.dirt || vt_world.TileType.path || vt_world.TileType.farmland => Color.lerp(ground, const Color(0xFF6B4E2E), 0.35)!,
-      vt_world.TileType.stone || vt_world.TileType.ore || vt_world.TileType.coal => const Color(0xFF7D7D85),
+      vt_world.TileType.stone || vt_world.TileType.ore || vt_world.TileType.coal => BiomePalette.rock,
       vt_world.TileType.slope => Color.lerp(ground, Colors.white, 0.25)!,
       vt_world.TileType.caveEntrance => const Color(0xFF1A1A1A),
       vt_world.TileType.rockWall || vt_world.TileType.empty => const Color(0xFFF2F6FA),

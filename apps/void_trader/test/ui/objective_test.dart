@@ -60,11 +60,27 @@ void main() {
       expect(journey.objectives.last.description, contains('Werkbank'));
     });
 
-    test('nach dem Start ist die Reise geschafft, die eigene Kolonie kommt später', () {
+    test('nach dem Start ist die Reise geschafft, als Nächstes kommt die eigene Kolonie', () {
       final journey = build(launched: true);
       expect(journey.title, 'Void Trader');
       expect(journey.objectives.first.isComplete, isTrue);
-      expect(journey.objectives.last.description, contains('neuen Welt'));
+      expect(journey.objectives.last.description, contains('Kolonie'));
+      expect(journey.objectives.last.isComplete, isFalse);
+      final founded = buildJourneyObjectives(
+        researched: const {},
+        labLevel: 3,
+        questsCompleted: 0,
+        foodEverHarvested: false,
+        storedInStorage: false,
+        built: const {},
+        droneCount: 0,
+        droneDeliveries: 0,
+        shipAssembled: true,
+        launched: true,
+        readyToResearch: const [],
+        colonies: 1,
+      );
+      expect(founded.objectives.last.isComplete, isTrue);
     });
   });
 }

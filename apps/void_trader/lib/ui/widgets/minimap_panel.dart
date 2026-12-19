@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:vt_world/vt_world.dart' as vt_world;
 
+import '../biome_palette.dart';
 import '../design_tokens.dart';
 import '../minimap_data.dart';
 
@@ -21,12 +22,17 @@ class MinimapPanel extends StatelessWidget {
 
   final double size;
 
+  /// Biom der Welt (Landezone, Kolonie) für Boden- und Bewuchsfarben,
+  /// `null` auf der Heimatwelt.
+  final String? biome;
+
   const MinimapPanel({
     super.key,
     required this.grid,
     required this.facingX,
     required this.facingY,
     this.size = 190,
+    this.biome,
   });
 
   @override
@@ -41,7 +47,7 @@ class MinimapPanel extends StatelessWidget {
         border: Border.all(color: VtColors.panelBorder),
       ),
       child: CustomPaint(
-        painter: _MinimapPainter(grid: grid, facingX: facingX, facingY: facingY),
+        painter: _MinimapPainter(grid: grid, facingX: facingX, facingY: facingY, biome: biome),
       ),
     );
   }
@@ -51,8 +57,9 @@ class _MinimapPainter extends CustomPainter {
   final List<List<MinimapCell>> grid;
   final double facingX;
   final double facingY;
+  final String? biome;
 
-  _MinimapPainter({required this.grid, required this.facingX, required this.facingY});
+  _MinimapPainter({required this.grid, required this.facingX, required this.facingY, this.biome});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -110,9 +117,9 @@ class _MinimapPainter extends CustomPainter {
   Color _colorFor(MinimapCell cell) {
     final base = switch (cell.terrain) {
       MinimapTerrain.unknown => const Color(0xFF05070A),
-      MinimapTerrain.water => const Color(0xFF2196F3),
-      MinimapTerrain.land => const Color(0xFF4CAF50),
-      MinimapTerrain.forest => const Color(0xFF1B5E20),
+      MinimapTerrain.water => biome == null ? const Color(0xFF2196F3) : BiomePalette.water(biome),
+      MinimapTerrain.land => biome == null ? const Color(0xFF4CAF50) : BiomePalette.ground(biome),
+      MinimapTerrain.forest => biome == null ? const Color(0xFF1B5E20) : BiomePalette.growth(biome),
       MinimapTerrain.rock => const Color(0xFF8D8D8D),
       MinimapTerrain.building => VtColors.accentAmber,
     };
@@ -127,6 +134,7 @@ class _MinimapPainter extends CustomPainter {
   bool shouldRepaint(covariant _MinimapPainter oldDelegate) {
     return oldDelegate.grid != grid ||
         oldDelegate.facingX != facingX ||
-        oldDelegate.facingY != facingY;
+        oldDelegate.facingY != facingY ||
+        oldDelegate.biome != biome;
   }
 }
