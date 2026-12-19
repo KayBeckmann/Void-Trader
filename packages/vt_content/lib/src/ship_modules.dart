@@ -50,6 +50,10 @@ enum ModuleKind {
   /// Sprungantrieb: springt ohne Tor in ein nahes System (Roadmap Galaxie,
   /// Etappe 4).
   jumpDrive,
+
+  /// Passagiermodul im Frachtslot: Kojen für Siedler (Roadmap Kolonie
+  /// 19.12.2026, Etappe 2).
+  passengerCabin,
 }
 
 /// Ein Schiffsmodul. Nur die Werte, die zu [kind] passen, sind gesetzt;
@@ -82,6 +86,9 @@ class ShipModule {
 
   // Frachtraum
   final int cargo;
+
+  // Passagiermodul: Kojen für Siedler.
+  final int berths;
 
   // Radar
   final double radarRange;
@@ -127,6 +134,7 @@ class ShipModule {
     this.acceleration = 0,
     this.turnRate = 0,
     this.cargo = 0,
+    this.berths = 0,
     this.radarRange = 0,
     this.radarDetail = 0,
     this.toolInterval = 0,
@@ -147,7 +155,7 @@ class ShipModule {
   SlotType get slot => switch (kind) {
     ModuleKind.energyCore => SlotType.core,
     ModuleKind.engine => SlotType.engine,
-    ModuleKind.cargoHold => SlotType.cargo,
+    ModuleKind.cargoHold || ModuleKind.passengerCabin => SlotType.cargo,
     ModuleKind.radar => SlotType.sensor,
     ModuleKind.miningLaser || ModuleKind.gasCollector || ModuleKind.jumpDrive => SlotType.tool,
     ModuleKind.shield || ModuleKind.armor => SlotType.defense,
@@ -170,6 +178,7 @@ class ShipModule {
         ModuleKind.energyCore => '+$power Energie',
         ModuleKind.engine => '${maxSpeed.round()} m/s, Wendigkeit ${_de(turnRate)}',
         ModuleKind.cargoHold => '$cargo Fracht',
+        ModuleKind.passengerCabin => '$berths Kojen für Siedler',
         ModuleKind.radar => 'Reichweite ${_de(radarRange / 1000)} km, ${radarDetailLabel(radarDetail)}',
         ModuleKind.miningLaser => '${_de(1 / toolInterval)} Einh./s, ${toolRange.round()} m',
         ModuleKind.gasCollector => '${_de(1 / toolInterval)} Gas/s am Gasriesen',
@@ -303,6 +312,9 @@ const List<ShipModule> shipModules = [
   ),
   ShipModule(id: 'cargo_m1', name: 'Frachtraum', kind: ModuleKind.cargoHold, size: ModuleSize.m, cargo: 55, price: 800, soldAt: {_kepler}),
   ShipModule(id: 'cargo_m2', name: 'Frachtraum', kind: ModuleKind.cargoHold, size: ModuleSize.m, tier: 2, cargo: 75, price: 1600),
+  // Passagiermodule (Kolonie Etappe 2): im Frachtslot statt Laderaum.
+  ShipModule(id: 'cabin_s1', name: 'Passagiermodul', kind: ModuleKind.passengerCabin, size: ModuleSize.s, power: -1, berths: 6, price: 300),
+  ShipModule(id: 'cabin_m1', name: 'Passagiermodul', kind: ModuleKind.passengerCabin, size: ModuleSize.m, power: -2, berths: 16, price: 950),
   // Radar
   ShipModule(
     id: 'radar_s1',
