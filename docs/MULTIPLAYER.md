@@ -64,3 +64,26 @@ Offen, bevor ein Server entsteht:
   braucht es Lieferungen als eigene Ereignisse statt eines `missing`-Stands.
 - Markt und Wirtschaft sind lokal; Preise reagieren nicht auf andere
   Spieler.
+
+## Ruinen verlorener Kolonien (Roadmap Kolonie, Etappe 9)
+
+Verlorene Kolonien, die nicht übernommen wurden, sind Ruinen. Sie werden
+als eigener Datensatz abgeglichen (`ForeignRuin`, `parts/colony_ruins.dart`):
+
+| Feld | Bedeutung |
+|---|---|
+| `owner` | Spieler-ID der verlorenen Kolonie |
+| `body`, `system` | Himmelskörper und System |
+| `name` | Name der Kolonie |
+| `loot` | plünderbarer Rest (halber Lagerbestand beim Export) |
+| `plundered` | nur lokal: schon geplündert |
+
+- **Hochladen:** `exportColonyRuins()` liefert die eigenen Ruinen.
+- **Herunterladen:** `importColonyRuins(json)` übernimmt fremde Ruinen;
+  eigene und solche auf eigenen Kolonien werden übergangen, ein schon
+  geplünderter Stand bleibt geplündert.
+- Im Spiel: Planetenscan zeigt „Ruine eines anderen Spielers“, plündern
+  (einmal, in Landeweite) oder mit einem Kolonie-Kit übernehmen.
+
+Offen für den Server: Wer zuerst übernimmt, gewinnt; die Ruine müsste dann
+für alle anderen verschwinden.

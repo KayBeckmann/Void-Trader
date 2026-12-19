@@ -400,6 +400,15 @@ Roadmap_Kolonie_2026-12-19.
   (`wishDays`). Die Verwaltung wünscht sich etwas, sobald ihre Aufträge
   erledigt sind. Figuren liegen in `colonyFigures` unter der Körper-ID
   (Verwaltung) bzw. `<Körper>/<Rolle>`.
+- **Ruinen** (Etappe 9, `parts/colony_ruins.dart`, `AncientRuins`): Etwa
+  30 % der Planeten und Monde in freien und unerkundeten Systemen tragen
+  eine alte Ruine (`hasAncientRuin`, fest je Körper), die beim Erzeugen
+  von Landezone bzw. Kolonie-Welt an `AncientRuins.anchor` steht. Einmal
+  erforschen (`exploredRuins`) bringt Fundstücke und ein Fragment
+  (`StatId.ancientFragments`); Fragmente sind die Meilensteine des Zweigs
+  Altertum (Alte Baukunst, Alte Heilkunst, Alte Bergbautechnik). Ruinen
+  anderer Spieler (`ForeignRuin`, siehe `docs/MULTIPLAYER.md`) lassen sich
+  im Scan plündern oder mit einem Kit übernehmen.
 - **Spielstand v5**: `colonies` (Kolonien und Zuweisung) wird vor den
   Siedlungen geladen, damit Kolonie-Körper ihren ganzen Planeten statt
   einer Landezone bekommen; v3/v4 laden weiter.
