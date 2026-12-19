@@ -9,6 +9,7 @@ import 'widgets/touch_flight_controls.dart';
 import 'tool_mode.dart';
 import 'widgets/build_menu.dart';
 import 'widgets/building_panel_view.dart';
+import 'widgets/colony_status_panel.dart';
 import 'widgets/dialog_panel.dart';
 import 'widgets/feedback_toast.dart';
 import 'widgets/hud_panel.dart';
@@ -60,6 +61,7 @@ class GameHud extends StatelessWidget {
         game.openBuilding,
         game.dialog,
         game.tutorialRevision,
+        game.showColonyStatus,
         touchInputSeen,
       ]),
       builder: (context, _) {
@@ -179,6 +181,39 @@ class GameHud extends StatelessWidget {
                         ),
                       ),
                     ],
+                    // Kolonie-Übersicht (Kolonie Etappe 3): in Kolonien statt
+                    // des Tutorials links oben.
+                    if (game.colonyStatus case final colony?)
+                      Positioned(
+                        top: HudLayout.leftColumnTop,
+                        left: 0,
+                        child: game.showColonyStatus.value
+                            ? ConstrainedBox(
+                                constraints: BoxConstraints(maxHeight: panelMaxHeight, maxWidth: constraints.maxWidth),
+                                child: SingleChildScrollView(child: ColonyStatusPanel(state: colony, onClose: game.toggleColonyStatus)),
+                              )
+                            : HudPanel(
+                                child: InkWell(
+                                  key: const ValueKey('colony-status-open'),
+                                  onTap: game.toggleColonyStatus,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.holiday_village_outlined,
+                                        size: 16,
+                                        color: colony.unrest > 0 || colony.needs.any((n) => n.met == false) ? VtColors.accentRed : VtColors.accentGreen,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        '${colony.stage} · ${colony.population} Siedler · ${colony.satisfaction.round()} % [O]',
+                                        style: const TextStyle(color: VtColors.textPrimary, fontSize: 12, fontWeight: FontWeight.bold),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                      ),
                     if (state.tutorialStep != null)
                       Positioned(
                         top: HudLayout.leftColumnTop,
@@ -377,7 +412,7 @@ class _ControlsLegend extends StatelessWidget {
     bordered: false,
     child: Text(
       'WASD Laufen · E/Klick Benutzen & Reden · Leertaste Abbauen · '
-      'N Acker · Q Essen · Z Schlafen (Hütte) · K Tech-Tree · H Tutorial · +/−/Mausrad Zoom · Esc Schließen',
+      'N Acker · Q Essen · Z Schlafen (Hütte) · K Tech-Tree · O Kolonie · H Tutorial · +/−/Mausrad Zoom · Esc Schließen',
       style: TextStyle(color: VtColors.textSecondary, fontSize: 11),
       textAlign: TextAlign.center,
     ),

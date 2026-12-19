@@ -22,6 +22,39 @@ class ColonyRecord {
   /// Nächster Auftrag der Verwaltung (Index in [colonyTasks]).
   int taskIndex;
 
+  // --- Bedürfnisse und Stufen (Etappe 3) ---
+
+  /// Erreichte Stufe (Index in [colonyStages]).
+  int stage;
+
+  /// Zufriedenheit 0 … 100.
+  double satisfaction;
+
+  /// Tage am Stück, an denen alle Bedürfnisse erfüllt waren.
+  int satisfiedStreak;
+
+  /// Laufender Mangel: Bedürfnis → Tag der ersten Funkmeldung.
+  final Map<ColonyNeed, int> shortages;
+
+  /// Ergebnis des letzten Tages je Bedürfnis (für die Anzeige).
+  final Map<ColonyNeed, bool> lastNeeds;
+
+  /// Kranke Siedler (arbeiten nicht).
+  int sick;
+
+  /// Tage mit Unruhen (Streik) seit Ablauf der Frist.
+  int unrest;
+
+  /// Tage seit dem letzten natürlichen Zuwachs.
+  int growthDays;
+
+  /// Die Kolonie ist aufgegeben worden (Etappe 7: Ruine oder Übernahme).
+  bool lost;
+
+  /// Stromstatistik des laufenden Tages: versorgte und gemessene Sekunden.
+  double poweredSeconds = 0;
+  double sampledSeconds = 0;
+
   ColonyRecord({
     required this.bodyId,
     required this.systemId,
@@ -31,7 +64,20 @@ class ColonyRecord {
     Map<SettlerRole, int>? population,
     this.adminName,
     this.taskIndex = 0,
-  }) : population = population ?? {};
+    this.stage = 0,
+    this.satisfaction = 70,
+    this.satisfiedStreak = 0,
+    Map<ColonyNeed, int>? shortages,
+    Map<ColonyNeed, bool>? lastNeeds,
+    this.sick = 0,
+    this.unrest = 0,
+    this.growthDays = 0,
+    this.lost = false,
+  }) : population = population ?? {},
+       shortages = shortages ?? {},
+       lastNeeds = lastNeeds ?? {};
+
+  ColonyStage get stageInfo => colonyStages[stage.clamp(0, colonyStages.length - 1)];
 
   int get totalPopulation => population.values.fold(0, (sum, n) => sum + n);
 
@@ -44,6 +90,15 @@ class ColonyRecord {
     'population': {for (final e in population.entries) e.key.name: e.value},
     'admin': adminName,
     'task': taskIndex,
+    'stage': stage,
+    'satisfaction': satisfaction,
+    'streak': satisfiedStreak,
+    'shortages': {for (final e in shortages.entries) e.key.name: e.value},
+    'needs': {for (final e in lastNeeds.entries) e.key.name: e.value},
+    'sick': sick,
+    'unrest': unrest,
+    'growth': growthDays,
+    'lost': lost,
   };
 
   static ColonyRecord fromJson(Map<String, dynamic> json) => ColonyRecord(
@@ -58,6 +113,20 @@ class ColonyRecord {
     },
     adminName: json['admin'] as String?,
     taskIndex: (json['task'] as num?)?.toInt() ?? 0,
+    stage: (json['stage'] as num?)?.toInt() ?? 0,
+    satisfaction: (json['satisfaction'] as num?)?.toDouble() ?? 70,
+    satisfiedStreak: (json['streak'] as num?)?.toInt() ?? 0,
+    shortages: {
+      for (final e in (json['shortages'] as Map? ?? const {}).entries)
+        ?ColonyNeed.values.where((n) => n.name == e.key).firstOrNull: (e.value as num).toInt(),
+    },
+    lastNeeds: {
+      for (final e in (json['needs'] as Map? ?? const {}).entries) ?ColonyNeed.values.where((n) => n.name == e.key).firstOrNull: e.value == true,
+    },
+    sick: (json['sick'] as num?)?.toInt() ?? 0,
+    unrest: (json['unrest'] as num?)?.toInt() ?? 0,
+    growthDays: (json['growth'] as num?)?.toInt() ?? 0,
+    lost: json['lost'] == true,
   );
 }
 

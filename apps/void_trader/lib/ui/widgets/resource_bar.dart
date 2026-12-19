@@ -177,6 +177,10 @@ IconData resourceIcon(Resource resource) {
       return Icons.cloud_outlined;
     case Resource.colonyKit:
       return Icons.holiday_village_outlined;
+    case Resource.medicine:
+      return Icons.medical_services_outlined;
+    case Resource.luxury:
+      return Icons.diamond_outlined;
   }
 }
 
@@ -215,5 +219,9 @@ Color resourceColor(Resource resource) {
       return VtColors.accentAmber;
     case Resource.colonyKit:
       return VtColors.accentGreen;
+    case Resource.medicine:
+      return VtColors.accentRed;
+    case Resource.luxury:
+      return VtColors.accentAmber;
   }
 }

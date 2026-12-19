@@ -69,6 +69,13 @@ extension VoidTraderPower on VoidTraderGame {
   static bool _isPowerNode(BuildingType type) =>
       _gridNodes.contains(type) || powerDemand.containsKey(type) || type == BuildingType.cable;
 
+  /// Wie [_isPowerNode]; in Kolonien brauchen auch die Hütten Strom
+  /// (Kolonie Etappe 3: Bedürfnis Strom).
+  bool _isPowerNodeHere(BuildingType type) => _isPowerNode(type) || (type == BuildingType.hut && isColony(_site.id));
+
+  /// Bedarf einer Hütte in einer Kolonie (Licht, Wärme, Recycler).
+  static const double colonyHutDemand = 1;
+
   /// Das Netz des Gebäudes mit Anker [anchor] auf Ebene [z], oder `null`.
   PowerNetwork? networkAt(({int x, int y}) anchor, {int? z}) {
     final index = _networkIndex[(x: anchor.x, y: anchor.y, z: z ?? currentZLevel.value)];
@@ -91,7 +98,7 @@ extension VoidTraderPower on VoidTraderGame {
     final indexOf = <({int x, int y, int z}), int>{};
     for (final z in vt_world.ZLevel.all) {
       for (final building in simulationWorld.buildingsOn(z)) {
-        if (!_isPowerNode(building.type)) continue;
+        if (!_isPowerNodeHere(building.type)) continue;
         final key = (x: building.x, y: building.y, z: z);
         indexOf[key] = nodes.length;
         nodes.add((key: key, type: building.type));
@@ -206,6 +213,7 @@ extension VoidTraderPower on VoidTraderGame {
 
   /// Bedarf eines Verbrauchers, solange er arbeitet.
   double _demandOf(BuildingType type, ({int x, int y}) anchor, int z) {
+    if (type == BuildingType.hut && isColony(_site.id)) return colonyHutDemand;
     final base = powerDemand[type];
     if (base == null) return 0;
     switch (type) {

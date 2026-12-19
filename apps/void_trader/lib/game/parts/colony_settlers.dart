@@ -109,6 +109,10 @@ extension VoidTraderSettlers on VoidTraderGame {
   void _disembarkSettlers(ExpeditionState colony) {
     final record = colonies[colony.body.id];
     if (record == null || passengersAboard <= 0) return;
+    if (record.lost) {
+      feedbackMessage.value = '${record.name} ist aufgegeben — hier bleibt niemand.';
+      return;
+    }
     final free = colonyHousing(colony.settlement) - record.totalPopulation;
     if (free <= 0) {
       _radio(record, 'Wir haben keinen Platz mehr — die $passengersAboard an Bord bleiben, bis eine weitere Hütte steht.');
@@ -149,13 +153,28 @@ extension VoidTraderSettlers on VoidTraderGame {
     if (days <= 0) return;
     for (final record in colonies.values) {
       final settlement = settlements[record.bodyId];
-      if (settlement == null || record.totalPopulation == 0) continue;
-      _inSite(settlement, () => _workColony(record, settlement, days));
+      if (settlement == null || record.lost) continue;
+      _inSite(settlement, () {
+        for (var i = 0; i < days; i++) {
+          final day = currentDay - days + 1 + i;
+          if (record.totalPopulation > 0) _workColony(record, settlement, day);
+          _colonyNeedsDay(record, settlement, day);
+        }
+      });
     }
   }
 
-  void _workColony(ColonyRecord record, Settlement settlement, int days) {
-    final workers = colonyWorkers(record, settlement);
+  /// Wer heute arbeitet: Arbeitsplätze besetzt, ohne Kranke, gemindert
+  /// durch geringe Zufriedenheit, im Streik niemand (Etappe 3).
+  Map<SettlerRole, int> colonyWorkingToday(ColonyRecord record, Settlement settlement) {
+    final population = record.totalPopulation;
+    if (population == 0) return {for (final role in SettlerRole.values) role: 0};
+    final factor = colonyProductivity(record) * (population - record.sick) / population;
+    return {for (final e in colonyWorkers(record, settlement).entries) e.key: (e.value * factor).round()};
+  }
+
+  void _workColony(ColonyRecord record, Settlement settlement, int day) {
+    final workers = colonyWorkingToday(record, settlement);
     final central = storages.values.where((s) => s.central).firstOrNull ?? storages.values.firstOrNull;
     void store(Resource resource, int amount) {
       if (central == null || amount <= 0) return;
@@ -180,18 +199,16 @@ extension VoidTraderSettlers on VoidTraderGame {
       }
     }
 
+    // Bergbau.
     final secondary = settlement.biome == 'volcanic' || settlement.biome == 'terran' || settlement.biome == null ? Resource.coal : Resource.crystal;
-    for (var day = 0; day < days; day++) {
-      // Bergbau.
-      final miners = workers[SettlerRole.miner]!;
-      for (final entry in ColonyBalance.minerDaily.entries) {
-        store(entry.key, entry.value * miners);
-      }
-      store(secondary, (miners + (currentDay + day) % 2) ~/ 2);
+    final miners = workers[SettlerRole.miner]!;
+    for (final entry in ColonyBalance.minerDaily.entries) {
+      store(entry.key, entry.value * miners);
     }
+    store(secondary, (miners + day % 2) ~/ 2);
     // Forschung und Handel.
-    research.points += workers[SettlerRole.scientist]! * ColonyBalance.scientistPointsPerDay * days;
-    inventory.add(Resource.credits, workers[SettlerRole.trader]! * ColonyBalance.traderCreditsPerDay * days);
+    research.points += workers[SettlerRole.scientist]! * ColonyBalance.scientistPointsPerDay;
+    inventory.add(Resource.credits, workers[SettlerRole.trader]! * ColonyBalance.traderCreditsPerDay);
   }
 
   /// Ob die Station bei [anchor] in einer Kolonie von Technik besetzt ist:
@@ -311,9 +328,10 @@ extension VoidTraderSettlers on VoidTraderGame {
 
   /// Einzeilige Lage einer Kolonie: Siedler, Wohnraum, Arbeit.
   String colonyStatusLine(ColonyRecord record, Settlement settlement) {
-    final workers = colonyWorkers(record, settlement);
+    final workers = colonyWorkingToday(record, settlement);
     final working = workers.values.fold(0, (sum, n) => sum + n);
-    return '${record.totalPopulation} Siedler, Wohnraum ${colonyHousing(settlement)}, $working arbeiten';
+    return '${record.stageInfo.name}: ${record.totalPopulation} Siedler, Wohnraum ${colonyHousing(settlement)}, $working arbeiten, '
+        'Zufriedenheit ${record.satisfaction.round()} %${record.shortages.isEmpty ? '' : ' · Mangel: ${record.shortages.keys.map(colonyNeedLabel).join(', ')}'}';
   }
 
   // --- Spielstand ---------------------------------------------------------
