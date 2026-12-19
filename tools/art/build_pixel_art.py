@@ -612,6 +612,78 @@ def build_buildings() -> None:
     dr.polygon([(37, 30), (42, 34), (37, 38)], fill=STONE_LIGHT)
     save(outline(img), "buildings/shipyard.png", "eigen")
 
+    # Kolonie-Gebäude (Roadmap Kolonie, Etappe 5).
+    # Heizung (1×1): Heizkörper mit Rippen und Glut.
+    img = new(T, T)
+    dr = ImageDraw.Draw(img)
+    dr.rectangle((2, 3, 13, 15), fill=STONE_DARK)
+    for x in range(3, 13, 2):
+        dr.line((x, 4, x, 12), fill=ORANGE)
+    dr.rectangle((3, 13, 12, 14), fill=RED)
+    dr.rectangle((6, 0, 9, 3), fill=STONE)
+    save(outline(img), "buildings/heater.png", "eigen")
+
+    # Luftfilter (1×1): Säule mit Lüftergitter.
+    img = new(T, T)
+    dr = ImageDraw.Draw(img)
+    dr.rounded_rectangle((2, 1, 13, 15), radius=3, fill=STONE)
+    dr.ellipse((4, 3, 11, 10), fill=NAVY)
+    dr.line((7, 3, 7, 10), fill=TEAL)
+    dr.line((4, 6, 11, 6), fill=TEAL)
+    dr.rectangle((4, 12, 11, 13), fill=TEAL_DARK)
+    save(outline(img), "buildings/air_filter.png", "eigen")
+
+    # Wasseraufbereitung (2×2): Tank mit Wasser, Filterpatronen und Rohr.
+    img = new(2 * T, 2 * T)
+    dr = ImageDraw.Draw(img)
+    dr.rounded_rectangle((2, 6, 19, 30), radius=5, fill=STONE_LIGHT)
+    dr.rectangle((5, 14, 16, 26), fill=BLUE)
+    dr.line((6, 16, 10, 16), fill=BLUE_LIGHT)
+    for x in (22, 26):
+        dr.rounded_rectangle((x, 10, x + 3, 28), radius=1, fill=WHITE)
+        dr.rectangle((x, 16, x + 3, 18), fill=TEAL)
+    dr.rectangle((14, 3, 28, 5), fill=STONE_DARK)
+    dr.rectangle((26, 3, 28, 10), fill=STONE_DARK)
+    save(outline(img), "buildings/water_purifier.png", "eigen")
+
+    # Hydroponik (2×2): Glashaus mit Pflanzreihen.
+    img = new(2 * T, 2 * T)
+    dr = ImageDraw.Draw(img)
+    dr.rectangle((1, 8, 30, 30), fill=BLUE_LIGHT)
+    dr.polygon([(1, 8), (15, 1), (30, 8)], fill=WHITE)
+    for x in (1, 10, 20, 30):
+        dr.line((x, 8, x, 30), fill=STONE_DARK)
+    for y in (16, 24):
+        dr.rectangle((3, y, 28, y + 3), fill=GRASS_DARK)
+        for x in range(4, 28, 4):
+            dr.rectangle((x, y - 2, x + 1, y), fill=GRASS_LIGHT)
+    save(outline(img), "buildings/hydroponics.png", "eigen")
+
+    # Krankenstation (2×2): helles Haus mit rotem Kreuz.
+    img = new(2 * T, 2 * T)
+    dr = ImageDraw.Draw(img)
+    dr.rectangle((2, 9, 29, 30), fill=WHITE)
+    dr.polygon([(0, 10), (15, 2), (31, 10)], fill=STONE_DARK)
+    dr.rectangle((13, 13, 18, 25), fill=RED)
+    dr.rectangle((9, 17, 22, 21), fill=RED)
+    dr.rectangle((4, 22, 8, 30), fill=STONE)
+    save(outline(img), "buildings/infirmary.png", "eigen")
+
+    # Kernkraftwerk (3×3): Kühlturm mit Dampf und Reaktorkuppel.
+    img = new(3 * T, 3 * T)
+    dr = ImageDraw.Draw(img)
+    dr.rectangle((1, 30, 46, 46), fill=STONE_DARK)
+    dr.polygon([(4, 44), (8, 12), (6, 4), (22, 4), (20, 12), (24, 44)], fill=STONE_LIGHT)
+    dr.line((8, 12, 20, 12), fill=STONE)
+    dr.ellipse((5, 0, 23, 6), fill=WHITE)
+    dr.chord((26, 18, 46, 46), 180, 360, fill=STONE)
+    dr.rectangle((26, 32, 46, 44), fill=STONE)
+    dr.ellipse((32, 24, 40, 32), fill=TEAL)
+    dr.point((36, 28), fill=WHITE)
+    for x in (29, 33, 37, 41):
+        dr.rectangle((x, 37, x + 2, 41), fill=YELLOW)
+    save(outline(img), "buildings/reactor.png", "eigen")
+
     # Raumschiffe (3×3): Wrack beim Dorf und das fertige eigene Schiff.
     for name, damaged in (("wreck", True), ("ship", False)):
         img = new(3 * T, 3 * T)
