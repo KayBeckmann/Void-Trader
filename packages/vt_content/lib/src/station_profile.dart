@@ -103,7 +103,18 @@ StationRole? stationRoleByName(String? name) {
 /// etwas ab, damit sich Handel zwischen Systemen lohnt.
 const Map<StationRole, StationMarket> _roleMarkets = {
   StationRole.trade: StationMarket(
-    sells: {Resource.stone: 4, Resource.wood: 4, Resource.ore: 9, Resource.coal: 6, Resource.food: 5, Resource.ingot: 14, Resource.component: 20, Resource.circuit: 34},
+    sells: {
+      Resource.stone: 4,
+      Resource.wood: 4,
+      Resource.ore: 9,
+      Resource.coal: 6,
+      Resource.food: 5,
+      Resource.ingot: 14,
+      Resource.component: 20,
+      Resource.circuit: 34,
+      Resource.medicine: 22,
+      Resource.luxury: 26,
+    },
     buys: {
       Resource.stone: 2,
       Resource.wood: 2,
@@ -119,18 +130,30 @@ const Map<StationRole, StationMarket> _roleMarkets = {
   ),
   StationRole.mining: StationMarket(
     sells: {Resource.food: 9, Resource.component: 26, Resource.ore: 11, Resource.crystal: 48},
-    buys: {Resource.stone: 3, Resource.ore: 8, Resource.coal: 5, Resource.food: 7, Resource.wood: 4, Resource.ingot: 13, Resource.component: 18, Resource.crystal: 36, Resource.gas: 9},
+    buys: {
+      Resource.stone: 3,
+      Resource.ore: 8,
+      Resource.coal: 5,
+      Resource.food: 7,
+      Resource.wood: 4,
+      Resource.ingot: 13,
+      Resource.component: 18,
+      Resource.crystal: 36,
+      Resource.gas: 9,
+      Resource.medicine: 26,
+      Resource.luxury: 34,
+    },
   ),
   StationRole.shipyard: StationMarket(
     sells: {Resource.ingot: 13, Resource.component: 18, Resource.circuit: 30},
     buys: {Resource.stone: 2, Resource.ore: 6, Resource.coal: 4, Resource.ingot: 10, Resource.crystal: 32, Resource.gas: 7},
   ),
   StationRole.military: StationMarket(
-    sells: {Resource.food: 8, Resource.component: 24},
+    sells: {Resource.food: 8, Resource.component: 24, Resource.medicine: 20},
     buys: {Resource.food: 6, Resource.ingot: 11, Resource.component: 15, Resource.circuit: 26, Resource.crystal: 34},
   ),
   StationRole.research: StationMarket(
-    sells: {Resource.circuit: 28, Resource.crystal: 44},
+    sells: {Resource.circuit: 28, Resource.crystal: 44, Resource.medicine: 16},
     buys: {Resource.ore: 5, Resource.circuit: 24, Resource.crystal: 40, Resource.gas: 10},
   ),
   StationRole.agri: StationMarket(
@@ -139,11 +162,11 @@ const Map<StationRole, StationMarket> _roleMarkets = {
   ),
   StationRole.derelict: StationMarket(
     sells: {Resource.food: 10, Resource.ore: 12, Resource.component: 30},
-    buys: {Resource.stone: 2, Resource.ore: 6, Resource.food: 8, Resource.ingot: 10, Resource.component: 22, Resource.gas: 8},
+    buys: {Resource.stone: 2, Resource.ore: 6, Resource.food: 8, Resource.ingot: 10, Resource.component: 22, Resource.gas: 8, Resource.medicine: 30, Resource.luxury: 38},
   ),
   StationRole.frontier: StationMarket(
     sells: {Resource.food: 8, Resource.ingot: 15, Resource.component: 28, Resource.circuit: 40},
-    buys: {Resource.stone: 3, Resource.ore: 9, Resource.coal: 5, Resource.crystal: 40, Resource.gas: 10, Resource.ingot: 11},
+    buys: {Resource.stone: 3, Resource.ore: 9, Resource.coal: 5, Resource.crystal: 40, Resource.gas: 10, Resource.ingot: 11, Resource.medicine: 28, Resource.luxury: 36},
   ),
 };
 

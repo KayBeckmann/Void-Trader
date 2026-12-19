@@ -24,9 +24,9 @@ void main() {
     });
 
     test('Dorfgebäude sind nicht vom Spieler baubar', () {
+      // Der Brunnen ist seit Kolonie Etappe 3 baubar (Wasser für Siedler).
       for (final type in [
         BuildingType.house,
-        BuildingType.well,
         BuildingType.noticeBoard,
         BuildingType.terminal,
         BuildingType.wreck,
@@ -35,6 +35,7 @@ void main() {
         expect(playerBuildableTypes, isNot(contains(type)));
       }
       expect(playerBuildableTypes, contains(BuildingType.smelter));
+      expect(playerBuildableTypes, contains(BuildingType.well));
     });
   });
 

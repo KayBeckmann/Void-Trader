@@ -78,4 +78,13 @@ enum Resource {
   /// einer Fracht. Gekauft an Allianz-Werften; beim Gründen einer Kolonie
   /// wird es verbraucht.
   colonyKit,
+
+  /// Medizin (Kolonie Etappe 3): Bedarf der Siedlungen ab Stufe Siedlung,
+  /// fehlt sie, werden Siedler krank. Gibt es an Forschungs-, Handels- und
+  /// Garnisonsstationen.
+  medicine,
+
+  /// Luxusgüter (Kolonie Etappe 3): Bedarf ab Stufe Kolonie, an
+  /// Handelsstationen.
+  luxury,
 }

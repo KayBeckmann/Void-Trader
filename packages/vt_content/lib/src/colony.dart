@@ -215,3 +215,177 @@ const List<ColonyTask> colonyTasks = [
 
 /// Namen der Verwaltung je Kolonie (fest je Körper).
 const List<String> colonyAdminNames = ['Ilka Brandt', 'Ravi Okafor', 'Saskia Lind', 'Tomas Weyer', 'Noor Haddad', 'Jelle Vos', 'Mina Sato', 'Pavel Kurz'];
+
+// --- Bedürfnisse und Stufen (Etappe 3) ---------------------------------------
+
+/// Was die Siedler einer Kolonie brauchen (Kay 19.12.2026, Konzept Kolonie:
+/// Stufen mit neuen Bedürfnissen, harte Mangel-Kette).
+enum ColonyNeed {
+  /// 1 Nahrung je Siedler und Tag aus den Lagern der Kolonie.
+  food,
+
+  /// Wasserversorgung (Landekapsel, Brunnen) für alle Siedler.
+  water,
+
+  /// Strom: die Hütten hängen den größten Teil des Tages an einem
+  /// versorgten Netz.
+  power,
+
+  /// Wohnraum (Hütten) für alle Siedler.
+  housing,
+
+  /// Ab Siedlung: Medizin je 10 Siedler und Tag.
+  medicine,
+
+  /// Ab Siedlung: Stein je 5 Siedler und Tag für Instandhaltung.
+  buildingMaterial,
+
+  /// Ab Kolonie: Bauteile je 10 Siedler und Tag als Ersatzteile.
+  spareParts,
+
+  /// Ab Kolonie: Luxusgüter je 20 Siedler (Stadt: je 10) und Tag.
+  luxury,
+}
+
+String colonyNeedLabel(ColonyNeed need) => switch (need) {
+  ColonyNeed.food => 'Nahrung',
+  ColonyNeed.water => 'Wasser',
+  ColonyNeed.power => 'Strom',
+  ColonyNeed.housing => 'Wohnraum',
+  ColonyNeed.medicine => 'Medizin',
+  ColonyNeed.buildingMaterial => 'Baumaterial',
+  ColonyNeed.spareParts => 'Ersatzteile',
+  ColonyNeed.luxury => 'Luxusgüter',
+};
+
+/// Ware, die ein Bedürfnis verbraucht, oder `null` (Versorgung).
+Resource? colonyNeedResource(ColonyNeed need) => switch (need) {
+  ColonyNeed.food => Resource.food,
+  ColonyNeed.medicine => Resource.medicine,
+  ColonyNeed.buildingMaterial => Resource.stone,
+  ColonyNeed.spareParts => Resource.component,
+  ColonyNeed.luxury => Resource.luxury,
+  _ => null,
+};
+
+/// Eine Ausbaustufe der Kolonie.
+class ColonyStage {
+  final String name;
+
+  /// Ab so vielen Siedlern ist die Stufe erreichbar.
+  final int minPopulation;
+
+  /// So viele Tage am Stück müssen alle Bedürfnisse der Vorstufe erfüllt
+  /// sein.
+  final int daysSatisfied;
+
+  /// Bedürfnisse auf dieser Stufe.
+  final List<ColonyNeed> needs;
+
+  /// Was die Stufe freischaltet (Anzeige; umgesetzt in späteren Etappen).
+  final String unlocks;
+
+  const ColonyStage({required this.name, required this.minPopulation, required this.daysSatisfied, required this.needs, required this.unlocks});
+}
+
+/// Lager → Siedlung → Kolonie → Stadt. Die Grenzen sind so gewählt, dass
+/// der Weg bis „Kolonie“ mehr als fünf Stunden dauert (Kay 19.12.2026);
+/// ein Spieltag dauert 15 Minuten.
+const List<ColonyStage> colonyStages = [
+  ColonyStage(
+    name: 'Lager',
+    minPopulation: 0,
+    daysSatisfied: 0,
+    needs: [ColonyNeed.food, ColonyNeed.water, ColonyNeed.power, ColonyNeed.housing],
+    unlocks: 'Grundgebäude',
+  ),
+  ColonyStage(
+    name: 'Siedlung',
+    minPopulation: 11,
+    daysSatisfied: 3,
+    needs: [ColonyNeed.food, ColonyNeed.water, ColonyNeed.power, ColonyNeed.housing, ColonyNeed.medicine, ColonyNeed.buildingMaterial],
+    unlocks: 'Markt, Labor, eigene Händler',
+  ),
+  ColonyStage(
+    name: 'Kolonie',
+    minPopulation: 51,
+    daysSatisfied: 6,
+    needs: [
+      ColonyNeed.food,
+      ColonyNeed.water,
+      ColonyNeed.power,
+      ColonyNeed.housing,
+      ColonyNeed.medicine,
+      ColonyNeed.buildingMaterial,
+      ColonyNeed.spareParts,
+      ColonyNeed.luxury,
+    ],
+    unlocks: 'Werft, Orbitaldepot, Kernkraft',
+  ),
+  ColonyStage(
+    name: 'Stadt',
+    minPopulation: 200,
+    daysSatisfied: 10,
+    needs: [
+      ColonyNeed.food,
+      ColonyNeed.water,
+      ColonyNeed.power,
+      ColonyNeed.housing,
+      ColonyNeed.medicine,
+      ColonyNeed.buildingMaterial,
+      ColonyNeed.spareParts,
+      ColonyNeed.luxury,
+    ],
+    unlocks: 'Fusionskraft, Station im Orbit, Tor-Anbindung',
+  ),
+];
+
+/// Tagesbedarf einer Ware für [population] Siedler auf Stufe [stage].
+int colonyDailyDemand(ColonyNeed need, int population, int stage) => switch (need) {
+  ColonyNeed.food => population,
+  ColonyNeed.medicine => (population / 10).ceil(),
+  ColonyNeed.buildingMaterial => (population / 5).ceil(),
+  ColonyNeed.spareParts => (population / 10).ceil(),
+  ColonyNeed.luxury => (population / (stage >= 3 ? 10 : 20)).ceil(),
+  _ => 0,
+};
+
+/// Balancing der Mangel-Kette (Kay 19.12.2026: hart, mit Funkmeldung und
+/// Frist). Alle Werte sind Vorschläge.
+abstract final class ColonyHardship {
+  /// Spieltage ab der ersten Funkmeldung, bis Unruhen beginnen.
+  static const int graceDays = 3;
+
+  /// Tage mit Unruhen (Streik), nach denen die Kolonie verloren ist.
+  static const int unrestDaysToLoss = 4;
+
+  /// Zufriedenheit: + je Tag ohne Mangel, − je fehlendem Bedürfnis.
+  static const double satisfactionGain = 8;
+  static const double satisfactionLossPerNeed = 12;
+
+  /// Unter dieser Zufriedenheit wandern Siedler ab (5 %, mindestens 1).
+  static const double migrationBelow = 40;
+
+  /// Unter dieser Zufriedenheit sinkt die Arbeitsleistung anteilig.
+  static const double fullWorkFrom = 50;
+
+  /// Ab dieser Zufriedenheit wächst die Kolonie (1 Siedler je 2 Tage).
+  static const double growthFrom = 80;
+
+  /// Anteil, der bei fehlender Medizin oder fehlendem Wasser erkrankt.
+  static const double sicknessRate = 0.1;
+
+  /// Wasser aus der Landekapsel (Recycler).
+  static const int capsuleWater = 4;
+
+  /// Wasser je Brunnen nach Biom (Eis: gefroren, Vulkan: belastet, Wüste:
+  /// tiefes Grundwasser); doppelt, wenn Wasser höchstens 3 Felder entfernt.
+  static int wellWater(String? biome) => switch (biome) {
+    'ice' || 'volcanic' => 3,
+    'desert' || 'rocky' => 4,
+    _ => 6,
+  };
+
+  /// Anteil des Tages, den die Hütten Strom haben müssen.
+  static const double powerShare = 0.75;
+}

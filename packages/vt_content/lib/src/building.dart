@@ -192,11 +192,11 @@ const Map<BuildingType, BuildingDefinition> buildingDefinitions = {
     buildCost: {},
     playerBuildable: false,
   ),
+  // Seit Kolonie Etappe 3 baubar: Wasser für die Siedler einer Kolonie.
   BuildingType.well: BuildingDefinition(
     type: BuildingType.well,
     name: 'Brunnen',
-    buildCost: {},
-    playerBuildable: false,
+    buildCost: {Resource.stone: 4, Resource.wood: 2},
   ),
   BuildingType.noticeBoard: BuildingDefinition(
     type: BuildingType.noticeBoard,
