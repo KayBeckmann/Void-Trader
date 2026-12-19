@@ -1853,6 +1853,8 @@ class VoidTraderGame extends FlameGame
       togglePlanetScan();
     } else if (key == LogicalKeyboardKey.keyO) {
       toggleColonyStatus();
+    } else if (key == LogicalKeyboardKey.keyN && planetScan.value != null) {
+      nextColonySite();
     } else if (key == LogicalKeyboardKey.escape) {
       if (planetScan.value != null) {
         planetScan.value = null;

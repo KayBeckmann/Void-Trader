@@ -84,7 +84,12 @@ class NoiseField {
   /// muss ein Vielfaches von [scale] sein, damit die Naht unsichtbar bleibt.
   final int? periodX;
 
-  NoiseField({required int seed, this.scale = 32, this.periodX})
+  /// Verschiebung des Ausschnitts in Kacheln: das Feld an (x, y) entspricht
+  /// dem unverschobenen an (x + [offsetX], y + [offsetY]).
+  final int offsetX;
+  final int offsetY;
+
+  NoiseField({required int seed, this.scale = 32, this.periodX, this.offsetX = 0, this.offsetY = 0})
     : assert(scale > 0, 'scale muss positiv sein'),
       assert(periodX == null || periodX % scale == 0, 'periodX muss ein Vielfaches von scale sein'),
       _noise = ValueNoise2D(seed);
@@ -94,6 +99,6 @@ class NoiseField {
   /// demselben Feld zu ziehen, ohne echtes 3D-Noise zu benötigen.
   double valueAt(int worldX, int worldY, {double zOffset = 0}) {
     final period = periodX == null ? null : (periodX! / scale).round();
-    return _noise.sample(worldX / scale, worldY / scale + zOffset, periodX: period);
+    return _noise.sample((worldX + offsetX) / scale, (worldY + offsetY) / scale + zOffset, periodX: period);
   }
 }

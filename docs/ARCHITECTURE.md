@@ -409,6 +409,15 @@ Roadmap_Kolonie_2026-12-19.
   Altertum (Alte Baukunst, Alte Heilkunst, Alte Bergbautechnik). Ruinen
   anderer Spieler (`ForeignRuin`, siehe `docs/MULTIPLAYER.md`) lassen sich
   im Scan plündern oder mit einem Kit übernehmen.
+- **Standortwahl** (nach der Roadmap, `ColonyRecord.site`): Der Scan zeigt
+  den gewählten Standort samt Umgebung (`ColonySiteReport`: Wasser, Wald,
+  Fels im Umkreis `siteReportRadius`) und bis zu drei Vorschläge
+  (`suggestColonySites`). Tipp auf die Karte oder N wählt um; `clampSite`
+  rastet auf die Kartenzellen ein und hält `sitePolarMargin` zum Polareis.
+  Die Kolonie-Welt ist `World.planet(…, origin: site)`: Gelände und Pole
+  sind verschoben, Startzone, Landepad und alle Kolonie-Anker bleiben bei
+  (0, 0). Eigene Kolonien, ihre Ruinen und fremde Ruinen haben einen
+  festen Standort.
 - **Spielstand v5**: `colonies` (Kolonien und Zuweisung) wird vor den
   Siedlungen geladen, damit Kolonie-Körper ihren ganzen Planeten statt
   einer Landezone bekommen; v3/v4 laden weiter.
@@ -483,7 +492,7 @@ Im Schiff: W/S Schub und Bremse · A/D drehen · Leertaste Werkzeug · F Feuer �
 R Rakete · T Raketentyp · G Drohnen ·
 E andocken, abdocken, landen, Reiseroute einsteigen bzw. am nächsten Ausstieg
 halten (zweimal: sofort aussteigen), Wrack durchsuchen ·
-M Systemkarte (Knopf Galaxie: Galaxiekarte, Tipp im Kreis = Sprungziel) · J Sprungantrieb laden · P Planetenscan · O Kolonien · Klick/Tipp auf einen Ort setzt das Ziel · H Tutorial ·
+M Systemkarte (Knopf Galaxie: Galaxiekarte, Tipp im Kreis = Sprungziel) · J Sprungantrieb laden · P Planetenscan (N: nächster Standortvorschlag) · O Kolonien · Klick/Tipp auf einen Ort setzt das Ziel · H Tutorial ·
 Esc schließen.
 
 In einer Landezone: WASD laufen · Leertaste abbauen · E Fundstück durchsuchen

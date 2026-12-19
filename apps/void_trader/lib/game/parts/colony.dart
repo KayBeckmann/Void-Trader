@@ -88,6 +88,10 @@ class ColonyRecord {
   double routeProgress = 0;
   String? lastTrip;
 
+  /// Standort auf dem Planeten (Kachel, auf der die Siedlung ihren
+  /// Ursprung hat; Standortwahl 19.12.2026).
+  final ({int x, int y}) site;
+
   ColonyRecord({
     required this.bodyId,
     required this.systemId,
@@ -106,6 +110,7 @@ class ColonyRecord {
     this.unrest = 0,
     this.growthDays = 0,
     this.lost = false,
+    this.site = (x: 0, y: 0),
   }) : population = population ?? {},
        shortages = shortages ?? {},
        lastNeeds = lastNeeds ?? {};
@@ -145,6 +150,7 @@ class ColonyRecord {
     'ransom': ransom,
     'wishes': {for (final e in wishDays.entries) e.key.name: e.value},
     'exportDay': lastExportDay,
+    'site': [site.x, site.y],
   };
 
   static ColonyRecord fromJson(Map<String, dynamic> json) => ColonyRecord(
@@ -173,6 +179,10 @@ class ColonyRecord {
     unrest: (json['unrest'] as num?)?.toInt() ?? 0,
     growthDays: (json['growth'] as num?)?.toInt() ?? 0,
     lost: json['lost'] == true,
+    site: switch (json['site']) {
+      [final num x, final num y] => (x: x.toInt(), y: y.toInt()),
+      _ => (x: 0, y: 0),
+    },
   )
     ..pendingSeconds = (json['pending'] as num?)?.toDouble() ?? 0
     ..poweredSeconds = ((json['power'] as List?)?.first as num?)?.toDouble() ?? 0
@@ -307,6 +317,17 @@ class PlanetSurvey {
 
   final ColonySiteStatus status;
 
+  /// Gewählter Standort der Kolonie (Kachel auf dem Planeten) und ob er
+  /// feststeht — bei der eigenen Kolonie, ihrer Ruine und fremden Ruinen.
+  final ({int x, int y}) site;
+  final bool siteFixed;
+
+  /// Was rund um [site] liegt.
+  final ColonySiteReport siteReport;
+
+  /// Vorgeschlagene Standorte, die besten zuerst.
+  final List<({int x, int y})> suggestions;
+
   const PlanetSurvey({
     required this.body,
     required this.biome,
@@ -321,7 +342,58 @@ class PlanetSurvey {
     required this.mapHeight,
     required this.status,
     this.ancientRuin = false,
+    this.site = (x: 0, y: 0),
+    this.siteFixed = false,
+    this.siteReport = const ColonySiteReport(water: 0, forest: 0, rock: 0),
+    this.suggestions = const [],
   });
+
+  /// Derselbe Scan mit einem anderen Standort.
+  PlanetSurvey withSite(({int x, int y}) site, ColonySiteReport report) => PlanetSurvey(
+    body: body,
+    biome: biome,
+    zone: zone,
+    danger: danger,
+    richness: richness,
+    water: water,
+    forest: forest,
+    rock: rock,
+    map: map,
+    mapWidth: mapWidth,
+    mapHeight: mapHeight,
+    status: status,
+    ancientRuin: ancientRuin,
+    site: site,
+    siteFixed: siteFixed,
+    siteReport: report,
+    suggestions: suggestions,
+  );
+
+  /// y der obersten Kartenzeile (Kacheln).
+  static const int mapTop = -vt_world.World.planetPolarLatitude - 2 * VoidTraderColony.surveyStep;
+
+  /// Kartenzelle eines Standorts.
+  ({int col, int row}) cellOf(({int x, int y}) site) {
+    const half = vt_world.World.planetCircumference ~/ 2;
+    const step = VoidTraderColony.surveyStep;
+    final col = ((site.x + half) % vt_world.World.planetCircumference) ~/ step;
+    return (col: col, row: (site.y - mapTop) ~/ step);
+  }
+
+  /// Standort zur Kartenzelle ([col], [row]).
+  static ({int x, int y}) siteAt(int col, int row) => (
+    x: -vt_world.World.planetCircumference ~/ 2 + col * VoidTraderColony.surveyStep,
+    y: mapTop + row * VoidTraderColony.surveyStep,
+  );
+
+  /// Lage als Breite/Länge in Grad, z. B. „12° N · 40° O“.
+  static String coordinatesLabel(({int x, int y}) site) {
+    final lat = (site.y / vt_world.World.planetPolarLatitude * 90).round();
+    final lon = (site.x / vt_world.World.planetCircumference * 360).round();
+    final ns = lat == 0 ? '' : (lat < 0 ? ' N' : ' S');
+    final ew = lon == 0 || lon.abs() == 180 ? '' : (lon < 0 ? ' W' : ' O');
+    return '${lat.abs()}°$ns · ${lon.abs()}°$ew';
+  }
 
   String get biomeLabel => VoidTraderExpedition.biomeLabelFor(biome);
 
@@ -334,11 +406,34 @@ class PlanetSurvey {
   /// sonst Kristall.
   Resource get secondary => biome == 'volcanic' || biome == 'terran' ? Resource.coal : Resource.crystal;
 
-  bool get canFound =>
-      status == ColonySiteStatus.free ||
-      status == ColonySiteStatus.allianceAssigned ||
-      status == ColonySiteStatus.ruin ||
-      status == ColonySiteStatus.foreignRuin;
+  bool get canFound => VoidTraderColony.canFoundStatus(status);
+}
+
+/// Umgebung eines Kolonie-Standorts: Anteile im Umkreis
+/// [VoidTraderColony.siteReportRadius] — wie die Kolonie sie vorfindet.
+class ColonySiteReport {
+  final double water;
+  final double forest;
+  final double rock;
+
+  const ColonySiteReport({required this.water, required this.forest, required this.rock});
+
+  /// Wasser in Reichweite: Brunnen daneben geben doppelt.
+  bool get waterNear => water >= 0.02;
+
+  /// Bewertung für Vorschläge: begehbares Land, etwas Wasser, Wald und Fels.
+  double get score => (1 - water) + (waterNear ? 1 : 0) + math.min(forest, 0.2) * 5 + math.min(rock, 0.1) * 10;
+
+  /// Kurzbeschreibung, z. B. „Wasser nah, Wald, Fels“.
+  String label(String biome) {
+    final parts = [
+      waterNear ? 'Wasser nah' : 'kein Wasser in der Nähe',
+      if (forest >= 0.08) biome == 'terran' ? 'Wald' : 'Bewuchs',
+      if (rock >= 0.04) 'Fels',
+      if (water >= 0.35) 'viel Wasser',
+    ];
+    return parts.join(', ');
+  }
 }
 
 /// Kolonien: Planetenscan, Allianz-Zuweisung, Kolonie-Kit, Gründung und
@@ -352,6 +447,12 @@ extension VoidTraderColony on VoidTraderGame {
   static String colonyBiomeFor(PlanetKind? kind) => kind == PlanetKind.terran ? 'terran' : VoidTraderExpedition.biomeFor(kind);
 
   bool isColony(String bodyId) => colonies.containsKey(bodyId);
+
+  static bool canFoundStatus(ColonySiteStatus status) =>
+      status == ColonySiteStatus.free ||
+      status == ColonySiteStatus.allianceAssigned ||
+      status == ColonySiteStatus.ruin ||
+      status == ColonySiteStatus.foreignRuin;
 
   /// Ob [body] eine Kolonie tragen könnte (Planet oder Mond).
   static bool colonizable(CelestialBody body) =>
@@ -427,13 +528,102 @@ extension VoidTraderColony on VoidTraderGame {
 
   int _bodyHash(String id, int salt) => id.codeUnits.fold<int>(seed * 31 ^ salt, (h, c) => (h * 131 + c) & 0x7fffffff);
 
-  /// Welt einer Kolonie: ganzer Planet mit dem Klima der Planetenart.
-  vt_world.World colonyWorldFor(CelestialBody body) =>
-      vt_world.World.planet(_bodyHash(body.id, 0xc0107), climate: vt_world.PlanetClimate.forBiome(colonyBiomeFor(body.kind)));
+  /// Welt einer Kolonie: ganzer Planet mit dem Klima der Planetenart, die
+  /// Siedlung am Standort [site].
+  vt_world.World colonyWorldFor(CelestialBody body, {({int x, int y}) site = (x: 0, y: 0)}) => vt_world.World.planet(
+    _bodyHash(body.id, 0xc0107),
+    climate: vt_world.PlanetClimate.forBiome(colonyBiomeFor(body.kind)),
+    origin: site,
+  );
+
+  /// Umkreis (Kacheln) für die Bewertung eines Standorts.
+  static const int siteReportRadius = 40;
+
+  /// So weit muss ein Standort vom Polareis wegbleiben.
+  static const int sitePolarMargin = 80;
+
+  /// Rastet [site] auf die Kartenzellen ein, x umlaufend, y fern der Pole.
+  static ({int x, int y}) clampSite(({int x, int y}) site) {
+    const step = surveyStep;
+    const half = vt_world.World.planetCircumference ~/ 2;
+    const limit = vt_world.World.planetPolarLatitude - sitePolarMargin;
+    final x = ((site.x + half) % vt_world.World.planetCircumference) - half;
+    return (x: (x / step).floor() * step, y: ((site.y.clamp(-limit, limit)) / step).round() * step);
+  }
+
+  /// Was die Kolonie am Standort [site] vorfindet (samt begehbarer
+  /// Startzone).
+  ColonySiteReport siteReportFor(CelestialBody body, ({int x, int y}) site) {
+    final world = colonyWorldFor(body, site: site);
+    const radius = siteReportRadius;
+    var total = 0, water = 0, forest = 0, rock = 0;
+    for (var y = -radius; y <= radius; y += 4) {
+      for (var x = -radius; x <= radius; x += 4) {
+        if (world.isPolar(y)) continue;
+        total++;
+        switch (world.surfaceTypeAt(x, y)) {
+          case vt_world.TileType.water:
+            water++;
+          case vt_world.TileType.forest:
+            forest++;
+          case vt_world.TileType.stone || vt_world.TileType.ore || vt_world.TileType.coal:
+            rock++;
+          default:
+        }
+      }
+    }
+    return ColonySiteReport(water: water / total, forest: forest / total, rock: rock / total);
+  }
+
+  /// Bis zu drei gute, weit auseinanderliegende Standorte auf [body].
+  List<({int x, int y})> suggestColonySites(CelestialBody body) {
+    const limit = vt_world.World.planetPolarLatitude - sitePolarMargin;
+    final scored = <(({int x, int y}), double)>[
+      for (var y = -limit + 20; y <= limit - 20; y += 80)
+        for (var x = -vt_world.World.planetCircumference ~/ 2; x < vt_world.World.planetCircumference ~/ 2; x += 120)
+          ((x: x, y: y), siteReportFor(body, (x: x, y: y)).score),
+    ]..sort((a, b) => b.$2.compareTo(a.$2));
+    final picked = <({int x, int y})>[];
+    for (final (site, _) in scored) {
+      final apart = picked.every((p) {
+        final dx = ((site.x - p.x).abs()) % vt_world.World.planetCircumference;
+        return math.min(dx, vt_world.World.planetCircumference - dx) >= 240;
+      });
+      if (apart) picked.add(site);
+      if (picked.length == 3) break;
+    }
+    return picked;
+  }
+
+  /// Standort, den der Scan für [body] zeigt: feststehend bei eigener
+  /// Kolonie oder Ruine, sonst Äquator, Länge 0.
+  ({({int x, int y}) site, bool fixed}) _scanSite(CelestialBody body) {
+    if (colonies[body.id] case final record?) return (site: record.site, fixed: true);
+    if (foreignRuins[body.id] case final ruin?) return (site: ruin.site, fixed: true);
+    return (site: (x: 0, y: 0), fixed: false);
+  }
+
+  /// Wählt im offenen Planetenscan den Standort [site] (eingerastet).
+  bool selectColonySite(({int x, int y}) site) {
+    final scan = planetScan.value;
+    if (scan == null || scan.siteFixed || !scan.canFound) return false;
+    final clamped = clampSite(site);
+    planetScan.value = scan.withSite(clamped, siteReportFor(scan.body, clamped));
+    return true;
+  }
+
+  /// Taste N im Scan: der nächste vorgeschlagene Standort.
+  bool nextColonySite() {
+    final scan = planetScan.value;
+    if (scan == null || scan.suggestions.isEmpty) return false;
+    final index = scan.suggestions.indexOf(scan.site);
+    return selectColonySite(scan.suggestions[(index + 1) % scan.suggestions.length]);
+  }
 
   /// Scannt [body]: Planetenkarte über den ganzen Umfang samt Polen.
   PlanetSurvey surveyPlanet(CelestialBody body) {
     final world = colonyWorldFor(body);
+    final scanSite = _scanSite(body);
     const step = surveyStep;
     final width = vt_world.World.planetCircumference ~/ step;
     const latitude = vt_world.World.planetPolarLatitude;
@@ -465,6 +655,10 @@ extension VoidTraderColony on VoidTraderGame {
       mapHeight: rows.length,
       status: colonySiteStatus(body),
       ancientRuin: hasAncientRuin(body),
+      site: scanSite.site,
+      siteFixed: scanSite.fixed,
+      siteReport: siteReportFor(body, scanSite.site),
+      suggestions: scanSite.fixed || !VoidTraderColony.canFoundStatus(colonySiteStatus(body)) ? const [] : suggestColonySites(body),
     );
   }
 
@@ -531,6 +725,9 @@ extension VoidTraderColony on VoidTraderGame {
     }
     final ruin = colonies[body.id];
     final alliance = ruin?.alliance ?? colonySiteStatus(body) == ColonySiteStatus.allianceAssigned;
+    // Standort: wie im Scan gewählt; fremde Ruinen stehen, wo sie stehen.
+    final scan = planetScan.value;
+    final site = foreignRuins[body.id]?.site ?? (scan != null && scan.body.id == body.id ? scan.site : (x: 0, y: 0));
     final day = currentDay;
     if (ruin != null) {
       // Neugründung auf der Ruine (Etappe 7): was steht, bleibt stehen.
@@ -539,7 +736,7 @@ extension VoidTraderColony on VoidTraderGame {
       // Eine besuchte, unbebaute Landezone weicht der Kolonie.
       _expeditions.remove(body.id);
       settlements.remove(body.id);
-      colonies[body.id] = ColonyRecord(bodyId: body.id, systemId: systemIdOf(body), name: body.name, foundedDay: day, alliance: alliance);
+      colonies[body.id] = ColonyRecord(bodyId: body.id, systemId: systemIdOf(body), name: body.name, foundedDay: day, alliance: alliance, site: site);
     }
     if (alliance) {
       allianceContract!
@@ -590,7 +787,7 @@ extension VoidTraderColony on VoidTraderGame {
   /// Landeplatz, Rohstoffadern je nach Reichtum ums Lager.
   ExpeditionState _createColonySite(CelestialBody body) {
     final biome = colonyBiomeFor(body.kind);
-    final world = colonyWorldFor(body);
+    final world = colonyWorldFor(body, site: colonies[body.id]?.site ?? (x: 0, y: 0));
     const z = vt_world.ZLevel.surface;
     final random = math.Random(_bodyHash(body.id, 0x7e1));
     final richness = richnessOf(body);
