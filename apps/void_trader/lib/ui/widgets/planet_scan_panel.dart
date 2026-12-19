@@ -18,6 +18,9 @@ class PlanetScanPanel extends StatelessWidget {
   final VoidCallback onFound;
   final VoidCallback onClose;
 
+  /// Plündern einer fremden Ruine (Etappe 9), sonst `null`.
+  final VoidCallback? onPlunder;
+
   /// Rückkauf einer übernommenen Kolonie (Etappe 7), sonst `null`.
   final ({String occupier, int ransom})? occupation;
   final VoidCallback? onBuyBack;
@@ -30,6 +33,7 @@ class PlanetScanPanel extends StatelessWidget {
     required this.onClose,
     this.occupation,
     this.onBuyBack,
+    this.onPlunder,
   });
 
   @override
@@ -83,6 +87,7 @@ class PlanetScanPanel extends StatelessWidget {
                   _Fact(label: 'Wasser', value: percent(survey.water)),
                   _Fact(label: survey.biome == 'terran' ? 'Wald' : 'Bewuchs', value: percent(survey.forest)),
                   _Fact(label: 'Fels', value: percent(survey.rock)),
+                  if (survey.ancientRuin) const _Fact(label: 'Fund', value: 'alte Ruine', color: VtColors.accentAmber),
                 ],
               ),
               const SizedBox(height: 6),
@@ -90,6 +95,19 @@ class PlanetScanPanel extends StatelessWidget {
                 VoidTraderColony.statusLabel(survey.status),
                 style: TextStyle(color: survey.canFound ? VtColors.accentGreen : VtColors.textSecondary, fontSize: 12),
               ),
+              if (onPlunder != null) ...[
+                const SizedBox(height: 6),
+                InkWell(
+                  key: const ValueKey('plunder'),
+                  onTap: onPlunder,
+                  borderRadius: BorderRadius.circular(VtRadii.button),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(color: const Color(0x33E0A030), borderRadius: BorderRadius.circular(VtRadii.button)),
+                    child: const Text('Ruine plündern (in den Frachtraum)', style: TextStyle(color: VtColors.textPrimary, fontSize: 13)),
+                  ),
+                ),
+              ],
               if (occupation case final occupied?) ...[
                 const SizedBox(height: 6),
                 InkWell(
@@ -125,7 +143,11 @@ class PlanetScanPanel extends StatelessWidget {
                         Expanded(
                           child: Text(
                             canFound
-                                ? (survey.status == ColonySiteStatus.ruin ? 'Neu gründen (verbraucht ein Kolonie-Kit)' : 'Kolonie gründen (verbraucht ein Kolonie-Kit)')
+                                ? switch (survey.status) {
+                                    ColonySiteStatus.ruin => 'Neu gründen (verbraucht ein Kolonie-Kit)',
+                                    ColonySiteStatus.foreignRuin => 'Ruine übernehmen (verbraucht ein Kolonie-Kit)',
+                                    _ => 'Kolonie gründen (verbraucht ein Kolonie-Kit)',
+                                  }
                                 : 'Kolonie gründen — ${foundingBlocker!}',
                             style: TextStyle(color: canFound ? VtColors.textPrimary : VtColors.textMuted, fontSize: 13),
                           ),

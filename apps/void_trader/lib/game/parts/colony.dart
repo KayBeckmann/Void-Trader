@@ -264,6 +264,10 @@ enum ColonySiteStatus {
   /// Die eigene Kolonie ist übernommen worden: Rückkauf (Etappe 7).
   occupied,
 
+  /// Ruine eines anderen Spielers: plündern oder mit einem Kit übernehmen
+  /// (Etappe 9).
+  foreignRuin,
+
   /// Hier steht ein eigener Außenposten (Landezone mit Bauten).
   outpost,
 
@@ -292,6 +296,9 @@ class PlanetSurvey {
   final double forest;
   final double rock;
 
+  /// Auf dem Körper steht eine alte Ruine (Etappe 9).
+  final bool ancientRuin;
+
   /// Planetenkarte: [mapWidth] × [mapHeight] Kacheltypen, zeilenweise von
   /// Nord nach Süd, x von West nach Ost; die Kolonie entsteht in der Mitte.
   final List<vt_world.TileType> map;
@@ -313,6 +320,7 @@ class PlanetSurvey {
     required this.mapWidth,
     required this.mapHeight,
     required this.status,
+    this.ancientRuin = false,
   });
 
   String get biomeLabel => VoidTraderExpedition.biomeLabelFor(biome);
@@ -326,7 +334,11 @@ class PlanetSurvey {
   /// sonst Kristall.
   Resource get secondary => biome == 'volcanic' || biome == 'terran' ? Resource.coal : Resource.crystal;
 
-  bool get canFound => status == ColonySiteStatus.free || status == ColonySiteStatus.allianceAssigned || status == ColonySiteStatus.ruin;
+  bool get canFound =>
+      status == ColonySiteStatus.free ||
+      status == ColonySiteStatus.allianceAssigned ||
+      status == ColonySiteStatus.ruin ||
+      status == ColonySiteStatus.foreignRuin;
 }
 
 /// Kolonien: Planetenscan, Allianz-Zuweisung, Kolonie-Kit, Gründung und
@@ -370,6 +382,7 @@ extension VoidTraderColony on VoidTraderGame {
     if (zone == SystemZone.tutorial) return ColonySiteStatus.tutorial;
     final outpost = settlements[body.id];
     if (outpost != null && outpost.ownedBuildings.isNotEmpty) return ColonySiteStatus.outpost;
+    if (foreignRuins.containsKey(body.id) && zone != SystemZone.alliance) return ColonySiteStatus.foreignRuin;
     if (zone == SystemZone.alliance) {
       return allianceContract?.bodyId == body.id ? ColonySiteStatus.allianceAssigned : ColonySiteStatus.allianceRestricted;
     }
@@ -383,6 +396,7 @@ extension VoidTraderColony on VoidTraderGame {
     ColonySiteStatus.ownColony => 'Deine Kolonie.',
     ColonySiteStatus.ruin => 'Ruine deiner Kolonie — mit einem Kolonie-Kit neu gründen; die übrigen Gebäude bleiben.',
     ColonySiteStatus.occupied => 'Besetzt — Rückkauf über den Planetenscan.',
+    ColonySiteStatus.foreignRuin => 'Ruine eines anderen Spielers — plündern oder mit einem Kolonie-Kit übernehmen.',
     ColonySiteStatus.outpost => 'Hier steht dein Außenposten — keine Kolonie auf demselben Körper.',
     ColonySiteStatus.tutorial => 'Im Kepler-9-System gibt es keine Kolonien.',
     ColonySiteStatus.unsuitable => 'Hier kann keine Kolonie entstehen.',
@@ -450,6 +464,7 @@ extension VoidTraderColony on VoidTraderGame {
       mapWidth: width,
       mapHeight: rows.length,
       status: colonySiteStatus(body),
+      ancientRuin: hasAncientRuin(body),
     );
   }
 
@@ -495,7 +510,12 @@ extension VoidTraderColony on VoidTraderGame {
   /// `null`, wenn es geht.
   String? foundingBlocker(CelestialBody body) {
     final status = colonySiteStatus(body);
-    if (status != ColonySiteStatus.free && status != ColonySiteStatus.allianceAssigned && status != ColonySiteStatus.ruin) return statusLabel(status);
+    if (status != ColonySiteStatus.free &&
+        status != ColonySiteStatus.allianceAssigned &&
+        status != ColonySiteStatus.ruin &&
+        status != ColonySiteStatus.foreignRuin) {
+      return statusLabel(status);
+    }
     if (colonyKitsAboard <= 0) return 'Kein Kolonie-Kit an Bord — es gibt sie an Allianz-Werften.';
     if (!inSpace || space.nearbyBody?.id != body.id) return 'Flieg in Landeweite an ${body.name} heran.';
     return null;
@@ -530,6 +550,11 @@ extension VoidTraderColony on VoidTraderGame {
     recordStat(StatId.coloniesFounded);
     final state = _ensureExpedition(body);
     _inSite(state.settlement, () => _placeColonyModules(state));
+    // Übernahme einer fremden Ruine (Etappe 9): was dort noch lag, kommt dazu.
+    final foreign = foreignRuins.remove(body.id);
+    if (foreign != null && !foreign.plundered) {
+      _inSite(state.settlement, () => _storeAnywhere(foreign.loot));
+    }
     planetScan.value = null;
     landOnPlanet(body);
     feedbackMessage.value = alliance
@@ -590,6 +615,7 @@ extension VoidTraderColony on VoidTraderGame {
     vein(vt_world.TileType.stone, 4);
     const ship = ExpeditionState.shipAnchor;
     world.placeBuildingAt(ship.x, ship.y, z, BuildingType.landingPad);
+    _placeAncientRuin(world, body);
     final settlement = Settlement(id: body.id, world: world, biome: biome);
     settlement.explorationTracker.reveal([
       for (var y = -12; y <= 10; y++)
@@ -783,6 +809,7 @@ extension VoidTraderColony on VoidTraderGame {
     'colonies': [for (final record in colonies.values) record.toJson()],
     'alliance': allianceContract?.toJson(),
     ...settlersToJson(),
+    ...ruinsToJson(),
   };
 
   /// Muss vor den Siedlungen geladen werden: Kolonie-Körper bekommen dann
@@ -796,6 +823,8 @@ extension VoidTraderColony on VoidTraderGame {
     colonyFigures.clear();
     passengers.clear();
     recruited.clear();
+    exploredRuins.clear();
+    foreignRuins.clear();
     if (json == null) return;
     for (final raw in (json['colonies'] as List? ?? const [])) {
       final record = ColonyRecord.fromJson((raw as Map).cast<String, dynamic>());
@@ -804,6 +833,7 @@ extension VoidTraderColony on VoidTraderGame {
     final alliance = json['alliance'];
     if (alliance is Map) allianceContract = AllianceContract.fromJson(alliance.cast<String, dynamic>());
     restoreSettlersFromJson(json);
+    restoreRuinsFromJson(json);
   }
 }
 

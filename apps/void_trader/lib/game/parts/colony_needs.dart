@@ -169,7 +169,8 @@ extension VoidTraderColonyNeeds on VoidTraderGame {
     final unhealthy = missing.contains(ColonyNeed.medicine) || missing.contains(ColonyNeed.water) || missing.contains(ColonyNeed.lifeSupport);
     final care = population == 0 ? 0.0 : math.min(1.0, colonyCare(settlement) / population);
     if (unhealthy) {
-      final cases = (population * ColonyHardship.sicknessRate * (1 - care / 2)).ceil();
+      final healing = research.hasEffect(TechEffect.ancientHealing) ? 0.5 : 1.0;
+      final cases = (population * ColonyHardship.sicknessRate * (1 - care / 2) * healing).ceil();
       record.sick = math.min(population, record.sick + cases);
     } else {
       record.sick = care >= 1 ? 0 : record.sick ~/ 2;

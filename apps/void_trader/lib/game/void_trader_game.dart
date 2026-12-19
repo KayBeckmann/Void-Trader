@@ -35,6 +35,7 @@ part 'parts/colony.dart';
 part 'parts/colony_balance.dart';
 part 'parts/colony_economy.dart';
 part 'parts/colony_loss.dart';
+part 'parts/colony_ruins.dart';
 part 'parts/colony_needs.dart';
 part 'parts/colony_settlers.dart';
 part 'parts/daily_life.dart';
@@ -405,6 +406,11 @@ class VoidTraderGame extends FlameGame
 
   /// Die Verwaltung je Kolonie als Figur (Körper-ID → Figur).
   final Map<String, NpcComponent> colonyFigures = {};
+
+  /// Erforschte alte Ruinen (Körper-IDs) und Ruinen anderer Spieler
+  /// (Kolonie Etappe 9).
+  final Set<String> exploredRuins = {};
+  final Map<String, ForeignRuin> foreignRuins = {};
 
   /// Kolonie-Übersicht offen (Taste O, Etappe 3).
   final ValueNotifier<bool> showColonyStatus = ValueNotifier(false);
@@ -912,6 +918,7 @@ class VoidTraderGame extends FlameGame
         case BuildingType.wreck:
         case BuildingType.charcoalKiln:
         case BuildingType.orbitalDepot:
+        case BuildingType.ancientRuin:
           break;
         case BuildingType.generator:
         case BuildingType.reactor:
