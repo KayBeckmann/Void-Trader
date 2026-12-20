@@ -136,7 +136,7 @@ extension VoidTraderGalaxy on VoidTraderGame {
     final saved = systemStates[id];
     if (saved != null) _restoreSystemState(next, saved);
     space = next;
-    visitedSystems.add(id);
+    if (visitedSystems.add(id)) recordStat(StatId.systemsVisited);
     final gate = arriveFrom == null ? null : next.system.bodies.where((b) => b.leadsTo == arriveFrom).firstOrNull;
     if (gate != null) {
       // Vor dem Tor, Nase zur Sonne.
