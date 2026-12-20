@@ -120,6 +120,10 @@ class ShipModule {
   final double jumpCharge;
   final int jumpFuel;
 
+  /// Geringste Hyperraum-Dichte, aus der der Antrieb noch springt
+  /// (Hyperraum, Kays Entscheidung 20.12.2026).
+  final double hyperThreshold;
+
   const ShipModule({
     required this.id,
     required this.name,
@@ -150,6 +154,7 @@ class ShipModule {
     this.jumpRange = 0,
     this.jumpCharge = 0,
     this.jumpFuel = 0,
+    this.hyperThreshold = 0.25,
   });
 
   SlotType get slot => switch (kind) {
@@ -187,7 +192,7 @@ class ShipModule {
         ModuleKind.laser || ModuleKind.railgun => '${damage.round()} Schaden, ${weaponRange.round()} m, alle ${_de(cooldown, 2)} s',
         ModuleKind.missileLauncher => 'Raketen, alle ${_de(cooldown, 2)} s',
         ModuleKind.droneBay => '$drones Drohne${drones == 1 ? '' : 'n'}',
-        ModuleKind.jumpDrive => 'Sprung ${_de(jumpRange)} Lj, ${_de(jumpCharge)} s Ladezeit, $jumpFuel Treibstoff',
+        ModuleKind.jumpDrive => 'Sprung ${_de(jumpRange)} Lj, ${_de(jumpCharge)} s Ladezeit, $jumpFuel Treibstoff, ab ${(hyperThreshold * 100).round()} % Hyperraum',
       },
       if (kind != ModuleKind.energyCore && power != 0) '${-power} Energie',
     ];
@@ -434,6 +439,20 @@ const List<ShipModule> shipModules = [
     jumpRange: 26,
     jumpCharge: 6,
     jumpFuel: 12,
+  ),
+  // Hyperraumantrieb: springt noch aus dünnem Hyperraum und weit.
+  ShipModule(
+    id: 'hyperdrive_m1',
+    name: 'Hyperraumantrieb',
+    kind: ModuleKind.jumpDrive,
+    size: ModuleSize.m,
+    tier: 3,
+    power: -12,
+    price: 14000,
+    jumpRange: 34,
+    jumpCharge: 5,
+    jumpFuel: 10,
+    hyperThreshold: 0.08,
   ),
   // Waffen: Laser treffen sofort, Railguns verschießen schnelle Projektile,
   // Raketenwerfer feuern Raketen aus dem Magazin.

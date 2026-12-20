@@ -243,6 +243,30 @@ also weiter, während man fliegt.
   draußen. Ankunft am Rand des Schwerefelds auf der Seite des
   Herkunftssystems. Jedes unerkundete System liegt höchstens 15 Lj von
   einem erreichbaren (`Galaxy.maxExplorationStep`).
+- **Antriebsforschung** (20.12.2026): Sprungantriebe arbeiten erst mit
+  Forschung im Zweig Raumfahrt (`TechDefinition.unlocksModules`,
+  `ResearchState.isModuleUnlocked`): Sprungantrieb (Mk I, Meilenstein
+  3 besuchte Systeme) → Sprungkalibrierung (Mk II, 5 Hyperraumsprünge) →
+  Hyperraumantrieb (`hyperdrive_m1`: 34 Lj, 5 s, 10 Treibstoff, springt ab
+  8 % Dichte; 20 Sprünge). Kaufen geht vorher, der Ausrüster nennt die
+  fehlende Forschung. Ältere Spielstände bekommen die Forschung zu einem
+  schon gekauften Antrieb gutgeschrieben (`grantModuleTech`).
+- **Hyperraum** (20.12.2026, `vt_system/hyperspace.dart`,
+  `parts/jump_drive.dart`): Feld aus 28 × 28 Zellen zu 4 Lj über der
+  Galaxie, anfangs fast gleichmäßig (Dichte 1 ± Rauschen). Jeder Sprung
+  zählt als Verkehr auf seiner Strecke; einmal am Tag ziehen genutzte
+  Zellen Dichte aus weniger genutzten Nachbarn (Radius 2 Zellen), dazu
+  ein schwacher Ausgleich. Die Gesamtmenge bleibt erhalten, höchstens 3
+  je Zelle. NPC-Händler (Torverbindungen, im Allianz-Raum dichter) und
+  Piraten (freies System → nächstes unerkundetes) springen im Hintergrund;
+  60 Tage davon laufen vor Spielbeginn. Das eigene Schiff zieht im
+  aktuellen System täglich etwas Hyperraum an, so bleibt man nie in einem
+  Loch gefangen. Wirkung: Unter 25 % Dichte (Antrieb: `hyperThreshold`)
+  kein Sprung, weder hinaus noch hinein; Ladezeit × 1/Dichte am Start
+  (0,4–2,5), Treibstoff × 1/mittlere Streckendichte (0,5–2), Reichweite ×
+  Streckendichte (1–1,5). Die Galaxiekarte zeigt das Feld (rot = Loch)
+  und markiert erreichbare Systeme grün. Gespeichert unter
+  `space.hyperspace`.
 - **Erkundung**: In unerkundeten Systemen zeigt die Systemkarte nur Körper,
   die das Radar gesehen hat (doppelte Radarreichweite, `seenBodies`, je
   System gespeichert).

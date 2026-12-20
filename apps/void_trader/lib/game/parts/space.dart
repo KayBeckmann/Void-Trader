@@ -814,7 +814,7 @@ extension VoidTraderSpace on VoidTraderGame {
     final target = space.jumpTarget == null ? null : galaxy.system(space.jumpTarget!);
     if (target != null && jumpDrive != null) {
       return outsideGravityWell
-          ? '[J] Sprung nach ${target.name} (${jumpDrive!.jumpFuel} Treibstoff)'
+          ? '[J] Sprung nach ${target.name} (${jumpFuelTo(target)} Treibstoff, Hyperraum $hyperspacePercentHere %)'
           : 'Sprungziel ${target.name}: aus dem Schwerefeld fliegen (noch ${((gravityWellRadius - math.sqrt(space.flight.x * space.flight.x + space.flight.y * space.flight.y)) / 1000).toStringAsFixed(1)} km)';
     }
     final site = nearbySite;
@@ -1021,6 +1021,7 @@ extension VoidTraderSpace on VoidTraderGame {
     'playerId': playerId,
     'constructions': constructionsToJson(),
     'constructionCounter': constructionCounter,
+    'hyperspace': hyperspace.toJson(),
     'tutorial': spaceTutorial.toJson(),
     'looted': space.lootedSites.toList(),
     'discovered': space.discoveredSites.toList(),
@@ -1040,6 +1041,11 @@ extension VoidTraderSpace on VoidTraderGame {
       }
     }
     visitedSystems.addAll((json['visited'] as List? ?? const []).cast<String>());
+    final field = json['hyperspace'];
+    if (field is Map) hyperspace = HyperspaceField.fromJson(field.cast<String, dynamic>()) ?? hyperspace;
+    // Ältere Stände: besuchte Systeme nachzählen.
+    final uncounted = visitedSystems.length - 1 - research.stat(StatId.systemsVisited);
+    if (uncounted > 0) research.record(StatId.systemsVisited, uncounted);
     if (json['playerId'] case final String id) playerId = id;
     restoreConstructionsFromJson(json['constructions'] as List? ?? const []);
     constructionCounter = (json['constructionCounter'] as num?)?.toInt() ?? constructions.length;

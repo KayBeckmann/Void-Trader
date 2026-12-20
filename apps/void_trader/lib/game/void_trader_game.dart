@@ -333,6 +333,9 @@ class VoidTraderGame extends FlameGame
   /// Die Galaxie (Roadmap Galaxie 01.12.2026) — für alle Spieler gleich.
   final Galaxy galaxy = Galaxy.standard();
 
+  /// Der Hyperraum über der Galaxie (`parts/jump_drive.dart`).
+  late HyperspaceField hyperspace = HyperspaceField.forGalaxy(galaxy);
+
   /// Gespeicherter Zustand verlassener Systeme (siehe [VoidTraderGalaxy]).
   final Map<String, Map<String, dynamic>> systemStates = {};
 

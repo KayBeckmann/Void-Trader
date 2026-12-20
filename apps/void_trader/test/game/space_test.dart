@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flame/components.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -730,6 +732,7 @@ void main() {
       game.jumpToSystem('kessel');
       game.loadout.slots[game.loadout.slots.indexOf('mining_s1')] = 'jumpdrive_s1';
       game.applyLoadout();
+      game.research.grantModuleTech(TechId.jumpDrive);
       return game;
     }
 
@@ -751,7 +754,7 @@ void main() {
 
     test('Sprung ins Unerkundete: Schwerefeld verlassen, laden, Treibstoff, Ankunft am Rand', () async {
       final game = await gameWithDrive();
-      final target = game.jumpTargetsInRange.firstWhere((s) => s.zone == SystemZone.unexplored);
+      final target = game.jumpTargetsInRange.firstWhere((s) => s.zone == SystemZone.unexplored && game.hyperspaceUsable(game.hyperspace.densityOf(s)));
       game.space.flight
         ..x = 0
         ..y = -500;
@@ -762,10 +765,14 @@ void main() {
 
       leaveWell(game);
       final fuel = game.ship.cargo.count(Resource.fuel);
+      final cost = game.jumpFuelTo(target);
+      final charge = game.jumpChargeHere;
+      final jumps = game.research.stat(StatId.hyperJumps);
       expect(game.startJump(), isTrue);
-      expect(game.ship.cargo.count(Resource.fuel), fuel - game.jumpDrive!.jumpFuel);
-      fly(game, game.jumpDrive!.jumpCharge + 0.5);
+      expect(game.ship.cargo.count(Resource.fuel), fuel - cost);
+      fly(game, charge + 0.5);
       expect(game.space.system.id, target.id);
+      expect(game.research.stat(StatId.hyperJumps), jumps + 1);
       expect(game.currentGalaxySystem.zone, SystemZone.unexplored);
       expect(game.feedbackMessage.value, contains('unerkundet'));
       expect(game.space.system.stations, isEmpty);
@@ -785,6 +792,139 @@ void main() {
       final far = game.galaxy.systems.firstWhere((s) => s.zone == SystemZone.unexplored && !game.jumpTargetsInRange.contains(s));
       expect(game.selectJumpTarget(far.id), isFalse);
       expect(game.feedbackMessage.value, contains('außerhalb'));
+    });
+  });
+
+  group('Antriebsforschung und Hyperraum (20.12.2026)', () {
+    Future<VoidTraderGame> gameWithDrive({bool researched = true}) async {
+      final game = await gameInSpace();
+      game.jumpToSystem('kessel');
+      game.loadout.slots[game.loadout.slots.indexOf('mining_s1')] = 'jumpdrive_s1';
+      game.applyLoadout();
+      if (researched) game.research.grantModuleTech(TechId.jumpDrive);
+      final r = game.gravityWellRadius + 200;
+      game.space.flight
+        ..x = 0
+        ..y = -r;
+      return game;
+    }
+
+    GalaxySystem usableTarget(VoidTraderGame game) =>
+        game.jumpTargetsInRange.firstWhere((s) => game.hyperspaceUsable(game.hyperspace.densityOf(s)));
+
+    void setDensity(VoidTraderGame game, GalaxySystem a, GalaxySystem b, double density) {
+      for (final cell in HyperspaceField.cellsAlong(a.x, a.y, b.x, b.y)) {
+        game.hyperspace.density[cell] = density;
+      }
+    }
+
+    test('ohne Forschung arbeitet der Sprungantrieb nicht', () async {
+      final game = await gameWithDrive(researched: false);
+      expect(game.jumpDrive, isNull);
+      expect(game.lockedJumpDrive?.id, 'jumpdrive_s1');
+      expect(game.selectJumpTarget(game.galaxy.systems.firstWhere((s) => s.zone == SystemZone.unexplored).id), isFalse);
+      expect(game.feedbackMessage.value, contains('Forschung „Sprungantrieb“'));
+      game.research.grantModuleTech(TechId.jumpDrive);
+      expect(game.jumpDrive?.id, 'jumpdrive_s1');
+    });
+
+    test('Mk II braucht die Sprungkalibrierung, der Hyperraumantrieb seine Forschung', () {
+      expect(techUnlockingModule('jumpdrive_s1'), TechId.jumpDrive);
+      expect(techUnlockingModule('jumpdrive_m1'), TechId.jumpCalibration);
+      expect(techUnlockingModule('hyperdrive_m1'), TechId.hyperDrive);
+      final research = ResearchState()..grantModuleTech(TechId.hyperDrive);
+      expect(research.researched, {TechId.jumpDrive, TechId.jumpCalibration, TechId.hyperDrive});
+    });
+
+    test('aus einem Hyperraumloch gelingt kein Sprung, in eines hinein auch nicht', () async {
+      final game = await gameWithDrive();
+      final target = usableTarget(game);
+      game.hyperspace.density[HyperspaceField.cellOf(game.currentGalaxySystem.x, game.currentGalaxySystem.y)] = 0.1;
+      expect(game.selectJumpTarget(target.id), isFalse);
+      expect(game.feedbackMessage.value, contains('kaum Hyperraum'));
+      expect(game.jumpCharging, isFalse);
+
+      final other = await gameWithDrive();
+      final hole = usableTarget(other);
+      other.hyperspace.density[HyperspaceField.cellOf(hole.x, hole.y)] = 0.1;
+      expect(other.selectJumpTarget(hole.id), isFalse);
+      expect(other.feedbackMessage.value, contains('Hyperraumloch'));
+    });
+
+    test('Hyperraumantrieb springt noch aus dünnem Hyperraum', () async {
+      final game = await gameWithDrive();
+      // Nur die Antriebswahl zählt hier, nicht die Slotgröße.
+      game.loadout.slots[game.loadout.slots.indexOf('jumpdrive_s1')] = 'hyperdrive_m1';
+      expect(game.jumpDrive, isNull, reason: 'ohne Forschung');
+      game.research.grantModuleTech(TechId.hyperDrive);
+      expect(game.jumpDrive?.id, 'hyperdrive_m1');
+      expect(game.hyperspaceUsable(0.1), isTrue);
+      expect(game.hyperspaceUsable(0.05), isFalse);
+    });
+
+    test('Hyperraum-Straße: kürzer laden, weniger Treibstoff, weiter springen', () async {
+      final game = await gameWithDrive();
+      final here = game.currentGalaxySystem;
+      final target = usableTarget(game);
+      setDensity(game, here, target, 1);
+      expect(game.jumpFuelTo(target), game.jumpDrive!.jumpFuel);
+      expect(game.jumpChargeHere, closeTo(game.jumpDrive!.jumpCharge, 1e-9));
+
+      setDensity(game, here, target, 2.5);
+      expect(game.jumpFuelTo(target), lessThan(game.jumpDrive!.jumpFuel));
+      expect(game.jumpChargeHere, lessThan(game.jumpDrive!.jumpCharge * 0.5));
+      expect(game.jumpRangeTo(target), closeTo(game.jumpDrive!.jumpRange * 1.5, 1e-9));
+
+      setDensity(game, here, target, 0.5);
+      game.hyperspace.density[HyperspaceField.cellOf(here.x, here.y)] = 1;
+      expect(game.jumpFuelTo(target), greaterThan(game.jumpDrive!.jumpFuel));
+      expect(game.jumpRangeTo(target), game.jumpDrive!.jumpRange, reason: 'dünner Hyperraum kürzt die Reichweite nicht');
+    });
+
+    test('der Sprung zählt als Verkehr, Tage formen das Feld, alles im Spielstand', () async {
+      final game = await gameWithDrive();
+      final target = usableTarget(game);
+      final total = game.hyperspace.total;
+      final road = HyperspaceField.cellsAlong(game.currentGalaxySystem.x, game.currentGalaxySystem.y, target.x, target.y);
+      final before = road.fold(0.0, (s, c) => s + game.hyperspace.traffic[c]);
+      expect(game.selectJumpTarget(target.id), isTrue);
+      fly(game, game.space.jumpCharge + 0.5);
+      expect(game.space.system.id, target.id);
+      expect(road.fold(0.0, (s, c) => s + game.hyperspace.traffic[c]), greaterThan(before + road.length - 0.01));
+
+      game.dayNightCycle.update(game.dayNightCycle.dayLengthSeconds);
+      fly(game, 0.1);
+      expect(game.hyperspace.total, closeTo(total, 1e-6));
+
+      final json = jsonDecode(jsonEncode(SaveGame.capture(game))) as Map<String, dynamic>;
+      final restored = await loadedGameAtOrigin();
+      restored.launched = true;
+      SaveGame.restore(restored, json);
+      for (var i = 0; i < game.hyperspace.density.length; i++) {
+        expect(restored.hyperspace.density[i], closeTo(game.hyperspace.density[i], 0.001));
+      }
+      expect(restored.research.isResearched(TechId.jumpDrive), isTrue);
+    });
+
+    test('alte Spielstände: eingebauter Antrieb bringt seine Forschung mit', () async {
+      final game = await gameWithDrive(researched: false);
+      final json = jsonDecode(jsonEncode(SaveGame.capture(game))) as Map<String, dynamic>;
+      (json['space'] as Map).remove('hyperspace');
+      final restored = await loadedGameAtOrigin();
+      restored.launched = true;
+      SaveGame.restore(restored, json);
+      expect(restored.research.isResearched(TechId.jumpDrive), isTrue);
+      expect(restored.research.stat(StatId.systemsVisited), greaterThanOrEqualTo(1));
+      expect(restored.jumpDrive?.id, 'jumpdrive_s1');
+    });
+
+    test('besuchte Systeme zählen für den Meilenstein', () async {
+      final game = await gameInSpace();
+      final before = game.research.stat(StatId.systemsVisited);
+      game.jumpToSystem('vesta');
+      game.jumpToSystem('kessel');
+      game.jumpToSystem('vesta');
+      expect(game.research.stat(StatId.systemsVisited), before + 2);
     });
   });
 

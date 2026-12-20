@@ -165,6 +165,11 @@ abstract final class SaveGame {
       ..clear()
       ..addAll([for (final id in (json['moduleStorage'] as List? ?? const []).cast<String>()) if (moduleById(id) != null) id]);
     game.applyLoadout();
+    // Vor der Antriebsforschung gekaufte Sprungantriebe arbeiten weiter.
+    for (final id in [...game.loadout.slots.whereType<String>(), ...game.moduleStorage]) {
+      final tech = techUnlockingModule(id);
+      if (tech != null) game.research.grantModuleTech(tech);
+    }
     game.missileAmmo
       ..clear()
       ..addAll({

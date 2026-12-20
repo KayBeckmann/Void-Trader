@@ -127,6 +127,23 @@ class ResearchState {
     return tech == null || _researched.contains(tech);
   }
 
+  /// Ob das Schiffsmodul [moduleId] arbeitet: ohne Forschung oder durch
+  /// eine erforschte Tech freigeschaltet.
+  bool isModuleUnlocked(String moduleId) {
+    final tech = techUnlockingModule(moduleId);
+    return tech == null || _researched.contains(tech);
+  }
+
+  /// Schreibt [id] samt den Modul-Techs davor ohne Kosten gut — für ältere
+  /// Spielstände, deren Sprungantrieb schon vor der Antriebsforschung
+  /// gekauft wurde.
+  void grantModuleTech(TechId id) {
+    if (!_researched.add(id)) return;
+    for (final pre in techFor(id).prerequisites) {
+      if (techFor(pre).unlocksModules.isNotEmpty) grantModuleTech(pre);
+    }
+  }
+
   bool hasEffect(TechEffect effect) =>
       _researched.any((id) => techFor(id).effects.contains(effect));
 
