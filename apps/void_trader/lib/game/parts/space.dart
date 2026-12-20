@@ -792,7 +792,10 @@ extension VoidTraderSpace on VoidTraderGame {
       return;
     }
     showSystemMap.value = !showSystemMap.value;
-    if (showSystemMap.value) space.mapOpened = true;
+    if (showSystemMap.value) {
+      space.mapOpened = true;
+      intelSystemId.value = null;
+    }
   }
 
   /// Hinweis, was Taste E gerade tut, oder `null`.
@@ -1022,6 +1025,7 @@ extension VoidTraderSpace on VoidTraderGame {
     'constructions': constructionsToJson(),
     'constructionCounter': constructionCounter,
     'hyperspace': hyperspace.toJson(),
+    'satellites': satellites.toJson(),
     'tutorial': spaceTutorial.toJson(),
     'looted': space.lootedSites.toList(),
     'discovered': space.discoveredSites.toList(),
@@ -1043,6 +1047,8 @@ extension VoidTraderSpace on VoidTraderGame {
     visitedSystems.addAll((json['visited'] as List? ?? const []).cast<String>());
     final field = json['hyperspace'];
     if (field is Map) hyperspace = HyperspaceField.fromJson(field.cast<String, dynamic>()) ?? hyperspace;
+    final network = json['satellites'];
+    if (network is Map) satellites = SatelliteNetwork.fromJson(network.cast<String, dynamic>());
     // Ältere Stände: besuchte Systeme nachzählen.
     final uncounted = visitedSystems.length - 1 - research.stat(StatId.systemsVisited);
     if (uncounted > 0) research.record(StatId.systemsVisited, uncounted);

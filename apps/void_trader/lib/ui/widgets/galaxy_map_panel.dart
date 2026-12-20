@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:vt_system/vt_system.dart';
 
@@ -29,8 +30,16 @@ class GalaxyMapPanel extends StatelessWidget {
   /// hinaus auf Hyperraum-Straßen).
   final Set<String> reachable;
 
-  /// Tipp auf ein System: Sprungziel wählen.
+  /// Tipp auf ein System: auswählen (Sprungziel, Satellit, Aufklärung in
+  /// [details]).
   final ValueChanged<String>? onSelectSystem;
+
+  /// Ausgewähltes System und was sich dort tun lässt (unter der Karte).
+  final String? selectedId;
+  final Widget? details;
+
+  /// Satelliten je System (Kays Entscheidung 20.12.2026).
+  final Map<String, SatelliteStatus> satellites;
 
   const GalaxyMapPanel({
     super.key,
@@ -45,6 +54,9 @@ class GalaxyMapPanel extends StatelessWidget {
     this.holeThreshold = HyperspaceField.holeThreshold,
     this.reachable = const {},
     this.onSelectSystem,
+    this.selectedId,
+    this.details,
+    this.satellites = const {},
   });
 
   static Color zoneColor(SystemZone zone) => switch (zone) {
@@ -80,7 +92,7 @@ class GalaxyMapPanel extends StatelessWidget {
                         ),
                         Text(
                           '${current == null || current.description.isEmpty ? '' : '${current.description} · '}Linien: Sternentore · '
-                          '${jumpRange == null ? 'ohne Sprungantrieb nur durch Tore' : 'Tippe ein grün markiertes System an: Sprungziel'} · M/Esc schließt',
+                          '${jumpRange == null ? 'ohne Sprungantrieb nur durch Tore' : 'grün: in Sprungreichweite'} · Tippe ein System an · M/Esc schließt',
                           style: const TextStyle(color: VtColors.textMuted, fontSize: 12),
                         ),
                       ],
@@ -99,6 +111,7 @@ class GalaxyMapPanel extends StatelessWidget {
                   _Legend(zone: SystemZone.free, label: 'Freie Systeme — brüchig'),
                   _Legend(zone: SystemZone.unexplored, label: 'Unerkundet — selbst aufbauen'),
                   _HyperLegend(),
+                  _SatelliteLegend(),
                 ],
               ),
               const SizedBox(height: 8),
@@ -128,6 +141,8 @@ class GalaxyMapPanel extends StatelessWidget {
                               hyperspace: hyperspace,
                               holeThreshold: holeThreshold,
                               reachable: reachable,
+                              selectedId: selectedId,
+                              satellites: satellites,
                             ),
                           ),
                         );
@@ -136,6 +151,7 @@ class GalaxyMapPanel extends StatelessWidget {
                   ),
                 ),
               ),
+              if (details case final details?) ...[const SizedBox(height: 8), details],
             ],
           ),
         ),
@@ -171,6 +187,20 @@ class _HyperLegend extends StatelessWidget {
       Container(width: 10, height: 10, color: _GalaxyPainter.hyperColor(2, 0.25)),
       const SizedBox(width: 6),
       const Text('Hyperraum — hell: Straße, rot: Loch', style: TextStyle(color: VtColors.textSecondary, fontSize: 12)),
+    ],
+  );
+}
+
+class _SatelliteLegend extends StatelessWidget {
+  const _SatelliteLegend();
+
+  @override
+  Widget build(BuildContext context) => const Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(Icons.satellite_alt, size: 12, color: VtColors.accentCyan),
+      SizedBox(width: 6),
+      Text('Satellit — blass: unterwegs, rot: verstummt', style: TextStyle(color: VtColors.textSecondary, fontSize: 12)),
     ],
   );
 }
@@ -221,8 +251,12 @@ class _GalaxyPainter extends CustomPainter {
   final HyperspaceField? hyperspace;
   final double holeThreshold;
   final Set<String> reachable;
+  final String? selectedId;
+  final Map<String, SatelliteStatus> satellites;
 
   _GalaxyPainter({
+    this.selectedId,
+    this.satellites = const {},
     required this.layout,
     required this.visited,
     this.jumpRange,
@@ -312,6 +346,25 @@ class _GalaxyPainter extends CustomPainter {
             ..color = const Color(0xFF6FE08A),
         );
       }
+      if (s.id == selectedId) {
+        canvas.drawRect(
+          Rect.fromCenter(center: p, width: 34, height: 34),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5
+            ..color = const Color(0xFFFDBE53),
+        );
+      }
+      if (satellites[s.id] case final status?) {
+        final q = p + const Offset(11, -11);
+        final color = switch (status) {
+          SatelliteStatus.active => VtColors.accentCyan,
+          SatelliteStatus.travelling => VtColors.accentCyan.withValues(alpha: 0.45),
+          SatelliteStatus.lost => const Color(0xFFE44537),
+        };
+        canvas.drawRect(Rect.fromCenter(center: q, width: 5, height: 5), Paint()..color = color);
+        canvas.drawLine(q - const Offset(6, 0), q + const Offset(6, 0), Paint()..color = color..strokeWidth = 1.5);
+      }
       if (s.id == currentId) {
         canvas.drawCircle(
           p,
@@ -322,7 +375,7 @@ class _GalaxyPainter extends CustomPainter {
             ..color = Colors.white,
         );
       }
-      if (s.zone == SystemZone.unexplored && !visited.contains(s.id) && s.id != jumpTargetId) continue;
+      if (s.zone == SystemZone.unexplored && !visited.contains(s.id) && s.id != jumpTargetId && s.id != selectedId && !satellites.containsKey(s.id)) continue;
       final text = TextPainter(
         text: TextSpan(
           text: s.name,
@@ -337,5 +390,5 @@ class _GalaxyPainter extends CustomPainter {
   @override
   bool shouldRepaint(_GalaxyPainter old) =>
       old.layout.currentId != layout.currentId || old.visited.length != visited.length || old.jumpRange != jumpRange || old.jumpTargetId != jumpTargetId || old.layout.size != layout.size ||
-      old.hyperspace != hyperspace || old.reachable.length != reachable.length;
+      old.hyperspace != hyperspace || old.reachable.length != reachable.length || old.selectedId != selectedId || !mapEquals(old.satellites, satellites);
 }

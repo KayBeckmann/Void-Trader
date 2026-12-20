@@ -53,6 +53,9 @@ enum TechId {
   jumpCalibration,
   hyperDrive,
 
+  // Erkundungssatelliten (20.12.2026).
+  satellites,
+
   // Kolonie-Zweig (Roadmap Kolonie 19.12.2026, Etappe 5): freigeschaltet
   // durch die erste eigene Kolonie.
   lifeSupport,
@@ -676,6 +679,17 @@ const Map<TechId, TechDefinition> techTree = {
     prerequisites: [TechId.jumpCalibration, TechId.spectrum],
     milestone: Milestone(StatId.hyperJumps, 20, 'Sprünge durch den Hyperraum'),
     unlocksModules: ['hyperdrive_m1'],
+  ),
+  TechId.satellites: TechDefinition(
+    id: TechId.satellites,
+    branch: TechBranch.space,
+    name: 'Erkundungssatelliten',
+    description: 'Satelliten springen selbst in ein System bis 30 Lj und decken es nach und nach auf, Planetenscans inklusive. Bau in der Werft.',
+    act: 3,
+    researchCost: 6,
+    prerequisites: [TechId.jumpDrive, TechId.scanner],
+    milestone: Milestone(StatId.hyperJumps, 1, 'Sprung durch den Hyperraum'),
+    unlocksRecipes: ['satellite'],
   ),
   TechId.lifeSupport: TechDefinition(
     id: TechId.lifeSupport,

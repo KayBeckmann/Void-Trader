@@ -87,4 +87,9 @@ enum Resource {
   /// Luxusgüter (Kolonie Etappe 3): Bedarf ab Stufe Kolonie, an
   /// Handelsstationen.
   luxury,
+
+  /// Erkundungssatellit (20.12.2026): springt selbst in ein fremdes System
+  /// und deckt es nach und nach auf. An Forschungsstationen, mit Forschung
+  /// auch aus der eigenen Werft.
+  satellite,
 }

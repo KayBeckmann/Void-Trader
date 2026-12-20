@@ -1069,4 +1069,129 @@ void main() {
       expect(b.exportConstructions(), isEmpty, reason: 'fremde Bauten lädt B nicht wieder hoch');
     });
   });
+
+  group('Erkundungssatelliten (20.12.2026)', () {
+    Future<VoidTraderGame> gameWithSatellite({bool researched = true, int count = 1}) async {
+      final game = await gameInSpace();
+      game.jumpToSystem('kessel');
+      if (researched) game.research.unlockAll();
+      game.ship.cargo.add(Resource.satellite, count);
+      return game;
+    }
+
+    GalaxySystem target(VoidTraderGame game) => game.galaxy.systems.firstWhere(
+      (s) =>
+          s.zone == SystemZone.unexplored &&
+          game.satelliteBlocker(s.id) == null &&
+          !SatelliteNetwork.hideouts(game.galaxy).contains(s.id),
+    );
+
+    void passDay(VoidTraderGame game) {
+      game.dayNightCycle.update(game.dayNightCycle.dayLengthSeconds);
+      fly(game, 0.05);
+    }
+
+    test('ohne Forschung oder Satellit an Bord startet keiner', () async {
+      final locked = await gameWithSatellite(researched: false);
+      final id = locked.galaxy.systems.firstWhere((s) => s.zone == SystemZone.unexplored).id;
+      expect(locked.launchSatellite(id), isFalse);
+      expect(locked.feedbackMessage.value, contains('Forschung „Erkundungssatelliten“'));
+
+      final empty = await gameWithSatellite(count: 0);
+      expect(empty.satelliteBlocker('vesta'), contains('Kein Satellit an Bord'));
+      expect(techFor(TechId.satellites).unlocksRecipes, ['satellite']);
+      expect(stationProfileFor('x', role: 'research').market.sells[Resource.satellite], isNotNull);
+    });
+
+    test('springt selbst, deckt das System nach und nach auf, der Scan geht aus der Ferne', () async {
+      final game = await gameWithSatellite();
+      final goal = target(game);
+      expect(game.launchSatellite(goal.id), isTrue);
+      expect(game.satellitesAboard, 0);
+      expect(game.launchSatellite(goal.id), isFalse, reason: 'dort ist schon einer');
+      final sat = game.satellites.satellites.single;
+      expect(sat.status, SatelliteStatus.travelling);
+      while (game.currentDay < sat.arrivalDay) {
+        passDay(game);
+      }
+      expect(sat.status, SatelliteStatus.active);
+      final intel = game.satellites.intel[goal.id]!;
+      expect(intel.seen.length, SatelliteNetwork.observationsPerDay);
+      final total = game.intelSystem(goal.id).bodies.length;
+      expect(total, lessThan(game.buildSystem(goal.id).bodies.length));
+      expect(game.intelSummary(goal.id), contains('Satellit funkt'));
+
+      // Ein paar Tage später ist mehr bekannt, aber nicht alles gleich alt.
+      for (var i = 0; i < 6 && sat.status == SatelliteStatus.active; i++) {
+        passDay(game);
+      }
+      expect(game.intelSystem(goal.id).bodies.length, greaterThan(total));
+      expect(intel.seen.values.toSet().length, greaterThan(1));
+
+      final scanned = intel.scanned.keys.firstOrNull;
+      if (scanned != null) {
+        game.openIntelScan(goal.id, scanned);
+        expect(game.planetScan.value?.body.id, scanned);
+        expect(game.foundingBlocker(game.planetScan.value!.body), isNotNull, reason: 'gründen nur vor Ort');
+      }
+
+      // Bei der Ankunft steht schon auf der Karte, was der Satellit kennt.
+      game.jumpToSystem(goal.id);
+      expect(game.space.seenBodies, containsAll(intel.seen.keys));
+    });
+
+    test('Satellit verstummt im unerkundeten Raum irgendwann, Daten bleiben', () async {
+      final game = await gameWithSatellite();
+      final goal = target(game);
+      game.launchSatellite(goal.id);
+      final sat = game.satellites.satellites.single;
+      for (var i = 0; i < 400 && sat.status != SatelliteStatus.lost; i++) {
+        passDay(game);
+      }
+      expect(sat.status, SatelliteStatus.lost);
+      expect(game.intelSummary(goal.id), contains('verstummt'));
+      final frozen = Map.of(game.satellites.intel[goal.id]!.seen);
+      expect(frozen, isNotEmpty);
+      for (var i = 0; i < SatelliteNetwork.staleDays; i++) {
+        passDay(game);
+      }
+      expect(game.satellites.intel[goal.id]!.seen, frozen, reason: 'der Stand friert ein');
+      expect(game.staleIntel(goal.id), frozen.keys.toSet());
+      // Danach darf ein neuer Satellit hin.
+      game.ship.cargo.add(Resource.satellite, 1);
+      expect(game.satelliteBlocker(goal.id), isNull);
+    });
+
+    test('Spielstand: Satelliten und Aufklärung bleiben erhalten', () async {
+      final game = await gameWithSatellite();
+      final goal = target(game);
+      game.launchSatellite(goal.id);
+      final sat = game.satellites.satellites.single;
+      while (game.currentDay <= sat.arrivalDay) {
+        passDay(game);
+      }
+      final json = jsonDecode(jsonEncode(SaveGame.capture(game))) as Map<String, dynamic>;
+      final restored = await loadedGameAtOrigin();
+      restored.launched = true;
+      SaveGame.restore(restored, json);
+      expect(restored.satellites.satellites.single.status, sat.status);
+      expect(restored.satellites.intel[goal.id]!.seen, game.satellites.intel[goal.id]!.seen);
+    });
+
+    test('Galaxiekarte: erster Tipp wählt aus, zweiter auf ein erreichbares System setzt das Sprungziel', () async {
+      final game = await gameWithSatellite();
+      game.loadout.slots[game.loadout.slots.indexOf('mining_s1')] = 'jumpdrive_s1';
+      game.applyLoadout();
+      final r = game.gravityWellRadius + 200;
+      game.space.flight
+        ..x = 0
+        ..y = -r;
+      final reachable = game.jumpTargetsInRange.firstWhere((s) => game.hyperspaceUsable(game.hyperspace.densityOf(s)));
+      game.selectGalaxySystem(reachable.id);
+      expect(game.galaxySelection.value, reachable.id);
+      expect(game.space.jumpTarget, isNull);
+      game.selectGalaxySystem(reachable.id);
+      expect(game.space.jumpTarget, reachable.id);
+    });
+  });
 }

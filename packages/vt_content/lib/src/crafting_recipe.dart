@@ -129,6 +129,14 @@ const List<CraftingRecipe> craftingRecipes = [
     output: Resource.colonyKit,
     station: BuildingType.shipyard,
   ),
+  // Erkundungssatelliten (20.12.2026, Tech „Erkundungssatelliten“).
+  CraftingRecipe(
+    id: 'satellite',
+    name: 'Erkundungssatellit',
+    input: {Resource.circuit: 2, Resource.component: 3, Resource.crystal: 1, Resource.fuel: 4},
+    output: Resource.satellite,
+    station: BuildingType.shipyard,
+  ),
 ];
 
 /// Rezept nach [id]; wirft bei unbekannter id.

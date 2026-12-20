@@ -273,6 +273,25 @@ also weiter, während man fliegt.
 - **Erkundung**: In unerkundeten Systemen zeigt die Systemkarte nur Körper,
   die das Radar gesehen hat (doppelte Radarreichweite, `seenBodies`, je
   System gespeichert).
+- **Erkundungssatelliten** (20.12.2026, `vt_system/satellites.dart`,
+  `parts/satellites.dart`): Forschung „Erkundungssatelliten“ (Raumfahrt,
+  nach Sprungantrieb und Scanner, 1 Hyperraumsprung) schaltet Start und
+  Werft-Rezept frei; Forschungsstationen verkaufen sie (380 Cr). Ein
+  Satellit springt von der Galaxiekarte aus selbst in genau ein System
+  (30 Lj × Streckendichte 1–1,5, Hyperraum ≥ 25 % an Start und Ziel,
+  1 Tag je 12 Lj). Dort beobachtet er täglich 3 Körper reihum, von außen
+  nach innen; Planeten und Monde werden dabei gescannt. Jeder Körper hat
+  seinen eigenen Stand (`SystemIntel.seen`/`scanned`, Tag der
+  Beobachtung); ab 5 Tagen gilt er als veraltet (blass). Der Satellit
+  bleibt als Relais (0,1 Hyperraum-Verkehr je Tag) und verstummt mit
+  festem Zufall je Tag: freie Systeme 1 %, unerkundete 3 %,
+  Piratenverstecke 8 %; dann friert der Stand ein. Galaxiekarte: Tipp
+  wählt ein System (Detailzeile: Sprungziel, Satellit senden,
+  Aufklärung), zweiter Tipp auf ein erreichbares System setzt das
+  Sprungziel. Die Aufklärung zeigt die beobachteten Körper mit Stand,
+  ein Tipp auf einen gescannten öffnet dessen Planetenscan (gründen nur
+  vor Ort). Bei der Ankunft im System sind bekannte Körper schon auf der
+  Karte. Gespeichert unter `space.satellites`.
 - **Bauen im All** (Etappe 5, `vt_system/construction.dart`,
   `parts/space_build.dart`): B öffnet das Baumenü (Touch: Knopf „Bauen“).
   Handelsposten (eigene Station, Rolle `frontier`: kauft Rohstoffe,

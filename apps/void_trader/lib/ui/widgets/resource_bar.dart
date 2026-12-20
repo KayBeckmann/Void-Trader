@@ -181,6 +181,8 @@ IconData resourceIcon(Resource resource) {
       return Icons.medical_services_outlined;
     case Resource.luxury:
       return Icons.diamond_outlined;
+    case Resource.satellite:
+      return Icons.satellite_alt_outlined;
   }
 }
 
@@ -223,5 +225,7 @@ Color resourceColor(Resource resource) {
       return VtColors.accentRed;
     case Resource.luxury:
       return VtColors.accentAmber;
+    case Resource.satellite:
+      return VtColors.accentCyan;
   }
 }
