@@ -24,8 +24,8 @@ class StarfieldComponent extends Component {
   double _time = 0;
   final Paint _paint = Paint()..isAntiAlias = false;
   final Paint _nebulaPaint = Paint()
-    ..filterQuality = FilterQuality.none
-    ..isAntiAlias = false;
+    ..filterQuality = FilterQuality.medium
+    ..isAntiAlias = true;
 
   @override
   void update(double dt) {

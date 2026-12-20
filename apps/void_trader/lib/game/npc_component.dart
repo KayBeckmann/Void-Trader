@@ -37,8 +37,8 @@ class NpcComponent extends PositionComponent {
 
   Image? _image;
   final Paint _paint = Paint()
-    ..filterQuality = FilterQuality.none
-    ..isAntiAlias = false;
+    ..filterQuality = FilterQuality.medium
+    ..isAntiAlias = true;
   final Paint _fallbackPaint = Paint();
 
   @override

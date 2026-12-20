@@ -9,7 +9,7 @@ import 'package:flutter/services.dart';
 /// (`assets/pixel-art/`, siehe VoidTraderGame.onLoad).
 const String _spriteAssetFile = 'characters/player.png';
 
-/// Zeichnet eine 16-px-Figur pixelgenau auf [size], mit Wippen beim Laufen
+/// Zeichnet eine hochauflösende Figur auf [size], mit Wippen beim Laufen
 /// und gespiegelt, wenn sie nach links schaut (Konzept-Neustart
 /// 28.11.2026: Laufanimation). Von Spieler und Dorfbewohnern gemeinsam
 /// genutzt.
@@ -82,8 +82,8 @@ class PlayerComponent extends PositionComponent with KeyboardHandler {
   Image? _image;
   double _walkTime = 0;
   final Paint _paint = Paint()
-    ..filterQuality = FilterQuality.none
-    ..isAntiAlias = false;
+    ..filterQuality = FilterQuality.medium
+    ..isAntiAlias = true;
   final Paint _fallbackPaint = Paint()..color = const Color(0xFFFFC107);
 
   // Kein `const Set`: LogicalKeyboardKey überschreibt ==/hashCode, was in
