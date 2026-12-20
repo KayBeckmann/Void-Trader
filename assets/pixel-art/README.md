@@ -60,6 +60,7 @@ Ein Vorher/Nachher-Vergleich liegt unter
 
 ```bash
 python3 tools/art/build_pixel_art.py --legacy-preview
+python3 tools/art/compare_art.py
 ```
 
 Dieser optionale Referenzlauf schreibt die frühere 16-px-Grafik nach
