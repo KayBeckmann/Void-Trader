@@ -153,7 +153,7 @@ const Map<StationRole, StationMarket> _roleMarkets = {
     buys: {Resource.food: 6, Resource.ingot: 11, Resource.component: 15, Resource.circuit: 26, Resource.crystal: 34},
   ),
   StationRole.research: StationMarket(
-    sells: {Resource.circuit: 28, Resource.crystal: 44, Resource.medicine: 16},
+    sells: {Resource.circuit: 28, Resource.crystal: 44, Resource.medicine: 16, Resource.satellite: 380},
     buys: {Resource.ore: 5, Resource.circuit: 24, Resource.crystal: 40, Resource.gas: 10},
   ),
   StationRole.agri: StationMarket(

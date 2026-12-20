@@ -135,6 +135,7 @@ extension VoidTraderGalaxy on VoidTraderGame {
     final next = SpaceState(buildSystem(id));
     final saved = systemStates[id];
     if (saved != null) _restoreSystemState(next, saved);
+    next.seenBodies.addAll(satellites.intel[id]?.seen.keys ?? const <String>[]);
     space = next;
     if (visitedSystems.add(id)) recordStat(StatId.systemsVisited);
     final gate = arriveFrom == null ? null : next.system.bodies.where((b) => b.leadsTo == arriveFrom).firstOrNull;

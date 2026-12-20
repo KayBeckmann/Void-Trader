@@ -47,8 +47,33 @@ class SpaceHud extends StatelessWidget {
         hyperspace: game.hyperspace,
         holeThreshold: game.jumpDrive?.hyperThreshold ?? HyperspaceField.holeThreshold,
         reachable: {for (final s in game.jumpTargetsInRange) s.id},
-        onSelectSystem: game.selectJumpTarget,
+        onSelectSystem: game.selectGalaxySystem,
+        selectedId: game.galaxySelection.value,
+        satellites: {for (final s in game.satellites.satellites) s.systemId: s.status},
+        details: switch (game.galaxySelection.value) {
+          final id? when game.galaxy.system(id) != null => _GalaxySelectionBar(game: game, systemId: id),
+          _ => null,
+        },
         onShowSystem: () => game.showGalaxyMap.value = false,
+        onClose: game.toggleSpaceMap,
+      );
+    }
+    if (state.showMap && game.intelSystemId.value != null) {
+      final id = game.intelSystemId.value!;
+      return SystemMapPanel(
+        onShowGalaxy: () {
+          game.intelSystemId.value = null;
+          game.showGalaxyMap.value = true;
+        },
+        system: game.intelSystem(id),
+        bodyNotes: game.intelNotes(id),
+        staleBodies: game.staleIntel(id),
+        subtitle: 'Satellitendaten — nicht in Echtzeit, blass: veraltet · Tippe einen gescannten Planeten an · M/Esc schließt',
+        shipX: 0,
+        shipY: 0,
+        shipAngle: 0,
+        navTargetId: null,
+        onSelectBody: (bodyId) => game.openIntelScan(id, bodyId),
         onClose: game.toggleSpaceMap,
       );
     }
@@ -457,6 +482,62 @@ class _HudButton extends StatelessWidget {
             Text(label, style: const TextStyle(color: VtColors.textPrimary, fontSize: 12, fontWeight: FontWeight.bold)),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Detailzeile der Galaxiekarte zum ausgewählten System: Sprungziel,
+/// Satellit senden, Aufklärung ansehen.
+class _GalaxySelectionBar extends StatelessWidget {
+  final VoidTraderGame game;
+  final String systemId;
+
+  const _GalaxySelectionBar({required this.game, required this.systemId});
+
+  @override
+  Widget build(BuildContext context) {
+    final system = game.galaxy.system(systemId)!;
+    final here = system.id == game.space.system.id;
+    final distance = game.currentGalaxySystem.distanceTo(system);
+    final summary = game.intelSummary(systemId);
+    final blocker = game.satelliteBlocker(systemId);
+    final showSatellite = !here && (game.satellitesResearched || game.satellitesAboard > 0);
+    final hasIntel = game.satellites.intel[systemId]?.seen.isNotEmpty ?? false;
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: VtColors.panelBackground,
+        borderRadius: BorderRadius.circular(VtRadii.panel),
+        border: Border.all(color: VtColors.panelBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            '${system.name} · ${VoidTraderGalaxy.zoneLabel(system.zone)}${here ? ' · hier' : ' · ${distance.round()} Lj'} · Hyperraum ${(game.hyperspace.densityOf(system) * 100).round()} %',
+            style: const TextStyle(color: VtColors.textPrimary, fontSize: 14, fontWeight: FontWeight.bold),
+          ),
+          if (summary.isNotEmpty) Text(summary, style: const TextStyle(color: VtColors.textSecondary, fontSize: 12)),
+          if (showSatellite && blocker != null) Text(blocker, style: const TextStyle(color: VtColors.textMuted, fontSize: 12)),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              if (!here && game.jumpDrive != null)
+                OutlinedButton.icon(onPressed: () => game.selectJumpTarget(systemId), icon: const Icon(Icons.rocket_launch, size: 16), label: const Text('Sprungziel')),
+              if (showSatellite)
+                OutlinedButton.icon(
+                  onPressed: blocker == null ? () => game.launchSatellite(systemId) : null,
+                  icon: const Icon(Icons.satellite_alt, size: 16),
+                  label: Text('Satellit senden (${game.satellitesAboard} an Bord)'),
+                ),
+              if (hasIntel) OutlinedButton.icon(onPressed: () => game.showIntel(systemId), icon: const Icon(Icons.travel_explore, size: 16), label: const Text('Aufklärung')),
+            ],
+          ),
+        ],
       ),
     );
   }

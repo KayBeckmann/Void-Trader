@@ -34,9 +34,21 @@ class SystemMapPanel extends StatelessWidget {
   /// Baustellen im All (bernsteinfarben).
   final List<({double x, double y})> buildSites;
 
+  /// Aufklärungsbild eines fremden Systems (Satelliten, 20.12.2026): Stand
+  /// je Körper statt Entfernung, kein eigenes Schiff. Veraltete Körper
+  /// ([staleBodies]) erscheinen blass.
+  final Map<String, String>? bodyNotes;
+  final Set<String> staleBodies;
+
+  /// Zweite Kopfzeile statt der Bedienhilfe.
+  final String? subtitle;
+
   const SystemMapPanel({
     this.onShowGalaxy,
     this.buildSites = const [],
+    this.bodyNotes,
+    this.staleBodies = const {},
+    this.subtitle,
     super.key,
     required this.system,
     required this.shipX,
@@ -72,11 +84,11 @@ class SystemMapPanel extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Systemkarte: ${system.name}',
+                          '${bodyNotes == null ? 'Systemkarte' : 'Aufklärung'}: ${system.name}',
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(color: VtColors.textPrimary, fontSize: 18, fontWeight: FontWeight.bold),
                         ),
-                        const Text('Grün: Reiserouten · Tippe ein Ziel an · Mausrad/zwei Finger zoomen · M/Esc schließt', style: TextStyle(color: VtColors.textMuted, fontSize: 12)),
+                        Text(subtitle ?? 'Grün: Reiserouten · Tippe ein Ziel an · Mausrad/zwei Finger zoomen · M/Esc schließt', style: const TextStyle(color: VtColors.textMuted, fontSize: 12)),
                       ],
                     ),
                   ),
@@ -101,8 +113,10 @@ class SystemMapPanel extends StatelessWidget {
                       shipAngle: shipAngle,
                       navTargetId: navTargetId,
                       onSelectBody: onSelectBody,
+                      showShip: bodyNotes == null,
+                      staleBodies: staleBodies,
                     );
-                    final list = _BodyList(bodies: selectable, shipX: shipX, shipY: shipY, navTargetId: navTargetId, onSelect: onSelectBody);
+                    final list = _BodyList(bodies: selectable, shipX: shipX, shipY: shipY, navTargetId: navTargetId, onSelect: onSelectBody, notes: bodyNotes);
                     if (!wide) {
                       return Column(
                         children: [
@@ -143,8 +157,12 @@ class _MapCanvas extends StatefulWidget {
   final double shipAngle;
   final String? navTargetId;
   final ValueChanged<String> onSelectBody;
+  final bool showShip;
+  final Set<String> staleBodies;
 
   const _MapCanvas({
+    this.showShip = true,
+    this.staleBodies = const {},
     this.buildSites = const [],
     required this.sites,
     required this.lootedSites,
@@ -220,6 +238,8 @@ class _MapCanvasState extends State<_MapCanvas> {
                       shipAngle: widget.shipAngle,
                       navTargetId: widget.navTargetId,
                       zoom: zoom,
+                      showShip: widget.showShip,
+                      staleBodies: widget.staleBodies,
                     ),
                   ),
                 );
@@ -262,7 +282,12 @@ class _SystemMapPainter extends CustomPainter {
   /// geteilt, damit sie auf dem Bildschirm gleich groß bleiben.
   final double zoom;
 
+  final bool showShip;
+  final Set<String> staleBodies;
+
   _SystemMapPainter({
+    this.showShip = true,
+    this.staleBodies = const {},
     this.buildSites = const [],
     this.sites = const [],
     this.lootedSites = const {},
@@ -353,7 +378,8 @@ class _SystemMapPainter extends CustomPainter {
 
     for (final body in system.bodies) {
       final p = projection.toScreen(body.x, body.y);
-      final paint = Paint()..color = colorFor(body);
+      final color = colorFor(body);
+      final paint = Paint()..color = staleBodies.contains(body.id) ? color.withValues(alpha: 0.4) : color;
       final r = switch (body.type) {
             CelestialBodyType.star => 10.0,
             CelestialBodyType.gasGiant => 8.0,
@@ -449,6 +475,7 @@ class _SystemMapPainter extends CustomPainter {
       }
     }
 
+    if (!showShip) return;
     // Schiff
     final ship = projection.toScreen(shipX, shipY);
     canvas.save();
@@ -482,7 +509,10 @@ class _BodyList extends StatelessWidget {
   final String? navTargetId;
   final ValueChanged<String> onSelect;
 
-  const _BodyList({required this.bodies, required this.shipX, required this.shipY, required this.navTargetId, required this.onSelect});
+  /// Stand je Körper (Aufklärung) statt der Entfernung zum Schiff.
+  final Map<String, String>? notes;
+
+  const _BodyList({required this.bodies, required this.shipX, required this.shipY, required this.navTargetId, required this.onSelect, this.notes});
 
   @override
   Widget build(BuildContext context) {
@@ -505,7 +535,7 @@ class _BodyList extends StatelessWidget {
               leading: Icon(Icons.circle, size: 12, color: _SystemMapPainter.colorFor(body)),
               title: Text(body.name, style: const TextStyle(color: VtColors.textPrimary, fontSize: 13)),
               subtitle: Text(
-                '${body.description} · ${_distance(body.distanceTo(shipX, shipY) - body.radius)}',
+                '${body.description} · ${notes?[body.id] ?? _distance(body.distanceTo(shipX, shipY) - body.radius)}',
                 style: const TextStyle(color: VtColors.textMuted, fontSize: 11),
               ),
               onTap: () => onSelect(body.id),

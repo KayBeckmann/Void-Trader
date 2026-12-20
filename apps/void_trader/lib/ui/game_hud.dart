@@ -53,6 +53,8 @@ class GameHud extends StatelessWidget {
         game.currentZLevel,
         game.showSystemMap,
         game.showGalaxyMap,
+        game.galaxySelection,
+        game.intelSystemId,
         game.showSpaceBuild,
         game.showOutfitter,
         game.mode,

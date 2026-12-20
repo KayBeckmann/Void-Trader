@@ -120,7 +120,7 @@ void main() {
     test('Schmelzofen- und Raffinerierezepte laufen über Zeit', () {
       expect(recipeById('ingot').station, BuildingType.smelter);
       expect(recipeById('ingot').durationSeconds, greaterThan(0));
-      expect(recipesFor(BuildingType.shipyard).map((r) => r.id), ['hullPlate', 'thruster', 'navCore', 'colonyKit']);
+      expect(recipesFor(BuildingType.shipyard).map((r) => r.id), ['hullPlate', 'thruster', 'navCore', 'colonyKit', 'satellite']);
     });
   });
 

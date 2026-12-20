@@ -57,6 +57,11 @@ extension VoidTraderJumpDrive on VoidTraderGame {
     final here = galaxy.system(space.system.id);
     for (var day = 0; day < days.clamp(0, 60); day++) {
       if (here != null && here.zone != SystemZone.tutorial) hyperspace.recordJump(here, here, 0.5);
+      // Satelliten funken als Relais: ein wenig Verkehr an ihrem Ort.
+      for (final satellite in satellites.satellites) {
+        final at = satellite.status == SatelliteStatus.active ? galaxy.system(satellite.systemId) : null;
+        if (at != null) hyperspace.recordJump(at, at, SatelliteBalance.relayTraffic);
+      }
       hyperspace.simulateDay(routes);
     }
   }

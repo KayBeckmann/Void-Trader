@@ -51,6 +51,7 @@ part 'parts/outfitting.dart';
 part 'parts/power.dart';
 part 'parts/production.dart';
 part 'parts/progression.dart';
+part 'parts/satellites.dart';
 part 'parts/settlement.dart';
 part 'parts/space.dart';
 part 'parts/space_build.dart';
@@ -336,6 +337,9 @@ class VoidTraderGame extends FlameGame
   /// Der Hyperraum über der Galaxie (`parts/jump_drive.dart`).
   late HyperspaceField hyperspace = HyperspaceField.forGalaxy(galaxy);
 
+  /// Erkundungssatelliten und ihre Aufklärung (`parts/satellites.dart`).
+  SatelliteNetwork satellites = SatelliteNetwork();
+
   /// Gespeicherter Zustand verlassener Systeme (siehe [VoidTraderGalaxy]).
   final Map<String, Map<String, dynamic>> systemStates = {};
 
@@ -442,6 +446,13 @@ class VoidTraderGame extends FlameGame
 
   /// In der Kartenansicht die Galaxie statt des Systems zeigen.
   final ValueNotifier<bool> showGalaxyMap = ValueNotifier(false);
+
+  /// Auf der Galaxiekarte ausgewähltes System (Sprungziel, Satellit,
+  /// Aufklärung).
+  final ValueNotifier<String?> galaxySelection = ValueNotifier(null);
+
+  /// Aufklärungsbild eines fremden Systems statt der eigenen Systemkarte.
+  final ValueNotifier<String?> intelSystemId = ValueNotifier(null);
 
   /// Zähler für erfolgreich abgebaute Tiles (nützlich für UI/Debug,
   /// unabhängig vom Inventarstand).
@@ -2321,6 +2332,8 @@ class VoidTraderGame extends FlameGame
         return 'Medizin';
       case Resource.luxury:
         return 'Luxusgüter';
+      case Resource.satellite:
+        return 'Erkundungssatellit';
     }
   }
 
