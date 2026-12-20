@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:vt_system/vt_system.dart';
 
 import '../game/void_trader_game.dart';
 import 'design_tokens.dart';
@@ -43,6 +44,9 @@ class SpaceHud extends StatelessWidget {
         visited: game.visitedSystems,
         jumpRange: game.jumpDrive?.jumpRange,
         jumpTargetId: game.space.jumpTarget,
+        hyperspace: game.hyperspace,
+        holeThreshold: game.jumpDrive?.hyperThreshold ?? HyperspaceField.holeThreshold,
+        reachable: {for (final s in game.jumpTargetsInRange) s.id},
         onSelectSystem: game.selectJumpTarget,
         onShowSystem: () => game.showGalaxyMap.value = false,
         onClose: game.toggleSpaceMap,

@@ -4,8 +4,62 @@ part of '../void_trader_game.dart';
 /// Entscheidung 01.12.2026): Mit einem Sprungantrieb springt das Schiff ohne
 /// Tor in ein System in Reichweite — langsam und teuer, aber der einzige Weg
 /// in die unerkundeten Systeme.
+///
+/// Hyperraum (Kays Entscheidung 20.12.2026): Jeder Sprung führt durch den
+/// Hyperraum ([HyperspaceField]). Antriebe arbeiten erst mit Forschung
+/// (Zweig Raumfahrt). Dichter Hyperraum am Start verkürzt die Ladezeit,
+/// dichter Hyperraum auf der Strecke spart Treibstoff und trägt weiter; aus
+/// zu dünnem Hyperraum (und in ihn hinein) gelingt kein Sprung.
 extension VoidTraderJumpDrive on VoidTraderGame {
-  ShipModule? get jumpDrive => shipStats.jumpDrive;
+  /// Bester eingebauter Sprungantrieb, dessen Forschung abgeschlossen ist.
+  ShipModule? get jumpDrive {
+    ShipModule? best;
+    for (final id in loadout.slots) {
+      final module = id == null ? null : moduleById(id);
+      if (module == null || module.kind != ModuleKind.jumpDrive || !research.isModuleUnlocked(module.id)) continue;
+      if (best == null || module.jumpRange > best.jumpRange) best = module;
+    }
+    return best;
+  }
+
+  /// Ein eingebauter Antrieb, der mangels Forschung nicht arbeitet.
+  ShipModule? get lockedJumpDrive => jumpDrive == null ? shipStats.jumpDrive : null;
+
+  /// Hyperraum-Dichte im aktuellen System (1 = Grunddichte).
+  double get hyperspaceHere => hyperspace.densityOf(currentGalaxySystem);
+
+  int get hyperspacePercentHere => (hyperspaceHere * 100).round();
+
+  /// Ob der eingebaute Antrieb bei der Dichte [density] noch springt.
+  bool hyperspaceUsable(double density) => density >= (jumpDrive?.hyperThreshold ?? HyperspaceField.holeThreshold);
+
+  /// Reichweite zu [target]: Dichter Hyperraum auf der Strecke trägt bis
+  /// zu 50 % weiter.
+  double jumpRangeTo(GalaxySystem target) =>
+      (jumpDrive?.jumpRange ?? 0) * hyperspace.meanAlong(currentGalaxySystem, target).clamp(1.0, 1.5);
+
+  /// Treibstoff für den Sprung nach [target]: halb so viel auf einer
+  /// Hyperraum-Straße, bis doppelt so viel durch dünnen Hyperraum.
+  int jumpFuelTo(GalaxySystem target) {
+    final mean = hyperspace.meanAlong(currentGalaxySystem, target);
+    return math.max(1, ((jumpDrive?.jumpFuel ?? 0) * (1 / math.max(mean, 0.01)).clamp(0.5, 2.0)).round());
+  }
+
+  /// Ladezeit hier: im dichten Hyperraum bis 60 % kürzer, im dünnen bis
+  /// zweieinhalbmal so lang.
+  double get jumpChargeHere => (jumpDrive?.jumpCharge ?? 0) * (1 / math.max(hyperspaceHere, 0.01)).clamp(0.4, 2.5);
+
+  /// Ein Tag Hyperraum: NPC-Verkehr formt die Straßen; wo das eigene
+  /// Schiff liegt, sammelt sich etwas Hyperraum (so bleibt man nie
+  /// dauerhaft in einem Loch gefangen).
+  void _hyperspaceDays(int days) {
+    final routes = HyperspaceField.npcRoutes(galaxy);
+    final here = galaxy.system(space.system.id);
+    for (var day = 0; day < days.clamp(0, 60); day++) {
+      if (here != null && here.zone != SystemZone.tutorial) hyperspace.recordJump(here, here, 0.5);
+      hyperspace.simulateDay(routes);
+    }
+  }
 
   /// Innerhalb dieses Abstands zur Sonne stört das Schwerefeld den Sprung:
   /// ein Stück jenseits des äußersten Planeten.
@@ -31,7 +85,7 @@ extension VoidTraderJumpDrive on VoidTraderGame {
     if (drive == null || here == null || here.zone == SystemZone.tutorial) return const [];
     return [
       for (final s in galaxy.systems)
-        if (s.id != here.id && s.zone != SystemZone.tutorial && s.distanceTo(here) <= drive.jumpRange) s,
+        if (s.id != here.id && s.zone != SystemZone.tutorial && s.distanceTo(here) <= jumpRangeTo(s)) s,
     ];
   }
 
@@ -41,11 +95,18 @@ extension VoidTraderJumpDrive on VoidTraderGame {
     final target = galaxy.system(systemId);
     if (target == null) return false;
     if (jumpDrive == null) {
-      feedbackMessage.value = 'Ohne Sprungantrieb geht es nur durch Tore. Sprungantriebe gibt es an Werften und Forschungsstationen.';
+      final locked = lockedJumpDrive;
+      feedbackMessage.value = locked != null
+          ? '${locked.label} arbeitet erst mit der Forschung „${techFor(techUnlockingModule(locked.id)!).name}“ [K].'
+          : 'Ohne Sprungantrieb geht es nur durch Tore. Sprungantriebe gibt es an Werften und Forschungsstationen.';
       return false;
     }
     if (!jumpTargetsInRange.contains(target)) {
-      feedbackMessage.value = '${target.name} liegt außerhalb der Sprungreichweite (${jumpDrive!.jumpRange.round()} Lj).';
+      feedbackMessage.value = '${target.name} liegt außerhalb der Sprungreichweite (${jumpRangeTo(target).round()} Lj).';
+      return false;
+    }
+    if (!hyperspaceUsable(hyperspace.densityOf(target))) {
+      feedbackMessage.value = '${target.name} liegt in einem Hyperraumloch (${(hyperspace.densityOf(target) * 100).round()} %) — dort kommt man nicht mehr heraus.';
       return false;
     }
     space.jumpTarget = target.id;
@@ -72,13 +133,23 @@ extension VoidTraderJumpDrive on VoidTraderGame {
       feedbackMessage.value = 'Das Schwerefeld stört den Sprung — noch ${((gravityWellRadius - _shipSunDistance) / 1000).toStringAsFixed(1)} km nach außen.';
       return false;
     }
-    if (ship.cargo.count(Resource.fuel) < drive.jumpFuel) {
-      feedbackMessage.value = 'Zu wenig Treibstoff: Der Sprung braucht ${drive.jumpFuel}.';
+    if (!hyperspaceUsable(hyperspaceHere)) {
+      feedbackMessage.value =
+          'Hier ist kaum Hyperraum ($hyperspacePercentHere %), der Antrieb braucht ${(drive.hyperThreshold * 100).round()} %. Er sammelt sich in ein paar Tagen um das Schiff — oder durch ein Tor.';
       return false;
     }
-    ship.cargo.remove(Resource.fuel, drive.jumpFuel);
-    space.jumpCharge = drive.jumpCharge;
-    feedbackMessage.value = 'Sprungantrieb lädt — Sprung nach ${target.name} in ${drive.jumpCharge.round()} s.';
+    if (!hyperspaceUsable(hyperspace.densityOf(target))) {
+      feedbackMessage.value = '${target.name} liegt in einem Hyperraumloch — dort kommt man nicht mehr heraus.';
+      return false;
+    }
+    final fuel = jumpFuelTo(target);
+    if (ship.cargo.count(Resource.fuel) < fuel) {
+      feedbackMessage.value = 'Zu wenig Treibstoff: Der Sprung braucht $fuel.';
+      return false;
+    }
+    ship.cargo.remove(Resource.fuel, fuel);
+    space.jumpCharge = jumpChargeHere;
+    feedbackMessage.value = 'Sprungantrieb lädt — Sprung nach ${target.name} in ${space.jumpCharge.round()} s (Hyperraum $hyperspacePercentHere %, $fuel Treibstoff).';
     return true;
   }
 
@@ -89,6 +160,8 @@ extension VoidTraderJumpDrive on VoidTraderGame {
     if (space.jumpCharge > 0) return;
     final origin = space.system.id;
     final target = space.jumpTarget!;
+    hyperspace.recordJump(galaxy.system(origin)!, galaxy.system(target)!);
+    recordStat(StatId.hyperJumps);
     jumpToSystem(target, driveFrom: origin);
     final info = galaxy.system(target)!;
     feedbackMessage.value = switch (info.zone) {

@@ -249,6 +249,13 @@ extension VoidTraderOutfitting on VoidTraderGame {
     return true;
   }
 
+  /// Werte eines Angebots; Module, die noch Forschung brauchen, sagen es.
+  String _offerSummary(ShipModule module) {
+    final tech = techUnlockingModule(module.id);
+    if (tech == null || research.isResearched(tech)) return module.summary;
+    return '${module.summary} · arbeitet erst mit Forschung „${techFor(tech).name}“';
+  }
+
   /// Inhalt des Ausrüsters an der angedockten Station bzw. an der Werft.
   OutfitterState get outfitter {
     final station = inSpace ? space.dockedStation : null;
@@ -291,14 +298,14 @@ extension VoidTraderOutfitting on VoidTraderGame {
                 OutfitOffer(
                   id: module.id,
                   label: module.label,
-                  summary: module.summary,
+                  summary: _offerSummary(module),
                   cost: module.buildCost.entries.map((e) => '${e.value} ${VoidTraderGame.resourceLabel(e.key)}').join(', '),
                   affordable: supply?.hasAll(module.buildCost) ?? false,
                 ),
             ]
           : [
               for (final module in shipModules.where((m) => dockedProfile?.sellsModule(m) ?? false))
-                OutfitOffer(id: module.id, label: module.label, summary: module.summary, cost: '${module.price} Credits', affordable: credits >= module.price),
+                OutfitOffer(id: module.id, label: module.label, summary: _offerSummary(module), cost: '${module.price} Credits', affordable: credits >= module.price),
             ],
       hullsForSale: workshop
           ? const []

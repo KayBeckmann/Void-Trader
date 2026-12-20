@@ -12,6 +12,7 @@ export 'src/combat.dart';
 export 'src/construction.dart';
 export 'src/freight_route.dart';
 export 'src/galaxy.dart';
+export 'src/hyperspace.dart';
 export 'src/ship_flight.dart';
 export 'src/star_system.dart';
 export 'src/trade_lane.dart';

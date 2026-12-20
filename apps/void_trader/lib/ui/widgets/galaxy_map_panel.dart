@@ -6,7 +6,8 @@ import 'package:vt_system/vt_system.dart';
 import '../design_tokens.dart';
 
 /// Galaxiekarte (Roadmap Galaxie 01.12.2026): Allianz-Kern, freie Systeme,
-/// unerkundete Systeme außen. Linien sind Torverbindungen.
+/// unerkundete Systeme außen. Linien sind Torverbindungen, der Hintergrund
+/// zeigt den Hyperraum (hell = dicht, rot = Loch).
 class GalaxyMapPanel extends StatelessWidget {
   final Galaxy galaxy;
   final String currentSystemId;
@@ -17,6 +18,16 @@ class GalaxyMapPanel extends StatelessWidget {
   /// Reichweite des Sprungantriebs (Lj), oder `null` ohne Antrieb.
   final double? jumpRange;
   final String? jumpTargetId;
+
+  /// Hyperraum-Feld als Hintergrund, oder `null`.
+  final HyperspaceField? hyperspace;
+
+  /// Unter dieser Dichte springt der eingebaute Antrieb nicht.
+  final double holeThreshold;
+
+  /// Systeme, die der Antrieb von hier erreicht (auch über den Kreis
+  /// hinaus auf Hyperraum-Straßen).
+  final Set<String> reachable;
 
   /// Tipp auf ein System: Sprungziel wählen.
   final ValueChanged<String>? onSelectSystem;
@@ -30,6 +41,9 @@ class GalaxyMapPanel extends StatelessWidget {
     required this.onClose,
     this.jumpRange,
     this.jumpTargetId,
+    this.hyperspace,
+    this.holeThreshold = HyperspaceField.holeThreshold,
+    this.reachable = const {},
     this.onSelectSystem,
   });
 
@@ -66,7 +80,7 @@ class GalaxyMapPanel extends StatelessWidget {
                         ),
                         Text(
                           '${current == null || current.description.isEmpty ? '' : '${current.description} · '}Linien: Sternentore · '
-                          '${jumpRange == null ? 'ohne Sprungantrieb nur durch Tore' : 'Tippe ein System im Kreis an: Sprungziel'} · M/Esc schließt',
+                          '${jumpRange == null ? 'ohne Sprungantrieb nur durch Tore' : 'Tippe ein grün markiertes System an: Sprungziel'} · M/Esc schließt',
                           style: const TextStyle(color: VtColors.textMuted, fontSize: 12),
                         ),
                       ],
@@ -84,6 +98,7 @@ class GalaxyMapPanel extends StatelessWidget {
                   _Legend(zone: SystemZone.alliance, label: 'Allianz — volle Infrastruktur'),
                   _Legend(zone: SystemZone.free, label: 'Freie Systeme — brüchig'),
                   _Legend(zone: SystemZone.unexplored, label: 'Unerkundet — selbst aufbauen'),
+                  _HyperLegend(),
                 ],
               ),
               const SizedBox(height: 8),
@@ -105,7 +120,15 @@ class GalaxyMapPanel extends StatelessWidget {
                                 },
                           child: CustomPaint(
                             size: Size.infinite,
-                            painter: _GalaxyPainter(layout: layout, visited: visited, jumpRange: jumpRange, jumpTargetId: jumpTargetId),
+                            painter: _GalaxyPainter(
+                              layout: layout,
+                              visited: visited,
+                              jumpRange: jumpRange,
+                              jumpTargetId: jumpTargetId,
+                              hyperspace: hyperspace,
+                              holeThreshold: holeThreshold,
+                              reachable: reachable,
+                            ),
                           ),
                         );
                       },
@@ -134,6 +157,20 @@ class _Legend extends StatelessWidget {
       Container(width: 10, height: 10, decoration: BoxDecoration(color: GalaxyMapPanel.zoneColor(zone), shape: BoxShape.circle)),
       const SizedBox(width: 6),
       Text(label, style: const TextStyle(color: VtColors.textSecondary, fontSize: 12)),
+    ],
+  );
+}
+
+class _HyperLegend extends StatelessWidget {
+  const _HyperLegend();
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(width: 10, height: 10, color: _GalaxyPainter.hyperColor(2, 0.25)),
+      const SizedBox(width: 6),
+      const Text('Hyperraum — hell: Straße, rot: Loch', style: TextStyle(color: VtColors.textSecondary, fontSize: 12)),
     ],
   );
 }
@@ -181,7 +218,27 @@ class _GalaxyPainter extends CustomPainter {
   final double? jumpRange;
   final String? jumpTargetId;
 
-  _GalaxyPainter({required this.layout, required this.visited, this.jumpRange, this.jumpTargetId});
+  final HyperspaceField? hyperspace;
+  final double holeThreshold;
+  final Set<String> reachable;
+
+  _GalaxyPainter({
+    required this.layout,
+    required this.visited,
+    this.jumpRange,
+    this.jumpTargetId,
+    this.hyperspace,
+    this.holeThreshold = HyperspaceField.holeThreshold,
+    this.reachable = const {},
+  });
+
+  /// Farbe einer Hyperraum-Zelle: Löcher rot, sonst Violett, je dichter
+  /// desto heller.
+  static Color hyperColor(double density, double holeThreshold) {
+    if (density < holeThreshold) return const Color(0x55C0392B);
+    final t = ((density - holeThreshold) / (HyperspaceField.maxDensity - holeThreshold)).clamp(0.0, 1.0);
+    return Color.lerp(const Color(0x109B7BFF), const Color(0x889B7BFF), t)!;
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -189,6 +246,18 @@ class _GalaxyPainter extends CustomPainter {
     final currentId = layout.currentId;
     final current = galaxy.system(currentId);
     Offset at(GalaxySystem s) => layout.at(s);
+
+    final field = hyperspace;
+    if (field != null) {
+      const n = HyperspaceField.size, cell = HyperspaceField.cellSize, extent = HyperspaceField.extent;
+      final side = cell * layout.scale;
+      for (var row = 0; row < n; row++) {
+        for (var col = 0; col < n; col++) {
+          final topLeft = layout.center + Offset(-extent + col * cell, -extent + row * cell) * layout.scale;
+          canvas.drawRect(Rect.fromLTWH(topLeft.dx, topLeft.dy, side + 0.5, side + 0.5), Paint()..color = hyperColor(field.density[row * n + col], holeThreshold));
+        }
+      }
+    }
 
     // Sprungreichweite um das aktuelle System.
     final range = jumpRange;
@@ -221,6 +290,16 @@ class _GalaxyPainter extends CustomPainter {
           Paint()
             ..style = PaintingStyle.stroke
             ..color = color.withValues(alpha: 0.6),
+        );
+      }
+      if (reachable.contains(s.id) && s.id != jumpTargetId) {
+        canvas.drawCircle(
+          p,
+          12,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.2
+            ..color = const Color(0xAA6FE08A),
         );
       }
       if (s.id == jumpTargetId) {
@@ -257,5 +336,6 @@ class _GalaxyPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_GalaxyPainter old) =>
-      old.layout.currentId != layout.currentId || old.visited.length != visited.length || old.jumpRange != jumpRange || old.jumpTargetId != jumpTargetId || old.layout.size != layout.size;
+      old.layout.currentId != layout.currentId || old.visited.length != visited.length || old.jumpRange != jumpRange || old.jumpTargetId != jumpTargetId || old.layout.size != layout.size ||
+      old.hyperspace != hyperspace || old.reachable.length != reachable.length;
 }

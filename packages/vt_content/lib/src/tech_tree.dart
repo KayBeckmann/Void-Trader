@@ -47,6 +47,12 @@ enum TechId {
   orbitalFarming,
   cooledWeapons,
 
+  // Antriebe (Hyperraum, 20.12.2026): Sprungantriebe laufen nur mit
+  // Forschung.
+  jumpDrive,
+  jumpCalibration,
+  hyperDrive,
+
   // Kolonie-Zweig (Roadmap Kolonie 19.12.2026, Etappe 5): freigeschaltet
   // durch die erste eigene Kolonie.
   lifeSupport,
@@ -106,6 +112,12 @@ enum StatId {
 
   /// Fragmente alter Forschung aus erforschten Ruinen (Etappe 9).
   ancientFragments,
+
+  /// Besuchte Sternsysteme.
+  systemsVisited,
+
+  /// Sprünge durch den Hyperraum.
+  hyperJumps,
 }
 
 /// Dauerhafte Spielwirkungen, die keine eigenen Gebäude/Rezepte sind.
@@ -171,6 +183,9 @@ class TechDefinition {
   final Milestone milestone;
   final List<BuildingType> unlocksBuildings;
   final List<String> unlocksRecipes;
+
+  /// Schiffsmodule (Ids), die erst mit dieser Tech arbeiten.
+  final List<String> unlocksModules;
   final List<TechEffect> effects;
 
   const TechDefinition({
@@ -184,6 +199,7 @@ class TechDefinition {
     required this.milestone,
     this.unlocksBuildings = const [],
     this.unlocksRecipes = const [],
+    this.unlocksModules = const [],
     this.effects = const [],
   });
 
@@ -628,6 +644,39 @@ const Map<TechId, TechDefinition> techTree = {
     prerequisites: [TechId.fireControl, TechId.heatRecovery],
     milestone: Milestone(StatId.ingotsMade, 32, 'Barren hergestellt'),
   ),
+  TechId.jumpDrive: TechDefinition(
+    id: TechId.jumpDrive,
+    branch: TechBranch.space,
+    name: 'Sprungantrieb',
+    description: 'Sprungantriebe Mk I betreiben: ohne Tor durch den Hyperraum in Systeme bis 16 Lj.',
+    act: 3,
+    researchCost: 6,
+    prerequisites: [TechId.launchClearance],
+    milestone: Milestone(StatId.systemsVisited, 3, 'Systeme besucht'),
+    unlocksModules: ['jumpdrive_s1'],
+  ),
+  TechId.jumpCalibration: TechDefinition(
+    id: TechId.jumpCalibration,
+    branch: TechBranch.space,
+    name: 'Sprungkalibrierung',
+    description: 'Sprungantriebe Mk II betreiben: 26 Lj Reichweite, kürzere Ladezeit.',
+    act: 3,
+    researchCost: 8,
+    prerequisites: [TechId.jumpDrive, TechId.scanner],
+    milestone: Milestone(StatId.hyperJumps, 5, 'Sprünge durch den Hyperraum'),
+    unlocksModules: ['jumpdrive_m1'],
+  ),
+  TechId.hyperDrive: TechDefinition(
+    id: TechId.hyperDrive,
+    branch: TechBranch.space,
+    name: 'Hyperraumantrieb',
+    description: 'Hyperraumantriebe betreiben: 34 Lj weit und noch aus dünnem Hyperraum (ab 8 %).',
+    act: 3,
+    researchCost: 10,
+    prerequisites: [TechId.jumpCalibration, TechId.spectrum],
+    milestone: Milestone(StatId.hyperJumps, 20, 'Sprünge durch den Hyperraum'),
+    unlocksModules: ['hyperdrive_m1'],
+  ),
   TechId.lifeSupport: TechDefinition(
     id: TechId.lifeSupport,
     branch: TechBranch.frontier,
@@ -748,6 +797,15 @@ TechDefinition techFor(TechId id) => techTree[id]!;
 TechId? techUnlockingBuilding(BuildingType type) {
   for (final tech in techTree.values) {
     if (tech.unlocksBuildings.contains(type)) return tech.id;
+  }
+  return null;
+}
+
+/// Die Tech, die das Schiffsmodul [moduleId] freischaltet, oder `null`,
+/// wenn es ohne Forschung arbeitet.
+TechId? techUnlockingModule(String moduleId) {
+  for (final tech in techTree.values) {
+    if (tech.unlocksModules.contains(moduleId)) return tech.id;
   }
   return null;
 }
