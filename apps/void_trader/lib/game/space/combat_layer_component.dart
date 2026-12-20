@@ -32,8 +32,8 @@ class CombatLayerComponent extends Component {
 
   final Paint _paint = Paint()..isAntiAlias = false;
   final Paint _sprite = Paint()
-    ..filterQuality = FilterQuality.none
-    ..isAntiAlias = false;
+    ..filterQuality = FilterQuality.medium
+    ..isAntiAlias = true;
 
   @override
   void render(Canvas canvas) {
@@ -84,7 +84,7 @@ class CombatLayerComponent extends Component {
       drawPixelSprite(canvas, images.spaceDrone, drone.x, drone.y);
     }
     for (final explosion in explosions()) {
-      final frames = images.explosion.width ~/ 16;
+      final frames = images.explosion.width ~/ images.explosion.height;
       final frame = math.min(frames - 1, (explosion.age / Explosion.duration * frames).floor());
       drawPixelSprite(
         canvas,

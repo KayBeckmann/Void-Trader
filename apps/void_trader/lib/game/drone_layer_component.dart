@@ -19,8 +19,8 @@ class DroneLayerComponent extends Component {
   Image? _image;
   double _time = 0;
   final Paint _spritePaint = Paint()
-    ..filterQuality = FilterQuality.none
-    ..isAntiAlias = false;
+    ..filterQuality = FilterQuality.medium
+    ..isAntiAlias = true;
   final Paint _shadowPaint = Paint()..color = const Color(0x55000000);
   final Paint _cargoPaint = Paint();
   final Paint _fallbackPaint = Paint()..color = const Color(0xFFFDBE53);

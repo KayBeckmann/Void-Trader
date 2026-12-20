@@ -26,7 +26,7 @@ packages/
 assets/
   pixel-art/           kanonische Sprites (erzeugt, siehe unten)
 tools/
-  art/                 build_pixel_art.py + Kenney-Packs (CC0) unter vendor/
+  art/                 modern_art.py, layout.json + alte Kenney-Referenzen (CC0)
 docs/
   design/              Stitch-Mockups als UI-Vorlage (siehe DESIGN.md)
 ```
@@ -174,15 +174,18 @@ also weiter, während man fliegt.
   (dritte Szene, `GameMode.expedition`). Die Welt kommt aus `vt_world` mit
   eigenem Seed, ohne Hänge und Höhlen, plus Erz- und Kristall-/Kohleadern und
   einem Fundstück (Beute samt Modul). Biome Wüste, Eis, Vulkan und Gestein
-  nutzen Farbtausch-Kachelsätze (`assets/pixel-art/biomes/`). Abgebautes
+  nutzen eigene Materialpaletten (`assets/pixel-art/biomes/`). Abgebautes
   geht in den Rucksack, L am Schiff lädt es in den Frachtraum, E am Schiff
   hebt ab. Abgebaute Kacheln bleiben im Spielstand.
 - **HUD** (`lib/ui/space_hud.dart`): Statusleiste, Radar, Systemkarte (M,
   zoombar), Stationsmenü, Tutorial, bei Touch Stick und Aktionsknöpfe.
-- **Grafik**: `tools/art/space_art.py` zeichnet Schiff (32 Drehrichtungen),
+- **Grafik**: `tools/art/modern_art.py` rendert Schiffe (32 Drehrichtungen),
   Planeten (Licht zur Sonne), Sonne, Stationen, Sternentor, Asteroiden und
-  Nebel in der Palette der Oberfläche; Sternenhimmel und Triebwerksfunken
-  entstehen zur Laufzeit.
+  Nebel in vierfacher Texturauflösung mit Materialdetails und kontinuierlicher
+  Beleuchtung. `space_sprites.dart` übersetzt logische Atlas-Ausschnitte in
+  Texturpixel; Weltgrößen bleiben gleich. Sternenhimmel und Triebwerksfunken
+  entstehen zur Laufzeit. `space_art.py` hält die alten Referenzmodelle und
+  die gemeinsamen Himmelskörperdaten.
 
 ## Galaxie (Roadmap Galaxie 01.12.2026)
 
@@ -500,11 +503,19 @@ nach dem Schlafen, `shared_preferences`, im Web LocalStorage).
 
 ## Grafik
 
-Alle Sprites erzeugt `python3 tools/art/build_pixel_art.py`: Kenney
-„Tiny Town“/„Tiny Dungeon“/„Pixel Shmup“ (CC0) plus eigene Sprites in
-derselben Palette (Weltraum: `tools/art/space_art.py`).
-16 px je Kachel, ganzzahlig skaliert. Das Skript spiegelt `assets/pixel-art/`
-nach `apps/void_trader/assets/pixel-art/`.
+Alle 314 Sprites erzeugt `python3 tools/art/build_pixel_art.py` aus den
+Vektor- und Materialmodellen in `tools/art/modern_art.py` (Pillow + librsvg).
+64 Texturpixel je Kachel entsprechen weiterhin 16 logischen Grafikeinheiten
+bzw. 32 Welteinheiten. Die Darstellung verwendet Texturfilterung; Positionen
+im All werden nicht mehr auf grobe Sprite-Pixel gerundet. Das Manifest enthält
+`textureScale: 4`, physische und logische Größen sowie Atlaslayouts.
+Das Skript spiegelt `assets/pixel-art/` nach
+`apps/void_trader/assets/pixel-art/`. Details und Rebuild-Prüfungen:
+[`assets/pixel-art/README.md`](../assets/pixel-art/README.md).
+
+Die ursprünglichen Kenney-Packs (CC0) bleiben als Stilreferenz erhalten;
+`--legacy-preview` rendert die alte Grafik ausschließlich unter `tools/art/out/`.
+Vergleich und Spielansichten: [`docs/art/`](art/README.md).
 
 Das App-Icon (32×32 Pixel, Pionier über der Heimatwelt) erzeugt
 `python3 tools/art/app_icon.py` und schreibt es in alle Zielgrößen: Android

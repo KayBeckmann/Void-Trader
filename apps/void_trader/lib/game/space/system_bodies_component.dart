@@ -32,8 +32,8 @@ class SystemBodiesComponent extends Component {
     ..isAntiAlias = false;
   final Paint _glowPaint = Paint()..isAntiAlias = false;
   final Paint _corePaint = Paint()
-    ..filterQuality = FilterQuality.none
-    ..isAntiAlias = false;
+    ..filterQuality = FilterQuality.medium
+    ..isAntiAlias = true;
   final Paint _targetPaint = Paint()
     ..color = const Color(0xFF76E4FF)
     ..style = PaintingStyle.stroke
@@ -169,8 +169,8 @@ class SiteLayerComponent extends Component {
 
   double _time = 0;
   final Paint _paint = Paint()
-    ..filterQuality = FilterQuality.none
-    ..isAntiAlias = false;
+    ..filterQuality = FilterQuality.medium
+    ..isAntiAlias = true;
 
   static final TextPaint _label = TextPaint(
     style: const TextStyle(color: Color(0xFFB57EDC), fontSize: 9, shadows: [Shadow(color: Color(0xFF0A0C18), offset: Offset(1, 1))]),

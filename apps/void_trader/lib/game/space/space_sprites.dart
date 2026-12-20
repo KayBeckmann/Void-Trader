@@ -3,9 +3,11 @@ import 'dart:ui';
 import 'package:flame/flame.dart';
 import 'package:vt_system/vt_system.dart';
 
-/// Ein Sprite-Pixel deckt zwei Weltraum-Einheiten ab — wie auf dem Planeten
-/// (16-px-Kachel = 32 Einheiten). So haben beide Szenen dieselbe Pixelgröße.
+/// Legacy logical art unit. World sizes stay unchanged by texture resolution.
 const double spacePixel = 2;
+
+/// Physical texels per logical art unit (tools/art/modern_art.py SCALE).
+const double textureScale = 4;
 
 /// Anzahl der Drehrichtungen im Schiffs-Streifen (siehe
 /// tools/art/space_art.py).
@@ -79,7 +81,10 @@ class SpaceSprites {
         planets[body.id] = await img('planet_${body.id}');
         continue;
       }
-      final template = _templateFor(kind, moon: body.type == CelestialBodyType.moon);
+      final template = _templateFor(
+        kind,
+        moon: body.type == CelestialBodyType.moon,
+      );
       planets[body.id] = await img('planet_${template.id}');
       planetScales[body.id] = spacePixel * body.radius / template.radius;
     }
@@ -93,7 +98,10 @@ class SpaceSprites {
       stationOutpost: await img('station_outpost'),
       planets: planets,
       planetScales: planetScales,
-      asteroids: {for (final size in const [16, 24, 32]) size: await img('asteroids_$size')},
+      asteroids: {
+        for (final size in const [16, 24, 32])
+          size: await img('asteroids_$size'),
+      },
       nebulae: [for (var i = 0; i < 3; i++) await img('nebula_$i')],
       laneRing: await img('lane_ring'),
       wreck: await img('wreck'),
@@ -108,10 +116,22 @@ class SpaceSprites {
 }
 
 /// Planeten mit eigenem Sprite (Startsystem).
-const Set<String> _ownSprites = {'ignis', 'home-planet', 'ferrum', 'sandor', 'titanor', 'lyra', 'mira', 'glacis'};
+const Set<String> _ownSprites = {
+  'ignis',
+  'home-planet',
+  'ferrum',
+  'sandor',
+  'titanor',
+  'lyra',
+  'mira',
+  'glacis',
+};
 
 /// Vorlage aus dem Startsystem je Planetenart, mit ihrem Radius.
-({String id, double radius}) _templateFor(PlanetKind kind, {required bool moon}) => switch (kind) {
+({String id, double radius}) _templateFor(
+  PlanetKind kind, {
+  required bool moon,
+}) => switch (kind) {
   PlanetKind.rocky when moon => (id: 'lyra', radius: 22),
   PlanetKind.ice when moon => (id: 'mira', radius: 18),
   PlanetKind.terran => (id: 'home-planet', radius: 56),
@@ -123,17 +143,39 @@ const Set<String> _ownSprites = {'ignis', 'home-planet', 'ferrum', 'sandor', 'ti
 };
 
 final Paint pixelPaint = Paint()
-  ..filterQuality = FilterQuality.none
-  ..isAntiAlias = false;
+  ..filterQuality = FilterQuality.medium
+  ..isAntiAlias = true;
 
-/// Zeichnet [image] (oder einen Ausschnitt [src]) mittig auf ([x], [y]) in
-/// doppelter Größe (ein Sprite-Pixel = [spacePixel] Einheiten).
-void drawPixelSprite(Canvas canvas, Image image, double x, double y, {Rect? src, double scale = spacePixel, Paint? paint}) {
-  final source = src ?? Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble());
-  final w = source.width * scale;
-  final h = source.height * scale;
-  // Auf das Sprite-Pixelraster runden, damit nichts zwischen Pixeln liegt.
-  final left = ((x - w / 2) / scale).roundToDouble() * scale;
-  final top = ((y - h / 2) / scale).roundToDouble() * scale;
-  canvas.drawImageRect(image, source, Rect.fromLTWH(left, top, w, h), paint ?? pixelPaint);
+/// Source rectangles remain in logical art units, including atlas frames.
+/// Only this boundary converts to physical texels, so world sizes, effects,
+/// generated planet radii and existing callers keep their original scale.
+Rect spriteSourceRect(Image image, Rect? logicalSource) => logicalSource == null
+    ? Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble())
+    : Rect.fromLTWH(
+        logicalSource.left * textureScale,
+        logicalSource.top * textureScale,
+        logicalSource.width * textureScale,
+        logicalSource.height * textureScale,
+      );
+
+/// Draws a detailed sprite at its original world footprint. Fractional
+/// positions are intentional: snapping to the old raster caused judder.
+void drawPixelSprite(
+  Canvas canvas,
+  Image image,
+  double x,
+  double y, {
+  Rect? src,
+  double scale = spacePixel,
+  Paint? paint,
+}) {
+  final source = spriteSourceRect(image, src);
+  final w = source.width / textureScale * scale;
+  final h = source.height / textureScale * scale;
+  canvas.drawImageRect(
+    image,
+    source,
+    Rect.fromLTWH(x - w / 2, y - h / 2, w, h),
+    paint ?? pixelPaint,
+  );
 }

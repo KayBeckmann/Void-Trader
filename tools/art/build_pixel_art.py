@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
-"""Baut die Pixel-Art von Void Trader (16 px je Kachel) reproduzierbar.
+"""Baut die Spielgrafik von Void Trader reproduzierbar.
 
-Quellen:
+Standard: moderne 2D-Modelle aus modern_art.py, 64 Texturpixel pro
+16 logischen Kacheleinheiten. Die ursprünglichen Modelle unten bleiben
+als Referenz erhalten: --legacy-preview rendert sie nur nach tools/art/out/,
+ohne die ausgelieferten Assets zu verändern.
+
+Quellen der alten Referenzgrafik:
 - Kenney "Tiny Town" und "Tiny Dungeon" (CC0, siehe vendor/*/License.txt)
   liefern Wiese, Wege, Bäume, Häuser, Zäune, Brunnen, Truhen und Figuren.
 - Alles, was die Packs nicht haben (Wasser, Fels, Erz, Acker, Pflanzen und
@@ -820,4 +825,13 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    # Keep the original models as an explicit reference/rollback renderer.
+    # The normal build always produces the current, high-resolution pack.
+    if "--legacy-preview" in sys.argv:
+        OUT = PREVIEW / "legacy"
+        APP_COPY = PREVIEW / "legacy-app"
+        PREVIEW = PREVIEW / "legacy-review"
+        main()
+    else:
+        import modern_art
+        modern_art.build()

@@ -11,9 +11,8 @@ import 'package:vt_world/vt_world.dart' as vt_world;
 /// Objekten wie Bäumen oder Felsen, die darüber gezeichnet werden.
 enum GroundStyle { grass, dirt, farmland, water, pathStone, caveFloor, rockWall, slope, empty }
 
-/// Normale Spielansicht (Konzept-Neustart 28.11.2026): 16-px-Pixelart aus
-/// Kenney „Tiny Town“/„Tiny Dungeon“ plus eigenen Sprites, ganzzahlig auf
-/// [tileSize] skaliert und ohne Glättung gezeichnet.
+/// Normale Spielansicht: hochauflösende 2D-Sprites, gefiltert auf die
+/// unveränderte logische Kachelgröße [tileSize] gezeichnet.
 ///
 /// Gezeichnet wird in drei Durchgängen über den sichtbaren Ausschnitt
 /// ([visibleTilesProvider]):
@@ -345,8 +344,8 @@ class TileSpriteMapComponent extends PositionComponent {
 
   final Map<String, Image> _images = {};
   final Paint _paint = Paint()
-    ..filterQuality = FilterQuality.none
-    ..isAntiAlias = false;
+    ..filterQuality = FilterQuality.medium
+    ..isAntiAlias = true;
   final Paint _waterPaint = Paint();
   double _time = 0;
 
